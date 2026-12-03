@@ -4,38 +4,38 @@ reviewed: 2026-11-19
 resolution: "agile-pen and its pen-capture script were removed in 0b62c7c; agile-design owns no capture pipeline (skills/agile-design/SKILL.md:8,116)."
 ---
 
-# Skill Feedback: Distribuição reproduzível do pen-capture
+# Skill Feedback: reproducible pen-capture distribution
 
-**Observed during:** teste ponta a ponta do `agile-pen` com `dashboard-01`
+**Observed during:** end-to-end test of `agile-pen` with `dashboard-01`
 **Date:** 2026-07-21
 **Reporter:** human/agent
 
 ## Auditability
 
-- Source skill version/commit: worktree local deste repo
+- Source skill version/commit: local worktree for this repository
 - Model/provider (if AI-generated): Codex / OpenAI
-- Originating session/journal: teste do Trello Clone em Pen.dev
+- Originating session/journal: Trello Clone test in Pen.dev
 - Related findings/proposals: `2026-07-21-agile-pen-registry-blocks.md`
 
 ## Context
 
-- Workflow being executed: materialização shadcn → pen-capture → ADS → Pencil MCP
-- Artifact or code involved: `skills/agile-pen/SKILL.md` e `skills/agile-pen/scripts/pen-capture.mjs`
+- Workflow being executed: shadcn materialization → pen-capture → ADS → Pencil MCP
+- Artifact or code involved: `skills/agile-pen/SKILL.md` and `skills/agile-pen/scripts/pen-capture.mjs`
 - Skill/template affected: `agile-pen`
-- Skill version/source, if known: worktree atual
+- Skill version/source, if known: current worktree
 
 ## Observation
 
-- Expected behavior: a skill instalada em qualquer máquina resolve uma versão auditável do CLI sem depender de outro checkout local.
-- Actual behavior: a skill orientava o agente a procurar o CLI em uma skill instalada ou repositório irmão.
-- Evidence: o E2E precisou usar `<pencil-capture>/bin/pen-capture.mjs` (checkout local).
-- Impact: a instalação da `agile-pen` isoladamente não reproduzia o fluxo de captura.
+- Expected behavior: a skill installed on any machine resolves an auditable CLI version without depending on another local checkout.
+- Actual behavior: the skill told the agent to look for the CLI in an installed skill or sibling repository.
+- Evidence: the E2E had to use `<pencil-capture>/bin/pen-capture.mjs` (a local checkout).
+- Impact: an isolated `agile-pen` installation did not reproduce the capture flow.
 
 ## Diagnosis
 
-- Root cause: ausência de um canal de distribuição do CLI e de um bootstrap pertencente à skill.
-- Scope of issue: toda máquina sem checkout local do `pen-capture`.
-- Is this repeated or one-off? recorrente por definição em instalações novas.
+- Root cause: no CLI distribution channel or bootstrap owned by the skill.
+- Scope of issue: every machine without a local `pen-capture` checkout.
+- Is this repeated or one-off? recurring by definition in new installations.
 
 ## Recommended action
 
@@ -48,20 +48,20 @@ resolution: "agile-pen and its pen-capture script were removed in 0b62c7c; agile
 
 ## Proposal
 
-- Target files: `skills/agile-pen/SKILL.md`, `skills/agile-pen/scripts/pen-capture.mjs`, testes e metadados de publicação do repositório `pen-capture`.
-- Proposed change: publicar `@djalmajr/pen-capture` no GitHub Packages, fixar a versão na skill, instalar no cache do projeto e reservar `PEN_CAPTURE_CLI` para desenvolvimento local explícito.
-- Risk/tradeoff: GitHub Packages exige credencial com `read:packages`; Playwright Chromium aumenta o cache local.
-- Alternatives considered: embutir o CLI na skill, depender de checkout irmão ou usar apenas source archives/releases.
+- Target files: `skills/agile-pen/SKILL.md`, `skills/agile-pen/scripts/pen-capture.mjs`, tests, and the `pen-capture` repository's publication metadata.
+- Proposed change: publish `@djalmajr/pen-capture` to GitHub Packages, pin the version in the skill, install it in the project cache, and reserve `PEN_CAPTURE_CLI` for explicit local development.
+- Risk/tradeoff: GitHub Packages requires a credential with `read:packages`; Playwright Chromium increases the local cache.
+- Alternatives considered: bundle the CLI in the skill, depend on a sibling checkout, or use only source archives/releases.
 
 ## Validation
 
-- Artifact or workflow to retest: captura do `dashboard-01` em um diretório sem checkout irmão.
-- Expected improvement: bootstrap, captura, conversão e batch funcionam somente com a skill e credenciais GitHub.
-- Verification command/check: `bun skills/agile-pen/scripts/pen-capture.mjs --project <tmp> bootstrap`, seguido de `verify`, `convert` e `batch`.
+- Artifact or workflow to retest: capture `dashboard-01` in a directory without a sibling checkout.
+- Expected improvement: bootstrap, capture, conversion, and batch work using only the skill and GitHub credentials.
+- Verification command/check: `bun skills/agile-pen/scripts/pen-capture.mjs --project <tmp> bootstrap`, followed by `verify`, `convert`, and `batch`.
 
 ## Approval
 
 - Status: applied
-- Approver: usuário, ao solicitar GitHub Packages e responder “prossiga”.
+- Approver: user, when requesting GitHub Packages and replying “proceed”.
 - Partial application notes:
-- Notes: publicação efetiva depende da criação da próxima tag do `pen-capture`.
+- Notes: effective publication depends on creating the next `pen-capture` tag.

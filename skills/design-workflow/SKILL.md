@@ -7,9 +7,9 @@ description: >
   --mode=contract (default; load before implementing, restyling, or reviewing
   production UI), --mode=audit (run the parity gate), --mode=bootstrap (set up
   DESIGN.md + rule + CI in a project). Triggers: "design contract",
-  "design audit", "token parity", "bootstrap the design workflow"
-  (also PT: "contrato de design", "auditoria de design", "paridade de tokens"),
-  /design-workflow. Design-tool prototypes (Paper, Figma, Pen.dev, Penpot…)
+  "design audit", "token parity", or "bootstrap the design workflow". It
+  also recognizes equivalent requests phrased in other languages. Invoke it
+  with /design-workflow. Design-tool prototypes (Paper, Figma, Pen.dev, Penpot…)
   belong to agile-design; browser prototypes to agile-proto.
 argument-hint: "[--mode=contract|audit|bootstrap] [--project <path>]"
 user-invocable: true

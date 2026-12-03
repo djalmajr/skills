@@ -23,7 +23,7 @@ resolution: "Applied: story side in skills/agile-story/SKILL.md and templates/st
 - **Evidence (3 sub-findings):**
   1. **Epic-vs-story boundary is fuzzy.** Both skills end up writing a `Tasks` section in the story file. Without an explicit split, `/agile-story` re-writes content that `/agile-epic` already wrote. Source: [2026-05-12-story-bootstrap](../journal/2026-05-12-story-bootstrap.md).
   2. **"Plan → ExitPlanMode → Implement" loop assumes implementation in the same session.** The SKILL.md says: build plan → `ExitPlanMode` → wait for confirmation → implement. In skills-validation flows, the plan is the deliverable and implementation happens later (or never). The closing instruction "After plan confirmation: Implement following the checklist" becomes dead text. Same source.
-  3. **Decisions-table is an emergent pattern with no template slot.** The session ended up creating a `Decisões story-time` table inside `Approach` (six story-level decisions: pnpm, Biome, file-based routing, etc.). Same shape appeared in `no-show presets` (intake) and in `bounds` (intake). It is a recurring pattern with no first-class home. Source: same journal + [2026-05-12-intake-decisions](../journal/2026-05-12-intake-decisions.md).
+  3. **Decisions table is an emergent pattern with no template slot.** The session ended up creating a `Story-time decisions` table inside `Approach` (six story-level decisions: pnpm, Biome, file-based routing, etc.). The same shape appeared in `no-show presets` (intake) and in `bounds` (intake). It is a recurring pattern with no first-class home. Source: same journal + [2026-05-12-intake-decisions](../journal/2026-05-12-intake-decisions.md).
 - **Impact:** boundary blur duplicates work between skills; the implementation-loop assumption produces wasted SKILL.md text; the missing decisions-table slot means every agent reinvents the structure.
 
 ## Diagnosis
@@ -64,7 +64,7 @@ resolution: "Applied: story side in skills/agile-story/SKILL.md and templates/st
 
 ## Validation
 
-- **Artifact or workflow to retest:** invoke `/agile-story` for Story 02 (Persistência D1). Confirm: the agent adds Test-first plan + per-task Done-when without rewriting epic outlines; decisions-table appears if relevant; SKILL.md mode question surfaces if implementation is uncertain.
+- **Artifact or workflow to retest:** invoke `/agile-story` for Story 02 (D1 persistence). Confirm: the agent adds Test-first plan + per-task Done-when without rewriting epic outlines; decisions table appears if relevant; SKILL.md mode question surfaces if implementation is uncertain.
 - **Expected improvement:** zero new `[[finding-candidate]]` items about boundary blur, implementation loop, or decisions-table improvisation in the next story.
 - **Verification command/check:**
   ```bash

@@ -3,9 +3,8 @@ name: plan-goal
 description: >
   Write one implementation plan (with a sequential checklist) under
   .agents/plans/, copy that plan to the clipboard, then give a paste-ready
-  prompt to execute the goal. Use when the user runs /plan-goal, or asks for
-  "plan and goal", "prepare the goal", or paste-ready goal text
-  (also PT: "plano e goal", "prepara o goal").
+  prompt to execute the goal. Use when the user runs /plan-goal or asks for a
+  plan and a paste-ready goal prompt, in any language.
 argument-hint: "<objective>"
 user-invocable: true
 metadata:

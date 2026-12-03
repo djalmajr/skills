@@ -23,7 +23,7 @@ resolution: "Per-story vs cycle-end closure at skills/agile-status/SKILL.md:115-
 - **Evidence (3 sub-findings):**
   1. **Closure ≠ retro, but the SKILL.md suggests both at the same trigger.** For a single-story closure, recommending `/agile-retro` is too heavy. Retro fits cycle-end (epic / sprint / iteration), not per-story. Source: [2026-05-12-status-closure-story-01](../journal/2026-05-12-status-closure-story-01.md).
   2. **Filename convention `closure-YYYY-MM-DD.md` collides with multi-delivery days.** The template hint says `closure-YYYY-MM-DD.md`. Two closures on the same day would overwrite. Same source — the agent improvised `closure-YYYY-MM-DD-story-01.md`.
-  3. **Scope changes detected after-the-fact, not at the moment of the change.** Three scope additions in Story 01 (cn test, routes exemption, biome ignore) only surfaced in the closure's "Mudanças de escopo" section. A tighter discipline would catch them when they happen, not at closure. Same source.
+  3. **Scope changes detected after the fact, not at the moment of the change.** Three scope additions in Story 01 (cn test, routes exemption, biome ignore) only surfaced in the closure's "Scope changes" section. A tighter discipline would catch them when they happen, not at closure. Same source.
 - **Impact:** retro suggestion creates ceremony pressure for small deliveries; filename collision can overwrite real records; late-detected scope changes lose rationale (no one remembers why the exemption was added).
 
 ## Diagnosis

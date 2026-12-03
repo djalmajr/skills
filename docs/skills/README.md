@@ -27,7 +27,7 @@ Human-facing notes moved out of individual skill folders.
 
 | Skill | One-liner |
 |---|---|
-| [design-workflow](design-workflow.md) | Contrato de UI + gate de paridade + bootstrap sobre o DESIGN.md raiz |
+| [design-workflow](design-workflow.md) | Set up the UI contract in the root DESIGN.md and check that the implementation matches it |
 | [excalidraw](../../skills/excalidraw/SKILL.md) | Author & edit `.excalidraw` scenes; render and convert Mermaid with the official CLI |
 
 ## Media (2)

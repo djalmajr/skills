@@ -59,4 +59,4 @@ Per the [kickoff journal](./journal/2026-05-12-kickoff.md):
 
 ## Planned next step
 
-Validate the applied refinements on a fresh skill invocation (e.g., `/agile-story` for Story 02 — Persistência D1 + schema), or move on to other skills not yet exercised (`wiki-lint`, `wiki-query`, `agile-refinement`, etc.).
+Validate the applied refinements on a fresh skill invocation (e.g., `/agile-story` for Story 02 — D1 persistence + schema), or move on to other skills not yet exercised (`wiki-lint`, `wiki-query`, `agile-refinement`, etc.).

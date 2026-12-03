@@ -111,7 +111,7 @@ resolution: "## Prompting present in 18 SKILL.md, all original agile-* targets (
 
 ## Validation
 
-- **Artifact or workflow to retest:** invoke `/agile-story` for Story 02 (Persistência D1) after the `agile-story` SKILL.md receives the section. Confirm: structured prompts are used for the test-strategy decision (one of `sibling`/`sibling_dir`/`tests_root`); free-form is used for stack-specific choices.
+- **Artifact or workflow to retest:** invoke `/agile-story` for Story 02 (D1 persistence) after the `agile-story` SKILL.md receives the section. Confirm: structured prompts are used for the test-strategy decision (one of `sibling`/`sibling_dir`/`tests_root`); free-form is used for stack-specific choices.
 - **Expected improvement:** zero new `[[finding-candidate]]` items about "agent did not ask via structured tool" or "decision applied silently" in the next 3 sessions across different skills.
 - **Verification command/check:**
   ```bash

@@ -9,13 +9,13 @@ session_type: planning
 
 ## Context
 
-After applying all 11 feedback artifacts to the skills repo source (`skills/skills/<skill>/SKILL.md` + templates), the natural validation step is to invoke a refined skill in a fresh session and observe whether the refined behavior surfaces. Story 02 (Persistência D1 + schema) was the target — `/agile-story` received six refinements (Project root, Prompting, epic-vs-story boundary, implementation-mode opt-in, Story-time decisions slot, Files core/probable column).
+After applying all 11 feedback artifacts to the skills repo source (`skills/skills/<skill>/SKILL.md` + templates), the natural validation step is to invoke a refined skill in a fresh session and observe whether the refined behavior surfaces. Story 02 (D1 persistence + schema) was the target — `/agile-story` received six refinements (Project root, Prompting, epic-vs-story boundary, implementation-mode opt-in, Story-time decisions slot, Files core/probable column).
 
 ## What was tried
 
 ```
 /agile-story "Project root: <abs path>. Story 02 already drafted ...
- Implementation mode: plan-only. Output language: pt-br ..."
+ Implementation mode: plan-only. Output language: Brazilian Portuguese ..."
 ```
 
 ## What happened
@@ -37,7 +37,7 @@ This is **the single most important finding of the session**.
 
 Despite the loaded SKILL.md being stale, the artifact was written applying the refined behavior anyway (since the agent knows what the refinements are). The resulting `02-persistencia-d1-schema.md` shows:
 
-- **Mode header at the top:** `**Mode:** plan-only (implementação fica para sessão separada)` — opt-in mode is explicit (refinement: implementation-mode opt-in).
+- **Mode header at the top:** `**Mode:** plan-only (implementation happens in a separate session)` — opt-in mode is explicit (refinement: implementation-mode opt-in).
 - **Files table** has a `Confidence` column with `core` / `probable` values (refinement: Files core/probable).
 - **Approach** includes a `Story-time decisions` sub-section listing 7 decisions (Drizzle vs Kysely, migration tool, migration runtime, in-memory SQLite for tests, D1 dev name, `database_id` placeholder strategy, timestamp type) — refinement: Story-time decisions slot.
 - **Acceptance criteria** is a standalone section (refinement: was already in story template before, now explicit in SKILL.md).

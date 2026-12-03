@@ -93,4 +93,4 @@ None requires immediate action; collect more evidence first.
 
 ## Next step
 
-The skills repo is now self-consistent: every artifact-writing skill declares its project-root anchor; every skill enumerates its structured prompts; templates carry the refinements (decisions-table, story-time `Done when:`, scope-drift surfacing, slug-suffixed filenames, auditability slots, partially-applied status). The next real test is to **invoke a refined skill in a fresh session** (e.g., `/agile-story` for Story 02 — Persistência D1 + schema) and confirm zero new `[[finding-candidate]]` items about the gaps that were just closed.
+The skills repo is now self-consistent: every artifact-writing skill declares its project-root anchor; every skill enumerates its structured prompts; templates carry the refinements (decisions-table, story-time `Done when:`, scope-drift surfacing, slug-suffixed filenames, auditability slots, partially-applied status). The next real test is to **invoke a refined skill in a fresh session** (e.g., `/agile-story` for Story 02 — D1 persistence and schema) and confirm zero new `[[finding-candidate]]` items about the gaps that were just closed.
