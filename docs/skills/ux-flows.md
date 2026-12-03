@@ -120,6 +120,14 @@ Consider the “claim a review task” flow. As the reviewer, start at the dashb
 
 If exploration finds that the row still has no assignee, reproduce the case with a test in the native runner. The test should prepare a disposable task, perform the UI actions, and assert the assignee after reloading and opening the form. The exploration report helps locate the problem. The deterministic test then prevents the regression.
 
+## Reports and CI
+
+A walkthrough produces a reviewed Markdown report at `<catalogRoot>/usability/<flow-id>--<YYYY-MM-DD>.md`. Commit the report when the team needs it to decide, fix, or accept something. Record the persona, preconditions, observed step, and any follow-up. An unchanged repeat can stay with the run.
+
+An `e2e` runner can produce a machine-readable report. In an exploration, check the completion reason as well as the findings. If a reviewer sees no task to claim, repeat with a known unassigned task before filing a defect. If the model runs out of context halfway through, record the completed steps and limit the next charter to one question. Keep raw reports and reviewed diagnostic captures in access-controlled CI artifacts with an expiry. Exclude session state and credentials.
+
+For a merge request that changes task assignment, run the deterministic claim-and-reload test against a disposable fixture and let its exit status decide the job. On a redesign of the assignment screen, run the exploratory charter manually or on a schedule. A reviewed observation about unclear wording belongs in the UX report. A reproducible loss of the assignee belongs in the regression suite.
+
 ## Migration
 
 `ux-persona` has been incorporated into `ux-flows`. Common personas remain available inside the skill, and project personas continue to take precedence in `personas/`. The command for a journey remains `ux-flows run <id-or-path>`.

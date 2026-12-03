@@ -22,7 +22,7 @@ Read the flow and its declared preconditions. Resolve the persona from the proje
 
 Each finding gets a **severity**: `blocker` (prevents completion) · `high` (completes with heavy friction) · `medium` (annoying) · `low` (polish).
 
-## Output (durable report)
+## Output (reviewed report)
 
 Write to `<catalogRoot>/usability/<flow-id>--<YYYY-MM-DD>.md` (get the date from the environment; ask/derive — don't invent):
 
@@ -42,5 +42,9 @@ Write to `<catalogRoot>/usability/<flow-id>--<YYYY-MM-DD>.md` (get the date from
 ## Key screens
 <reference to the saved screenshots>
 ```
+
+Include the flow ID, persona, run identifier when available, and last completed step. For each observation, say what you saw, how you checked it, and what the team should do. A missing shortcut can be correct for one role. A control that appears disabled while loading should be checked again once data arrives.
+
+Commit the reviewed report when it records a finding, decision, material limitation or reproducible acceptance evidence. Keep routine results with the run according to the project's retention policy. Link only to selected, redacted evidence that the intended audience can access. Keep cookies, credentials, authentication state, token-bearing URLs and unreviewed captures out of reports and shared artifacts.
 
 Return at the end: verdict + number of findings per severity + the report path.
