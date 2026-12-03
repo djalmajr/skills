@@ -4,38 +4,38 @@ reviewed: 2026-11-19
 resolution: "ADS/Pencil gates removed with agile-pen in 0b62c7c; the traceability ideas (stable IDs, paired notes, no overlap, locale copy) carried into skills/agile-design/SKILL.md:48-100 as an advisory checklist."
 ---
 
-# Skill Feedback: rastreabilidade e validação ponta a ponta no agile-proto
+# Skill Feedback: traceability and end-to-end validation in agile-proto
 
-**Observed during:** reconstrução do exemplo Trello Clone e consolidação do catálogo Pencil/ADS
+**Observed during:** rebuilding the Trello Clone example and consolidating the Pencil/ADS catalog
 **Date:** 2026-07-20
-**Reporter:** usuário + agente
+**Reporter:** user + agent
 
 ## Auditability
 
 - Source skill version/commit: `fcc88d0`
 - Model/provider (if AI-generated): OpenAI Codex (GPT-5)
-- Originating session/journal: continuação da sessão `019f7fed-4123-73e0-9538-76267a5e652c`
+- Originating session/journal: continuation of session `019f7fed-4123-73e0-9538-76267a5e652c`
 - Related findings/proposals: `2026-07-20-agile-proto-captured-catalog.md`; `2026-07-20-agile-proto-component-slices.md`
 
 ## Context
 
-- Workflow being executed: usar o catálogo canônico para produzir um protótipo Pencil organizado como `agility.pen`, com seções funcionais, estados explícitos e notas pareadas.
-- Artifact or code involved: `components.lib.pen`, `trello-clone.pen`, `ads.mjs`, validador de assets e teste do CLI.
-- Skill/template affected: `skills/agile-proto/SKILL.md` e referências locais.
-- Skill version/source, if known: worktree baseado em `fcc88d0`.
+- Workflow being executed: use the canonical catalog to produce a Pencil prototype organized as `agility.pen`, with functional sections, explicit states, and paired notes.
+- Artifact or code involved: `components.lib.pen`, `trello-clone.pen`, `ads.mjs`, the asset validator, and the CLI test.
+- Skill/template affected: `skills/agile-proto/SKILL.md` and local references.
+- Skill version/source, if known: worktree based on `fcc88d0`.
 
 ## Observation
 
-- Expected behavior: a skill deveria conduzir um fluxo reproduzível do catálogo ao protótipo, preservar IDs do Pencil, vincular planejamento sem inventar IDs e impedir sobreposição, overflow ou conteúdo fora do locale.
-- Actual behavior: o Trello Clone tinha uma seção, três estados e notas incompletas; scripts legados podiam sobrescrever o catálogo; problemas visuais descobertos manualmente não eram gates automáticos.
-- Evidence: correções do usuário sobre frames sobrepostos, conteúdo fora do frame, locale e estrutura de `agility.pen`; reconstrução validada do `trello-clone.pen`.
-- Impact: retrabalho visual, risco de corromper o catálogo canônico e perda de rastreabilidade entre épicos, histórias e estados do protótipo.
+- Expected behavior: the skill should lead through a reproducible catalog-to-prototype flow, preserve Pencil IDs, link planning without inventing IDs, and prevent overlap, overflow, or content outside the locale.
+- Actual behavior: Trello Clone had one section, three states, and incomplete notes; legacy scripts could overwrite the catalog; visual problems found manually were not automatic gates.
+- Evidence: user corrections about overlapping frames, content outside the frame, locale, and `agility.pen` structure; validated reconstruction of `trello-clone.pen`.
+- Impact: visual rework, risk of corrupting the canonical catalog, and loss of traceability between epics, stories, and prototype states.
 
 ## Diagnosis
 
-- Root cause: a evolução para Pencil havia substituído o fluxo HTML, mas não havia reconciliado completamente documentação, geradores legados, contrato das notas e validação geométrica.
-- Scope of issue: qualquer projeto que instale o preset `nova`, consuma `components.lib.pen` ou use um exemplo como base de prototipação.
-- Is this repeated or one-off? recorrente; os mesmos problemas apareceriam em novos slices e protótipos sem gates.
+- Root cause: the move to Pencil had replaced the HTML flow but had not fully reconciled documentation, legacy generators, the notes contract, and geometric validation.
+- Scope of issue: any project that installs the `nova` preset, consumes `components.lib.pen`, or uses an example as a prototyping base.
+- Is this repeated or one-off? recurring; the same problems would appear in new slices and prototypes without gates.
 
 ## Recommended action
 
@@ -48,20 +48,20 @@ resolution: "ADS/Pencil gates removed with agile-pen in 0b62c7c; the traceabilit
 
 ## Proposal
 
-- Target files: `skills/agile-proto/SKILL.md`, `references/traceability-notes.md`, `scripts/ads.mjs`, `scripts/validate-pencil-assets.mjs`, testes, documentação e Trello Clone.
-- Proposed change: tornar `.pen` + manifest a fonte canônica e agnóstica à procedência; formalizar campos obrigatórios de notas; remover geradores concorrentes; automatizar naming, locale, clipping, interseções, geometria dos slices e E2E de instalação/verificação.
-- Risk/tradeoff: gates geométricos deliberadamente estritos exigem atualizar o validador quando a estrutura canônica for aprovada em outra métrica.
-- Alternatives considered: manter validação visual manual (rejeitado por baixa reprodutibilidade); manter geradores v1 para compatibilidade (rejeitado porque podem sobrescrever a biblioteca v2); inventar IDs de planejamento no exemplo (rejeitado por criar falsa rastreabilidade).
+- Target files: `skills/agile-proto/SKILL.md`, `references/traceability-notes.md`, `scripts/ads.mjs`, `scripts/validate-pencil-assets.mjs`, tests, documentation, and Trello Clone.
+- Proposed change: make `.pen` plus the manifest the provenance-agnostic canonical source; formalize required note fields; remove competing generators; automate naming, locale, clipping, intersections, slice geometry, and installation/verification E2E.
+- Risk/tradeoff: deliberately strict geometric gates require updating the validator when the canonical structure is approved against another metric.
+- Alternatives considered: keep manual visual validation (rejected for low reproducibility); keep v1 generators for compatibility (rejected because they could overwrite the v2 library); invent planning IDs in the example (rejected because it would create false traceability).
 
 ## Validation
 
-- Artifact or workflow to retest: instalação idempotente do preset com Trello Clone, verificação do projeto e do exemplo instalado, além de inspeção visual dos estados vazio, confirmação e sucesso.
-- Expected improvement: seis estados claros em três seções, uma nota completa por estado, nenhum overlap/overflow e falha automática diante de regressões estruturais.
-- Verification command/check: `npm run validate:pencil`; `npm run test:ads`; Pencil `snapshot_layout` com `problemsOnly`; screenshots; `git diff --check`.
+- Artifact or workflow to retest: idempotent preset installation with Trello Clone, project and installed-example verification, plus visual inspection of the empty, confirmation, and success states.
+- Expected improvement: six clear states across three sections, one complete note per state, no overlap/overflow, and automatic failure on structural regressions.
+- Verification command/check: `npm run validate:pencil`; `npm run test:ads`; Pencil `snapshot_layout` with `problemsOnly`; screenshots; `git diff --check`.
 
 ## Approval
 
 - Status: applied
-- Approver: usuário, ao solicitar a criação do goal e o teste ponta a ponta com o Trello Clone.
-- Partial application notes: nenhuma; a mudança proposta e o exemplo E2E foram aplicados e validados nesta sessão.
-- Notes: IDs de planejamento inexistentes são registrados como hipótese pendente; IDs do Pencil permanecem estáveis e explícitos nas notas.
+- Approver: user, when requesting the goal and end-to-end test with Trello Clone.
+- Partial application notes: none; the proposed change and E2E example were applied and validated in this session.
+- Notes: nonexistent planning IDs are recorded as a pending hypothesis; Pencil IDs remain stable and explicit in the notes.

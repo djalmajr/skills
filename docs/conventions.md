@@ -85,7 +85,7 @@ A few patterns recur across real sessions:
 
 - **Pass enough context up front.** Each skill accepts `$ARGUMENTS`. The richer the args, the fewer back-and-forth questions. For most skills, an args block of 3–6 lines covering project path, goal, constraints, and output language is the sweet spot.
 - **State the project root in the args** when the active CWD differs from the project (e.g., `Project root: /abs/path/to/project`). Avoids the silent-misplace failure mode the `## Project root` section was added to prevent.
-- **Declare the language explicitly** when it matters (`Output language: pt-br`). Otherwise the skill defaults to the user's apparent language, which can drift.
+- **Declare the language explicitly** when it matters (for example, `Output language: English`). Otherwise the skill defaults to the user's apparent language, which can drift.
 - **Pick `plan-only` vs `plan-then-implement`** for `/agile-story` based on the surrounding workflow. Plan-only when refining ahead of execution; plan-then-implement when ready to code in the same session.
 
 ## Chain of skills, by entry point

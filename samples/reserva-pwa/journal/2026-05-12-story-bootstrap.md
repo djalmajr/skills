@@ -5,7 +5,7 @@ project: reserva-pwa
 session_type: planning
 ---
 
-# /agile-story for Foundation Story 01 (Bootstrap do monorepo)
+# /agile-story for Foundation Story 01 (Monorepo bootstrap)
 
 ## Context
 
@@ -17,7 +17,7 @@ After `/agile-epic` produced Story 01 at epic-time with the 6 required sections 
 /agile-story "Project: reserva-pwa. Story already drafted at
  planning/mvp-reserva/epics/01-foundation/01-bootstrap-monorepo.md.
  Refine tasks with per-task acceptance + verification commands and
- resolve story-time decisions. Output in pt-br."
+ resolve story-time decisions. Output in Brazilian Portuguese."
 ```
 
 ## What happened
@@ -35,7 +35,7 @@ After `/agile-epic` produced Story 01 at epic-time with the 6 required sections 
 ## What worked
 
 - **The `Test-first plan` section paid off.** Forced asking "what is the minimum behavior worth testing here?" and the answer (the `/api/ping` contract) is genuinely the right thing to TDD on a bootstrap story. The `Low-value tests to avoid` slot was unexpectedly useful — it kept me from over-testing the smoke route.
-- **Per-task "Done when" makes tasks self-verifying.** Instead of "set up Tailwind", the task reads "configure Tailwind. **Done when:** classes utilitárias funcionam no browser." A future agent picking up the task knows what to check.
+- **Per-task "Done when" makes tasks self-verifying.** Instead of "set up Tailwind", the task reads "configure Tailwind. **Done when:** utility classes work in the browser." A future agent picking up the task knows what to check.
 - **Story-time decisions in `Approach` as a small table.** Six decisions captured in one place, each with rationale. Avoids the failure mode where decisions are scattered or implicit.
 - **Re-use of the existing story file.** The skill explicitly says "add/update the Tasks and Verification sections in place" when the story file exists. Honored that — kept Context, Traceability, Files; rewrote Detail/Acceptance/Tasks/Verification.
 - **Five vertical phases** (workspace → server with TDD → client → integration → tooling+doc) each end with something runnable. Matches the agile-epic guidance about vertical slices recursively at the task level.
@@ -67,4 +67,4 @@ The other two (decisions-table pattern, manually-authored vs generated files) ar
 
 ## Next step
 
-Two options: (a) actually execute Story 01 in code (out of skills-validation scope — would mean a coding session, not a planning session), or (b) proceed planning the next story (`/agile-story` for Story 02 — Persistência D1) without implementing 01 first. For skills validation, (b) keeps exercising planning skills; (a) would validate whether the plan is actually executable as written.
+Two options: (a) actually execute Story 01 in code (out of skills-validation scope — would mean a coding session, not a planning session), or (b) proceed planning the next story (`/agile-story` for Story 02 — D1 persistence) without implementing 01 first. For skills validation, (b) keeps exercising planning skills; (a) would validate whether the plan is actually executable as written.

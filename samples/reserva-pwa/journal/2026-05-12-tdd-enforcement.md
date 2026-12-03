@@ -9,7 +9,7 @@ session_type: planning
 
 ## Context
 
-While preparing to implement Story 01 (Bootstrap do monorepo), the user pointed out that **TDD discipline should be enforced via hooks**, mirroring the way `wiki-init` installs guardrails. The motivation: ad-hoc invocation of `/agile-tdd` is unreliable; if the project has TDD configured, every implementation must follow the rule automatically.
+While preparing to implement Story 01 (Monorepo bootstrap), the user pointed out that **TDD discipline should be enforced via hooks**, mirroring the way `wiki-init` installs guardrails. The motivation: ad-hoc invocation of `/agile-tdd` is unreliable; if the project has TDD configured, every implementation must follow the rule automatically.
 
 This session paused the Story 01 implementation to build the enforcement layer first.
 

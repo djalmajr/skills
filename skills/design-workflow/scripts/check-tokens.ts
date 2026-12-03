@@ -1,44 +1,40 @@
 #!/usr/bin/env bun
 /**
- * Gate determinístico: cada token do front matter do DESIGN.md mapeado em
- * `x-parity.cssVars` deve estar declarado com o valor EXATO no ESCOPO CSS
- * indicado. Semântica e limites (deliberados, sem parser CSS real):
- *   - só blocos de NÍVEL SUPERIOR contam; seletor-alvo aninhado em
- *     `@layer`/`@media` é REJEITADO explicitamente (não ignorado);
- *   - seletores são comparados como LISTAS normalizadas: espaços/quebras
- *     colapsados para UM combinador descendente (nunca removido), ordem dos
- *     itens significativa, combinadores (> + ~) preservados, e valores de
- *     atributo equivalentes quando o valor decodificado é identificador CSS
- *     válido (`[data-theme=dark]` ≡ `[data-theme='dark']`, mas
- *     `[data-theme=dark i]` ≠ `[data-theme="dark i"]`); o que não pode ser
- *     interpretado com segurança é comparado literalmente;
- *   - um mapeamento pode nomear um bloco de at-rule de nível superior
- *     exatamente `@theme` ou `@theme inline`; outros at-rules permanecem
- *     rejeitados como escopo aninhado;
- *   - para um mapeamento `@theme`/`@theme inline`, TODOS os blocos superiores
- *     `@theme`, `@theme inline` e `@theme <modifiers>` são varridos: dois
- *     cabeçalhos DISTINTOS declarando a mesma var são rejeitados
- *     explicitamente (o scanner não resolve precedência do Tailwind), mas o
- *     valor só vem de declarações do cabeçalho designado pelo mapeamento;
- *     repetição do MESMO cabeçalho mantém last-wins;
- *   - declarações duplicadas em QUALQUER bloco de nível superior cujo
- *     seletor normalizado seja o alvo: a ÚLTIMA vence (semântica CSS) e é
- *     a única comparada — valor "em qualquer lugar" nunca passa.
- *   - comentários/strings são mascarados só para estrutura e localização;
- *     o valor sai do CSS original com leitura quote-aware; comparação é
- *     LÉXICA EXATA (só trim/caixa/espaços): aspas CSS devem estar
- *     representadas no valor do token (delimitadores YAML não contam).
+ * Deterministic gate: every DESIGN.md front-matter token mapped in
+ * `x-parity.cssVars` must be declared with the EXACT value in the indicated
+ * CSS SCOPE. Intentional semantics and limits (without a real CSS parser):
+ *   - only TOP-LEVEL blocks count. A target selector nested in
+ *     `@layer`/`@media` is explicitly REJECTED, not ignored;
+ *   - selectors are compared as normalized LISTS. Spaces and line breaks
+ *     collapse to ONE descendant combinator, never disappear. Item order
+ *     matters, combinators (> + ~) are preserved, and equivalent attribute
+ *     values are canonicalized only for valid CSS identifiers;
+ *   - a mapping may name exactly `@theme` or `@theme inline` as a top-level
+ *     at-rule. Other at-rules remain rejected as nested scopes;
+ *   - for an `@theme`/`@theme inline` mapping, ALL top-level `@theme`,
+ *     `@theme inline`, and `@theme <modifiers>` blocks are scanned. Two
+ *     DISTINCT headers declaring the same variable are explicitly rejected
+ *     because the scanner does not resolve Tailwind precedence. Values come
+ *     only from declarations under the designated header, and repeating the
+ *     SAME header keeps last-wins;
+ *   - duplicate declarations in ANY top-level block whose normalized selector
+ *     is the target use the LAST declaration (CSS semantics). A value from
+ *     "anywhere" never passes;
+ *   - comments and strings are masked only for structure and locations.
+ *     Values are read from the original CSS with quote-aware scanning, and
+ *     comparison is EXACTLY lexical (trim/case/whitespace only). CSS quotes
+ *     must be represented in the token value, not YAML delimiters.
  *
- * Config (front matter do DESIGN.md):
+ * Config (DESIGN.md front matter):
  *   x-parity:
  *     cssFile: "src/index.css"
  *     cssVars:
  *       colors.primary: { selector: ":root", var: "--primary" }
  *       darkColors.primary: { selector: ".dark", var: "--primary" }
- *       colors.border: "--border"        # atalho = selector ":root"
+ *       colors.border: "--border"        # shortcut = selector ":root"
  *
- * Uso: bun check-tokens.ts --project <root> [--design DESIGN.md]
- * Sai 1 listando cada divergência token → escopo/var. Sem `cssVars`, no-op.
+ * Usage: bun check-tokens.ts --project <root> [--design DESIGN.md]
+ * Exits 1 and lists every token → scope/variable mismatch. Without `cssVars`, no-op.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -54,7 +50,7 @@ function arg(flag: string, fallback?: string) {
 }
 
 if (typeof Bun === "undefined" || !("YAML" in Bun)) {
-  console.error("check-tokens: requer Bun >= 1.2.21 (Bun.YAML nativo)");
+  console.error("check-tokens: Bun >= 1.2.21 is required (native Bun.YAML)");
   process.exit(2);
 }
 
@@ -64,7 +60,7 @@ const designPath = join(root, arg("--design", "DESIGN.md")!);
 const design = readFileSync(designPath, "utf8");
 const fm = design.match(/^---\n([\s\S]*?)\n---/);
 if (!fm) {
-  console.error(`Sem front matter em ${designPath}`);
+  console.error(`No front matter in ${designPath}`);
   process.exit(2);
 }
 const yaml = Bun.YAML.parse(fm[1]) as Record<string, unknown>;
@@ -75,27 +71,27 @@ const parity = (yaml["x-parity"] ?? {}) as {
 
 const entries = Object.entries(parity.cssVars ?? {});
 if (entries.length === 0) {
-  console.log("x-parity.cssVars ausente — nada a checar.");
+  console.log("x-parity.cssVars missing — nothing to check.");
   process.exit(0);
 }
 if (!parity.cssFile) {
-  console.error("x-parity.cssVars presente mas x-parity.cssFile ausente.");
+  console.error("x-parity.cssVars is present but x-parity.cssFile is missing.");
   process.exit(2);
 }
 
 const rawCss = readFileSync(join(root, parity.cssFile), "utf8");
-// Duas visões com ÍNDICES ALINHADOS (máscara preserva comprimento):
-//   structural — comentários E strings viram espaços: chaves/`;` dentro
-//     deles não corrompem varredura nem localização de declarações;
-//   content — só comentários mascarados: valores (inclusive quoted) e
-//     cabeçalhos de seletores são lidos daqui, nunca da cópia sem strings.
+// Two views with ALIGNED INDICES (the mask preserves length):
+//   structural — comments AND strings become spaces. Braces/`;` inside them
+//     cannot corrupt scanning or declaration locations;
+//   content — only comments are masked. Values (including quoted values) and
+//     selector headers are read from here, never from the string-free copy.
 const blankNonNewline = (m: string) => m.replace(/[^\n]/g, " ");
 const content = rawCss.replace(/\/\*[\s\S]*?\*\//g, blankNonNewline);
 const structural = content.replace(/(["'])(?:\\.|(?!\1).)*\1/g, blankNonNewline);
 
 const cssIdentifier = /^-?[_a-zA-Z\u0080-\uFFFF][-_a-zA-Z0-9\u0080-\uFFFF]*$/;
 
-/** Fim do colchete que abre em `start`, com aspas e colchetes aninhados. */
+/** End of the bracket opened at `start`, handling quotes and nested brackets. */
 function matchingBracket(text: string, start: number): number {
   let depth = 0;
   let quote = "";
@@ -117,9 +113,9 @@ function matchingBracket(text: string, start: number): number {
 }
 
 /**
- * Forma canônica de um seletor de atributo, ou null quando a leitura não é
- * confiável. Só remove aspas quando o valor decodificado é identificador
- * CSS; escapes ficam literalmente comparados (não são decodificados aqui).
+ * Canonical form of an attribute selector, or null when parsing is unsafe.
+ * Remove quotes only when the decoded value is a CSS identifier. Escapes are
+ * compared literally and are not decoded here.
  */
 function attributeSelector(raw: string): string | null {
   const inner = raw.slice(1, -1);
@@ -172,9 +168,9 @@ function attributeSelector(raw: string): string | null {
 }
 
 /**
- * Normaliza um item da lista de seletores com tokenização conservadora:
- * manter combinadores e a fronteira do combinador descendente, e canonizar
- * atributos só quando a leitura é inequívoca.
+ * Normalize one selector-list item with conservative tokenization. Preserve
+ * combinators and the descendant-combinator boundary, and canonicalize
+ * attributes only when parsing is unambiguous.
  */
 function normalizeSelectorPart(part: string): string {
   let out = "";
@@ -217,7 +213,7 @@ function normalizeSelectorPart(part: string): string {
   return out.trim();
 }
 
-/** Lista de seletores: vírgulas no nível superior separam itens; ordem importa. */
+/** Selector list: top-level commas separate items and order matters. */
 function normalizeSelector(head: string): string {
   const parts: string[] = [];
   let start = 0;
@@ -251,10 +247,10 @@ interface ScopeScan {
 }
 
 /**
- * Varredura estrutural rasa: só blocos de NÍVEL SUPERIOR contam como escopo.
- * Um seletor-alvo encontrado aninhado (`@layer { :root {…} }`, `@media`)
- * é registrado e REJEITADO adiante — este scanner não resolve contexto de
- * at-rules; para isso, use um parser CSS real.
+ * Shallow structural scan: only TOP-LEVEL blocks count as scopes.
+ * A target selector found nested inside (`@layer { :root {…} }`, `@media`)
+ * is recorded and REJECTED later. This scanner does not resolve at-rule
+ * context. Use a real CSS parser for that.
  */
 function scanScope(selector: string): ScopeScan {
   const asAtRule = selector.trim().replace(/\s+/g, " ");
@@ -262,8 +258,8 @@ function scanScope(selector: string): ScopeScan {
   const themeBlock = asAtRule === "@theme" || asAtRule === "@theme inline";
   const target = isAtRule ? asAtRule : normalizeSelector(selector);
   const result: ScopeScan = { blocks: [], nestedHits: 0 };
-  // Apenas @theme / @theme inline podem ser escopo de nível superior; outros
-  // at-rules nomeados no mapeamento são rejeitados como escopo aninhado.
+  // Only @theme / @theme inline can be top-level scopes. Other named at-rules
+  // in a mapping are rejected as nested scopes.
   if (isAtRule && !themeBlock) result.nestedHits++;
   let depth = 0;
   let headStart = 0;
@@ -294,7 +290,7 @@ function scanScope(selector: string): ScopeScan {
   return result;
 }
 
-/** Blocos `@theme` de nível superior, com o cabeçalho normalizado. */
+/** Top-level `@theme` blocks with their normalized header. */
 function* topLevelThemeBlocks(): Generator<{ header: string; start: number; end: number }> {
   let depth = 0;
   let headStart = 0;
@@ -321,7 +317,7 @@ function* topLevelThemeBlocks(): Generator<{ header: string; start: number; end:
   }
 }
 
-/** Valor a partir de `from` no CSS original: para em `;`/`}` FORA de aspas. */
+/** Value from `from` in the original CSS, stopping at `;`/`}` OUTSIDE quotes. */
 function readValue(from: number, until: number): string {
   let index = from;
   let quote = "";
@@ -347,7 +343,7 @@ function tokenValue(path: string) {
 }
 const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Última declaração da var em um bloco (índices alinhados das duas visões). */
+/** Last variable declaration in one block (aligned indices across both views). */
 function declarationsIn(block: { start: number; end: number }, varName: string): string[] {
   const re = new RegExp(
     `(^|[;{}])\\s*${varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:`,
@@ -372,30 +368,29 @@ for (const [tokenPath, rawMapping] of entries) {
 
   const expected = tokenValue(tokenPath);
   if (expected === undefined) {
-    failures.push(`${label}: token inexistente no front matter`);
+    failures.push(`${label}: token is missing from the front matter`);
     continue;
   }
   const scan = scanScope(mapping.selector);
   if (scan.nestedHits > 0) {
     failures.push(
-      `${label}: seletor "${mapping.selector}" aparece ANINHADO (@layer/@media) em ${parity.cssFile} — escopo aninhado não é suportado por este scanner; mova as vars para o nível superior ou use um parser CSS real`,
+      `${label}: selector "${mapping.selector}" is NESTED (@layer/@media) in ${parity.cssFile} — nested scopes are not supported by this scanner. Move variables to the top level or use a real CSS parser`,
     );
     continue;
   }
   if (scan.blocks.length === 0) {
-    failures.push(`${label}: seletor "${mapping.selector}" ausente em ${parity.cssFile}`);
+    failures.push(`${label}: selector "${mapping.selector}" is missing from ${parity.cssFile}`);
     continue;
   }
-  // Declarações LOCALIZADAS na visão structural (strings mascaradas não
-  // produzem falsos `--x:`), valores EXTRAÍDOS da visão content (strings
-  // intactas), via índices alinhados. Fronteira de DECLARAÇÃO à esquerda
-  // (início do bloco ou `;`/`{`/`}`) — `--alias--primary:` não casa — e só
-  // profundidade relativa 0: `--primary` dentro de regra aninhada
-  // (`:root { .child { … } }`) NÃO é declaração do escopo-alvo.
-  // Última declaração vence entre blocos com o MESMO cabeçalho normalizado
-  // (CSS). Cabeçalhos @theme distintos competem: o scanner não resolve a
-  // precedência que o Tailwind aplicaria a eles. Só o cabeçalho designado
-  // contribui com o valor: um @theme distinto nunca satisfaz o mapeamento.
+  // Declarations are LOCATED in the structural view (masked strings cannot
+  // produce false `--x:` matches), while values are EXTRACTED from the content
+  // view (intact strings) using aligned indices. The left DECLARATION boundary
+  // (block start or `;`/`{`/`}`) prevents `--alias--primary:` from matching.
+  // Only relative depth 0 counts, so `--primary` inside a nested rule
+  // (`:root { .child { … } }`) is NOT a target-scope declaration.
+  // The last declaration wins across blocks with the SAME normalized header
+  // (CSS). Distinct @theme headers compete. The scanner does not resolve
+  // Tailwind precedence, and only the designated header supplies the value.
   let declarations: string[];
   const scope = mapping.selector.trim().replace(/\s+/g, " ");
   if (scope === "@theme" || scope === "@theme inline") {
@@ -405,7 +400,7 @@ for (const [tokenPath, rawMapping] of entries) {
     const headers = [...new Set(found.map((declaration) => declaration.header))];
     if (headers.length > 1) {
       failures.push(
-        `${label}: competing @theme declarations em ${parity.cssFile}: ${headers.map((header) => `"${header}"`).join(", ")} declaram ${mapping.var}; precedência Tailwind não resolvida por este scanner`,
+        `${label}: competing @theme declarations in ${parity.cssFile}: ${headers.map((header) => `"${header}"`).join(", ")} declare ${mapping.var}; Tailwind precedence is not resolved by this scanner`,
       );
       continue;
     }
@@ -432,17 +427,17 @@ for (const [tokenPath, rawMapping] of entries) {
   }
   const effective = declarations.at(-1);
   if (effective === undefined) {
-    failures.push(`${label}: var ausente NESSE escopo`);
+    failures.push(`${label}: variable is missing in THIS scope`);
     continue;
   }
   if (effective !== normalize(expected)) {
-    failures.push(`${label}: esperado "${expected}", efetivo "${effective}"`);
+    failures.push(`${label}: expected "${expected}", effective "${effective}"`);
   }
 }
 
 if (failures.length > 0) {
-  console.error(`${failures.length} divergência(s) token↔CSS:`);
+  console.error(`${failures.length} token↔CSS mismatch(es):`);
   for (const failure of failures) console.error(`  ${failure}`);
   process.exit(1);
 }
-console.log(`check-tokens: OK (${entries.length} mapeamento(s), escopo exato)`);
+console.log(`check-tokens: OK (${entries.length} mapping(s), exact scope)`);

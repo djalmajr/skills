@@ -8,7 +8,7 @@ start execution.
 ## When to use
 
 - Non-trivial work that can become a goal: multi-phase, MCP, migration, verifiable acceptance.
-- The user runs `/plan-goal`, or asks for "plan and goal" / "prepare the goal" / paste-ready goal text (also PT: "plano e goal").
+- The user runs `/plan-goal`, asks for a plan and a goal, or wants a goal prompt they can paste into another session.
 
 ## How to use
 

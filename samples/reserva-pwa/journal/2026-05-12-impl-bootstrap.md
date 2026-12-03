@@ -5,7 +5,7 @@ project: reserva-pwa
 session_type: implementation
 ---
 
-# Implementing Story 01 (Bootstrap do monorepo) with TDD
+# Implementing Story 01 (Monorepo bootstrap) with TDD
 
 ## Context
 
@@ -53,14 +53,14 @@ Direct implementation per the plan in `01-bootstrap-monorepo.md`. Five phases:
 
 ### Phase 5 — README
 
-- Updated `README.md` with "Como rodar dev", commands table, technical decisions table, and project structure.
+- Updated `README.md` with "Running development", a commands table, a technical decisions table, and project structure.
 
 ### Final verification
 
 - `pnpm typecheck` → exit 0 (both workspaces).
 - `pnpm lint` → 22 files checked, 0 errors.
 - `pnpm test` → 4 passing (1 server + 3 client).
-- `pnpm dev` → server + client up, smoke ponta-a-ponta funcional.
+- `pnpm dev` → server + client up, functional end-to-end smoke test.
 
 ## What worked
 
@@ -99,4 +99,4 @@ Four candidates above. The most actionable:
 
 ## Next step
 
-Run `/agile-status` (closure mode) to formally close Story 01, OR proceed to `/agile-story` for **Story 02 — Persistência D1 + schema**. Either way: Foundation epic is 1/5 done.
+Run `/agile-status` (closure mode) to formally close Story 01, OR proceed to `/agile-story` for **Story 02 — D1 persistence + schema**. Either way: Foundation epic is 1/5 done.

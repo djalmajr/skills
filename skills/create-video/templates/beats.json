@@ -8,7 +8,7 @@
     "path": "/sign-in",
     "emailSelector": "#email",
     "passwordSelector": "#password",
-    "submitName": "/^sign in$|^entrar$/i"
+    "submitName": "/^sign in$/i"
   },
   "beats": [
     {
@@ -34,7 +34,7 @@
         {
           "type": "click",
           "role": "button",
-          "name": "/start|começar/i"
+          "name": "/start/i"
         }
       ]
     },

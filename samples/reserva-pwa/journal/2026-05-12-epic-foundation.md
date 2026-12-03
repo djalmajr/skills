@@ -13,12 +13,14 @@ After the intake-decisions sessions closed all roadmap-level pendency, the natur
 
 ## What was tried
 
+The prompt below is translated into English.
+
 ```
 /agile-epic "Project: reserva-pwa. Initiative: Foundation. Goal: lock decisions
  into a working scaffold. Context: monorepo Hono + TanStack Router + shadcn +
  React, Cloudflare, PWA, account-based identity, table+slot capacity.
- Entities: Restaurante, Mesa, Slot, Reserva, Cliente, Conta.
- Output language: pt-br. Save under planning/mvp-reserva/foundation/."
+ Entities: Restaurant, Table, Slot, Reservation, Customer, Account.
+ Output language: Brazilian Portuguese. Save under planning/mvp-reserva/foundation/."
 ```
 
 ## What happened
@@ -27,12 +29,12 @@ After the intake-decisions sessions closed all roadmap-level pendency, the natur
 2. Read the template at `templates/epic.md`.
 3. Noticed the skill's prescribed path is `planning/<initiative>/epics/NN-<epic-name>/`, while the user-passed argument said `planning/mvp-reserva/foundation/`. The skill convention has more structure — chose to follow it and saved under `planning/mvp-reserva/epics/01-foundation/`. The choice was made silently; a fresh agent might honor the user's literal path instead.
 4. Decomposed Foundation into 5 stories by vertical value slice:
-   - **Story 01 — Bootstrap do monorepo** (M, no deps)
-   - **Story 02 — Persistência D1 + schema** (M, depends on 01)
-   - **Story 03 — PWA shell + offline mínimo** (M, depends on 01; parallel with 02)
-   - **Story 04 — Conta de cliente** (L, depends on 01, 02)
+   - **Story 01 — Monorepo bootstrap** (M, no deps)
+   - **Story 02 — D1 persistence + schema** (M, depends on 01)
+   - **Story 03 — PWA shell + minimal offline support** (M, depends on 01; parallel with 02)
+   - **Story 04 — Customer account** (L, depends on 01, 02)
    - **Story 05 — Deploy Cloudflare** (S/M, depends on 01–04)
-5. Generated 6 files in pt-br (overview + 5 story files), each with the 6 required sections (Context, Traceability, Files, Detail, Tasks in vertical phases, Verification).
+5. Generated six files in Brazilian Portuguese (overview + 5 story files), each with the 6 required sections (Context, Traceability, Files, Detail, Tasks in vertical phases, Verification).
 
 ## What worked
 
@@ -74,4 +76,4 @@ The other two (gantt-vs-flowchart, "Files" precision) are smaller polish items �
 
 ## Next step
 
-Run `/agile-story` for **Story 01 (Bootstrap do monorepo)** to produce the execution plan (per-task acceptance + verification commands). The other 4 stories can be detailed just-in-time as each is picked up.
+Run `/agile-story` for **Story 01 (Monorepo bootstrap)** to produce the execution plan (per-task acceptance + verification commands). The other 4 stories can be detailed just-in-time as each is picked up.

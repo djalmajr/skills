@@ -45,8 +45,8 @@ model = Qwen3TTSModel.from_pretrained(
     dtype=torch.float16,
 )
 wavs, sr = model.generate_custom_voice(
-    text="PROOF SENTENCE IN THE TARGET LANGUAGE.",
-    language="Portuguese",
+    text="This is a proof sentence in the target language.",
+    language="English",
     speaker="Serena",  # listen first; other presets exist
     instruct=(
         "Speak calmly and clearly, like a professional product tutorial narrator. "

@@ -1,27 +1,27 @@
 #!/usr/bin/env bun
 /**
- * Gate determinístico: encontra utilitários de classe proibidos pelo
- * `x-parity` do DESIGN.md raiz do projeto.
+ * Deterministic gate: find class utilities forbidden by
+ * `x-parity` in the project's root DESIGN.md.
  *
- * Config (front matter do DESIGN.md):
+ * Config (DESIGN.md front matter):
  *   x-parity:
- *     include: ["src"]                      # dirs varridos (relativos à raiz)
- *     exclude: ["**\/renderer/**"]          # sempre soma .test., locales por conta do projeto
- *     forbidden:                            # regex (g) do utilitário-base
+ *     include: ["src"]                      # directories scanned (relative to the root)
+ *     exclude: ["**\/renderer/**"]          # always add .test. and project locale paths
+ *     forbidden:                            # regex (g) for the base utility
  *       - "text-(sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl|8xl|9xl)(?![-\\w])"
  *       - "text-\\[[0-9.]+(px|rem)\\]"
- *     allowed: ["text-xs", "text-[11px]"]   # exceções EXATAS do utilitário-base
+ *     allowed: ["text-xs", "text-[11px]"]   # EXACT exceptions to the base utility
  *
- * Candidatos vêm do CONTEÚDO de literais string ('…', "…", `…`, incluindo o texto
- * fora de ${…}) e de valores de className/ class. Colchetes da sintaxe JS não
- * são variantes: só um grupo `[…]` seguido de ':' no início do candidato é.
- * Variantes são removidas com split bracket-aware em ':' fora de colchetes.
- * O marcador de important do Tailwind (`!` após variantes ou no fim da base)
- * é removido antes de testar a base; ele não cria outra utilidade.
- * As regex `forbidden` são ANCORADAS no início da base; `allowed` é exato.
+ * Candidates come from the CONTENT of string literals ('…', "…", `…`, including text
+ * outside ${…}) and from className/class values. Brackets in JS syntax are not
+ * variants: only a `[…]` group followed by ':' at the candidate start is one.
+ * Variants are removed with a bracket-aware split on ':' outside brackets.
+ * Tailwind's important marker (`!` after variants or at the end of the base)
+ * is removed before checking the base. It does not create another utility.
+ * `forbidden` regexes are ANCHORED at the start of the base. `allowed` is exact.
  *
- * Uso: bun check-classes.ts --project <root> [--design DESIGN.md]
- * Sai 1 listando file:line:base para cada violação.
+ * Usage: bun check-classes.ts --project <root> [--design DESIGN.md]
+ * Exits 1 and lists file:line:base for every violation.
  */
 import { readdirSync, readFileSync, type Stats, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -33,7 +33,7 @@ function arg(flag: string, fallback?: string) {
 
 const root = arg("--project", process.cwd())!;
 if (typeof Bun === "undefined" || !("YAML" in Bun)) {
-  console.error("check-classes: requer Bun >= 1.2.21 (Bun.YAML nativo)");
+  console.error("check-classes: Bun >= 1.2.21 is required (native Bun.YAML)");
   process.exit(2);
 }
 
@@ -42,7 +42,7 @@ const designPath = join(root, arg("--design", "DESIGN.md")!);
 const design = readFileSync(designPath, "utf8");
 const fm = design.match(/^---\n([\s\S]*?)\n---/);
 if (!fm) {
-  console.error(`Sem front matter em ${designPath}`);
+  console.error(`No front matter in ${designPath}`);
   process.exit(2);
 }
 const yaml = Bun.YAML.parse(fm[1]) as Record<string, unknown>;
@@ -54,7 +54,7 @@ const parity = (yaml["x-parity"] ?? {}) as {
 };
 
 if (!parity.forbidden?.length) {
-  console.log("x-parity.forbidden ausente — nada a checar.");
+  console.log("x-parity.forbidden missing — nothing to check.");
   process.exit(0);
 }
 
@@ -97,15 +97,15 @@ interface Literal {
 }
 
 /**
- * Varredura de literais: o conteúdo de '…' / "…" / `…` é um candidato;
- * expressões ${…} dentro de templates também são varridas, com offsets
- * absolutos. Strings não terminadas terminam no fim do arquivo.
+ * Literal scan: the content of '…' / "…" / `…` is a candidate.
+ * Expressions inside template literals are also scanned with absolute offsets.
+ * Unterminated strings end at the end of the file.
  */
 function* literals(source: string, from = 0, to = source.length): Generator<Literal> {
   let index = from;
   while (index < to) {
     const char = source[index];
-    // Comentários podem conter aspas/crases soltos; nunca abrem literais.
+    // Comments can contain stray quotes/backticks. They never open literals.
     if (char === "/" && source[index + 1] === "/") {
       while (index < to && source[index] !== "\n") index++;
       continue;
@@ -191,7 +191,7 @@ function* literals(source: string, from = 0, to = source.length): Generator<Lite
   }
 }
 
-/** Palavras de um literal, com offset absoluto para a linha do relatório. */
+/** Words from a literal, with an absolute offset for the report line. */
 function* candidates(literal: Literal): Generator<Literal> {
   let index = 0;
   while (index < literal.text.length) {
@@ -204,7 +204,7 @@ function* candidates(literal: Literal): Generator<Literal> {
   }
 }
 
-/** Fim do colchete que abre em `text[0]`, com aspas e colchetes aninhados. */
+/** End of the bracket opened at `text[0]`, handling quotes and nested brackets. */
 function matchingBracket(text: string, start: number): number {
   let depth = 0;
   let quote = "";
@@ -225,11 +225,11 @@ function matchingBracket(text: string, start: number): number {
   return -1;
 }
 
-/** Base de um utilitário: sem variantes, sem conteúdo de variante arbitrária. */
+/** Utility base without variants or arbitrary variant content. */
 function baseUtility(token: string): string {
   let candidate = token;
-  // `[&_[data-value='text-[13px]']]:font-bold` — só um grupo seguido de ':'
-  // é variante; um '[' solto (sintaxe JS, sem ':') nunca é.
+  // `[&_[data-value='text-[13px]']]:font-bold`: only the group followed by ':'
+  // is a variant. A standalone '[' (JS syntax without ':') never is.
   while (candidate.startsWith("[")) {
     const end = matchingBracket(candidate, 0);
     if (end < 0 || candidate[end + 1] !== ":") break;
@@ -262,11 +262,11 @@ for (const base of include) {
   try {
     stats = statSync(dir);
   } catch {
-    console.error(`x-parity.include aponta para diretório ausente: ${base}`);
+    console.error(`x-parity.include points to a missing directory: ${base}`);
     process.exit(2);
   }
   if (!stats.isDirectory()) {
-    console.error(`x-parity.include não é diretório: ${base}`);
+    console.error(`x-parity.include is not a directory: ${base}`);
     process.exit(2);
   }
   includeDirs.push(dir);
@@ -321,7 +321,7 @@ for (const dir of includeDirs) {
 }
 
 if (violations.length > 0) {
-  console.error(`${violations.length} violação(ões) de vocabulário:`);
+  console.error(`${violations.length} vocabulary violation(s):`);
   for (const violation of violations) console.error(`  ${violation}`);
   process.exit(1);
 }

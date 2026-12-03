@@ -83,5 +83,5 @@ Estimated implementation effort if all approved: **2–3 hours**, mostly mechani
 Wait for human approval. Possible orderings of next work:
 
 1. **Approval round** — review all 10 artifacts, accept/reject/modify. Apply approved changes in one batch.
-2. **Resume Story 02** — `/agile-story` for Persistência D1 + schema. Implementation work uses the *current* skill versions; approved changes apply to *future* sessions.
+2. **Resume Story 02** — `/agile-story` for D1 persistence + schema. Implementation work uses the *current* skill versions; approved changes apply to *future* sessions.
 3. **Both in parallel** — apply approved meta-changes while exercising the next agile cycle.

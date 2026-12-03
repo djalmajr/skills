@@ -76,7 +76,7 @@ describe("check-tokens: CSS-aware selector lists", () => {
     const css = `${baseCss}.dark, [data-theme="dark"] {\n  --primary: oklch(0.2 0 0);\n}\n`;
     const result = run("check-tokens.ts", tokenProject(css));
     expect(result.status).toBe(1);
-    expect(result.output).toContain('efetivo "oklch(0.2 0 0)"');
+    expect(result.output).toContain('effective "oklch(0.2 0 0)"');
     expect(result.output).toContain("darkColors.primary");
   });
 
@@ -87,14 +87,14 @@ describe("check-tokens: CSS-aware selector lists", () => {
     expect(pass.status).toBe(0);
     const fail = run("check-tokens.ts", tokenProject(baseCss + tail("oklch(0.1 0 0)")));
     expect(fail.status).toBe(1);
-    expect(fail.output).toContain('efetivo "oklch(0.1 0 0)"');
+    expect(fail.output).toContain('effective "oklch(0.1 0 0)"');
   });
 
   test("a target selector nested in an at-rule is rejected", () => {
     const css = `:root {\n  --primary: oklch(0.5 0 0);\n}\n@media (min-width: 1px) {\n  .dark, [data-theme="dark"] {\n    --primary: oklch(0.4 0 0);\n  }\n}\n`;
     const result = run("check-tokens.ts", tokenProject(css));
     expect(result.status).toBe(1);
-    expect(result.output).toContain("ANINHADO");
+    expect(result.output).toContain("NESTED");
   });
 
   test("descendant, combinator, attribute modifier and value boundaries stay distinct", () => {
@@ -119,7 +119,7 @@ describe("check-tokens: CSS-aware selector lists", () => {
       const result = run("check-tokens.ts", root);
       expect(result.status, `${expected} vs ${provided}`).toBe(status);
       if (status === 0) expect(result.output).toContain("check-tokens: OK");
-      else expect(result.output).toContain("ausente");
+      else expect(result.output).toContain("missing");
     }
   });
 
@@ -136,7 +136,7 @@ describe("check-tokens: CSS-aware selector lists", () => {
         tokenProject(css.replace('"Inter"', '"Other"'), undefined, mapping),
       );
       expect(drift.status).toBe(1);
-      expect(drift.output).toContain('efetivo "\"other\", sans-serif"');
+      expect(drift.output).toContain('effective "\"other\", sans-serif"');
     }
     const media = run(
       "check-tokens.ts",
@@ -148,7 +148,7 @@ describe("check-tokens: CSS-aware selector lists", () => {
       }),
     );
     expect(media.status).toBe(1);
-    expect(media.output).toContain("ANINHADO");
+    expect(media.output).toContain("NESTED");
   });
 
   test("competing @theme headers are rejected; one header keeps last-wins", () => {
@@ -198,7 +198,7 @@ describe("check-tokens: CSS-aware selector lists", () => {
     );
     expect(duplicateDrift.status).toBe(1);
     expect(duplicateDrift.output).not.toContain("competing");
-    expect(duplicateDrift.output).toContain('efetivo "\"other\", sans-serif"');
+    expect(duplicateDrift.output).toContain('effective "\"other\", sans-serif"');
   });
 
   test("the designated @theme header, not any lone header, supplies the value", () => {
@@ -213,7 +213,7 @@ describe("check-tokens: CSS-aware selector lists", () => {
     ] as const) {
       const moved = run("check-tokens.ts", tokenProject(css, undefined, mapping));
       expect(moved.status, label).toBe(1);
-      expect(moved.output, label).toContain("var ausente NESSE escopo");
+      expect(moved.output, label).toContain("variable is missing in THIS scope");
     }
     const competing = run(
       "check-tokens.ts",
@@ -230,19 +230,19 @@ describe("check-tokens: CSS-aware selector lists", () => {
       ),
     );
     expect(wrongLast.status).toBe(1);
-    expect(wrongLast.output).toContain('efetivo "\"other\", sans-serif"');
+    expect(wrongLast.output).toContain('effective "\"other\", sans-serif"');
   });
 
   test("distinct selectors are not merged and alias declarations do not count", () => {
     const distinct = run("check-tokens.ts", tokenProject(baseCss, ".dark"));
     expect(distinct.status).toBe(1);
-    expect(distinct.output).toContain('seletor ".dark" ausente');
+    expect(distinct.output).toContain('selector ".dark" is missing');
     const alias = run("check-tokens.ts", tokenProject(":root {\n  --alias--primary: oklch(0.5 0 0);\n}\n"));
     expect(alias.status).toBe(1);
-    expect(alias.output).toContain("var ausente NESSE escopo");
+    expect(alias.output).toContain("variable is missing in THIS scope");
     const empty = run("check-tokens.ts", tokenProject(baseCss, ""));
     expect(empty.status).toBe(1);
-    expect(empty.output).toContain("ausente");
+    expect(empty.output).toContain("missing");
   });
 });
 

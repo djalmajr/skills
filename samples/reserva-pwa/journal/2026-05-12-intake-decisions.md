@@ -72,7 +72,7 @@ A second propagation pass closed the three remaining items:
 
 - **No-show policy** — temporary customer blocking with **exponential backoff** (never permanent). Backoff parameters (initial duration, growth factor, decay window, global vs. per-restaurant) deferred to the story.
 - **Cancellation deadline** — **configurable per restaurant**. Bounds (min 0h, max = reservation window) and a sensible default deferred to the story.
-- **Value signals / KPIs** — **N/A**. The "value signal" framing was over-engineered for a sample project. Intake `Sinal de valor` block replaced with an explicit "not declared — sample project" note; roadmap "Out of commitment" gained `Métricas de produto / KPIs`.
+- **Value signals / KPIs** — **N/A**. The "value signal" framing was over-engineered for a sample project. The intake `Value signal` block was replaced with an explicit "not declared — sample project" note; the roadmap "Out of commitment" section gained `Product metrics / KPIs`.
 
 ### One more finding-candidate from this follow-up
 
@@ -82,13 +82,13 @@ A second propagation pass closed the three remaining items:
 
 A short follow-up resolved the two residual story-level questions:
 
-- **No-show backoff parameters** — three named global presets, defined in code (not per-restaurant numbers). Each restaurant picks which preset applies; default = `Padrão` (24h initial, 2× growth, 14-day cap, 90-day decay). `Tolerante` and `Rigoroso` flank it. Cap exists explicitly to prevent effectively-permanent blocks; decay window enables rehabilitation after clean stretches.
+- **No-show backoff parameters** — three named global presets, defined in code (not per-restaurant numbers). Each restaurant picks which preset applies; default = `Standard` (24h initial, 2× growth, 14-day cap, 90-day decay). `Tolerant` and `Strict` flank it. The cap exists explicitly to prevent effectively permanent blocks; the decay window enables rehabilitation after clean stretches.
 - **Cancellation deadline bounds** — value is configurable per restaurant in `[0h, reservation_window]`, default 24h for new restaurants.
 
 ### Findings from this pass
 
 - **`[[finding-candidate]]` — "Presets" pattern is recurring.** Both decisions (no-show, cancellation) needed a shape between "fully configurable" and "hardcoded constant". The middle ground (named presets, restaurants pick from a small set) feels right but no skill or template surfaces this as a pattern. Hypothesis: worth a one-paragraph note in `agile-story/SKILL.md` or in the wiki conventions reminding the agent to consider "presets" before drilling all the way to per-restaurant numeric config.
-- **`[[finding-candidate]]` — Clarification round-trips are normal.** Three follow-up turns were needed after the bulk decisions ("explique sinal de valor", "explique bounds"). The intake's "Open questions" list flushed answers cleanly, but the answers had nested ambiguities. The skill assumes each open question resolves in one round; in practice it took 2–3. A small note in `agile-intake/SKILL.md` could acknowledge this: "Expect 1–3 clarification rounds per open question."
+- **`[[finding-candidate]]` — Clarification round-trips are normal.** Three follow-up turns were needed after the bulk decisions ("explain value signal", "explain bounds"). The intake's "Open questions" list flushed answers cleanly, but the answers had nested ambiguities. The skill assumes each open question resolves in one round; in practice it took 2–3. A small note in `agile-intake/SKILL.md` could acknowledge this: "Expect 1–3 clarification rounds per open question."
 
 ## Next step
 

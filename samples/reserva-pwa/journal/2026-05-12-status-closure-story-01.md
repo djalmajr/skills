@@ -9,14 +9,16 @@ session_type: retro
 
 ## Context
 
-After Story 01 (Bootstrap do monorepo) was implemented and validated, the user picked `/agile-status` in **closure** mode to formally wrap the delivery. First time exercising the agile-status skill in this sample.
+After Story 01 (Monorepo bootstrap) was implemented and validated, the user picked `/agile-status` in **closure** mode to formally wrap the delivery. First time exercising the agile-status skill in this sample.
 
 ## What was tried
 
+The prompt below is translated into English.
+
 ```
 /agile-status "Mode: closure. Project: reserva-pwa. Story just delivered:
- Story 01 — Bootstrap do monorepo. Evidence: 4 tests passing, typecheck/lint
- exit 0, dev script up, smoke ponta-a-ponta validated. Save in pt-br."
+ Story 01 — Monorepo bootstrap. Evidence: 4 tests passing, typecheck/lint
+ exit 0, dev script up, end-to-end smoke validated. Save in Brazilian Portuguese."
 ```
 
 ## What happened
@@ -24,17 +26,17 @@ After Story 01 (Bootstrap do monorepo) was implemented and validated, the user p
 1. Skill loaded with three modes (Checkpoint / Consolidation / Closure) and a single shared template.
 2. The closure rule "always run lint, typecheck, and tests" was honored — re-ran all three despite the user-supplied evidence already covering them. The skill is explicit that user claims must be re-validated, not trusted.
 3. Wrote `planning/mvp-reserva/status/closure-2026-05-12-story-01.md` with:
-   - Resultado (what delivered + what pending + scope changes — three scope additions identified after the fact: `cn` test, `.tdd-guardrails.yml` exemption, Biome ignore additions).
-   - Verificações executadas (table with passed/failed and detail per command).
-   - Riscos remanescentes (4 carried forward from the implementation journal as risks: hooks not exercised in this session, parallel-dev fragility, routeTree chicken-and-egg, exemption inflation, no CI).
-   - Próximos passos (Story 02 next; update epic overview status).
-4. Updated `00-overview.md` of the epic: Story 01 now `[x] Concluída` with a link to the closure doc.
+   - Outcome (what delivered + what pending + scope changes — three scope additions identified after the fact: `cn` test, `.tdd-guardrails.yml` exemption, Biome ignore additions).
+   - Executed checks (table with passed/failed and detail per command).
+   - Remaining risks (4 carried forward from the implementation journal as risks: hooks not exercised in this session, parallel-dev fragility, routeTree chicken-and-egg, exemption inflation, no CI).
+   - Next steps (Story 02 next; update epic overview status).
+4. Updated `00-overview.md` of the epic: Story 01 now `[x] Complete` with a link to the closure doc.
 
 ## What worked
 
 - **"Always re-run verifications" rule is strict and right.** Even though the user passed the test results in the args, the skill re-ran them. Caught zero new failures (would have caught them if the working tree had drifted). Cheap insurance.
 - **The template's single-template-three-modes approach is clean.** All three modes share the same context block; the body differs. Less cognitive load than three separate templates.
-- **The scope-change tracking forced honesty.** Three scope additions (cn test, exemption, biome ignore) only became visible when explicitly cataloged in "Mudanças de escopo relevantes". They were correct additions, but writing them down made me realize each one had a hidden rationale worth preserving.
+- **The scope-change tracking forced honesty.** Three scope additions (cn test, exemption, biome ignore) only became visible when explicitly cataloged in "Relevant scope changes". They were correct additions, but writing them down made me realize each one had a hidden rationale worth preserving.
 - **The closure doc links back to source (story file) and forward (next steps).** Single file is enough to understand "what was promised, what shipped, what's next".
 
 ## What got stuck or felt ambiguous
@@ -50,7 +52,7 @@ After Story 01 (Bootstrap do monorepo) was implemented and validated, the user p
 ## Artifacts produced
 
 - `reserva-pwa/planning/mvp-reserva/status/closure-2026-05-12-story-01.md` — closure record with verifications, scope changes, remaining risks, next steps.
-- `reserva-pwa/planning/mvp-reserva/epics/01-foundation/00-overview.md` — Story 01 status flipped to `[x] Concluída` with a back-link to the closure.
+- `reserva-pwa/planning/mvp-reserva/epics/01-foundation/00-overview.md` — Story 01 status flipped to `[x] Complete` with a back-link to the closure.
 
 ## Refinement hypotheses
 
@@ -63,4 +65,4 @@ The third (scope-change detection via hooks) is bigger — backlog.
 
 ## Next step
 
-User to decide: `/agile-story` for Story 02 (Persistência D1 + schema), or implement directly. Foundation epic now visibly 1/5 done in `00-overview.md`.
+User to decide: `/agile-story` for Story 02 (D1 persistence + schema), or implement directly. Foundation epic now visibly 1/5 done in `00-overview.md`.

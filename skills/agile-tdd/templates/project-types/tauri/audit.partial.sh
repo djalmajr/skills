@@ -99,12 +99,12 @@ EOF
 
     if [ "$require_cargo" = "true" ]; then
       if [ "$(check_cargo_fresh "$root/$app")" = "stale" ]; then
-        out+="- $app_label: cargo check pendente após última edição Rust\n"
+        out+="- $app_label: cargo check pending after the latest Rust edit\n"
       fi
     fi
     if [ "$require_tsc" = "true" ]; then
       if [ "$(check_tsc_fresh "$root/$app")" = "stale" ]; then
-        out+="- $app_label: typecheck pendente após última edição TS/TSX\n"
+        out+="- $app_label: typecheck pending after the latest TS/TSX edit\n"
       fi
     fi
     if [ "$require_shot" = "true" ]; then
@@ -124,7 +124,7 @@ EOF
           js_status="$(check_evidence_line "$ev_file" "mcp__tauri__webview_execute_js" "$since" "$scope_app")"
           [ "$js_status" = "ok" ] && continue
         fi
-        out+="- $app_label: mcp__tauri__webview_screenshot ausente após última edição\n"
+        out+="- $app_label: mcp__tauri__webview_screenshot missing after the latest edit\n"
       fi
     fi
   done
@@ -133,7 +133,7 @@ EOF
     printf '\nTauri validation (mode=%s):\n' "$mode_tauri"
     # Strip trailing newline for clean concatenation.
     printf '%b' "$out"
-    printf '\nExporte o gate temporariamente em .tdd-guardrails.yml → tauri.mode: warn.\n'
+    printf '\nFor warning-only mode, set tauri.mode to warn in .tdd-guardrails.yml.\n'
   fi
 }
 
