@@ -69,4 +69,4 @@ See `skills/agile-proto/SKILL.md` for the full workflow, interaction sweep, and 
 ## Chaining
 
 - **After a validated prototype:** `/agile-epic` (or `/agile-story` for one screen). Put the scene IDs under Prototype refs.
-- **Optional:** `/ux-flows new` from the proto routes, then `/ux-persona` against the served proto.
+- **Optional:** `/ux-flows new` from the proto routes, then `/ux-flows run <id>` against the served prototype. See the [UX Flows guide](ux-flows.md).

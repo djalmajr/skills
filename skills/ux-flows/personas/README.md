@@ -1,6 +1,6 @@
-# Bundled personas (ux-persona)
+# Bundled personas (ux-flows)
 
-Common, project-agnostic personas shipped with the `ux-persona` skill. A flow's `persona:` field can reference any of these by `id`. Projects may also define their own under `e2e/personas/`, which take precedence over these.
+Common, project-agnostic personas shipped with the `ux-flows` skill. A flow's `persona:` field can reference any of these by `id`. Projects may also define their own under `<catalogRoot>/personas/`, which take precedence over these.
 
 | id | Persona | Primary lens |
 |---|---|---|
