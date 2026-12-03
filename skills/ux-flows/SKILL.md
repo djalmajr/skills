@@ -45,6 +45,14 @@ Turn the requested variation into one short charter with a test persona, startin
 
 For interactive test authoring, the e2e MCP provides a live session and repeatable test lines. Link evidence to the flow ID. Confirm each suspected defect against its prerequisites, then reproduce it with a deterministic assertion in the native regression suite. Agent assertions can call a model. Use locators and observable outcomes for a model-free CI check. [Exploration](https://e2e.com/docs/explore) · [MCP](https://e2e.com/docs/coding-agents)
 
+## Evidence, reports, and CI
+
+Write a reviewed report for each walkthrough. Commit it when it informs a decision, documents a confirmed finding or explains a material limitation. Keep routine repeats and raw runner output as local files or expiring CI artifacts. The [walkthrough procedure](references/walkthrough.md) specifies the report path and review steps.
+
+Reproduce model findings with the same persona, permissions and data. Record usability friction in the report. Add a deterministic assertion for an observable regression. If a prerequisite prevented execution, record the last completed step and what was unavailable.
+
+Use deterministic checks for merge gates. Run bounded model explorations on demand or on a schedule, then review their findings. Set artifact access and expiry in the consumer project. Select and redact evidence before sharing it. Keep credentials, authentication state and token-bearing URLs out of artifacts.
+
 ## Flow format
 
 Start from the app's entry point. Each step names the visible action and expected result. Add a project persona or use the [bundled personas](personas/README.md). Re-run the affected flow after a usability fix.
