@@ -107,7 +107,7 @@ After validation:
 
 - Cite screen and state IDs in the epic and stories under **Prototype refs**. `/agile-epic` and `/agile-story` consume the index, not the design file.
 - Production implementation reads the paired notes and the story acceptance criteria. Component choice belongs to the project's component system and `/design-workflow`, never to a mapping stored in the design file.
-- `/ux-flows` can seed its flow catalog from the index; `/ux-persona` walks the built product later.
+- Seed the usage catalog from the index with `/ux-flows discover`. Once the product runs, use `/ux-flows run <id>` to walk the journey as its persona.
 - A browser prototype from `/agile-proto` may coexist with a design-tool prototype. Keep the same IDs in both, and record in the index which one is the reference for each flow.
 
 ## Rules

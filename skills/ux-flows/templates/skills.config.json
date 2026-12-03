@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "ux": {
+    "catalogRoot": "docs/ux",
+    "walkthrough": {
+      "tool": "session-browser",
+      "requirement": "required"
+    },
+    "exploration": {
+      "tool": "e2e",
+      "requirement": "optional"
+    },
+    "regression": {
+      "tool": "playwright",
+      "root": "e2e"
+    }
+  }
+}

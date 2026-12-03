@@ -238,5 +238,5 @@ For manual Figma desktop paste, set `figma-key` on `<z-proto>` and use its captu
 After the prototype is validated:
 
 - UI-heavy initiative → `/agile-epic` (or `/agile-story` for a localized screen). Put the scene IDs under **Prototype refs**.
-- Optional: `/ux-flows new` (or `discover`) using the proto routes as the first catalog, then `/ux-persona` against the served proto or the later production app.
+- Optional: `/ux-flows new` (or `discover`) using the proto routes as the first catalog, then `/ux-flows run <id>` to walk the served prototype or the running product as its persona.
 - Do not jump to production implementation from an unvalidated prototype unless the user waives the gate.

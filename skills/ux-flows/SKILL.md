@@ -1,47 +1,60 @@
 ---
 name: ux-flows
-description: Catalog + orchestrator for a web application's usage (E2E) flows. Keeps the project's flow definitions and hands them, ONE at a time, to the `ux-persona` skill to validate usability in the browser. Use to "list the flows", "validate all flows as a user", "run the usability walkthrough", "create a new usage flow", or run flow walkthroughs with Webwright-style replayable evidence.
+description: Catalog, explore, and validate a web application's usage flows through the UI. Embodies a declared persona for bounded walkthroughs, can use e2e for requested exploratory charters, and records actionable usability evidence. Use to list, discover, author, explore, or walk usage flows.
 ---
 
-# ux-flows — usage-flow catalog and orchestration
+# UX flows
 
-This skill is the **source of truth for a project's usage flows** and the **conductor** that hands them to the persona. It separates the **what** (the flows, which are project data) from the **how** (the usability walkthrough, in the `ux-persona` skill). It is stack-agnostic: no hardcoded ports/addresses — each flow declares its own entry point.
+Maintain the project's usage catalog, run a journey as its persona, or explore a specific variation with e2e.
 
 ## Project root
 
-This skill writes the flow catalog (`e2e/flows/`) and personas (`e2e/personas/`) at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
+Resolve paths against the consumer repository. Read its optional `skills.config.json`. An explicit `ux.catalogRoot` wins. Otherwise look for the **flows directory** under `docs/ux`, `docs/e2e`, and `e2e`. Use a single existing catalog. If several match, show their paths and ask which one to configure. Start new catalogs under `docs/ux`.
 
-- If invoked from inside the project, use the relative paths shown in this skill.
-- If invoked from another directory (e.g., a sibling repo), prepend `<project-root>/` to every path.
-- When the project root is ambiguous, confirm with the user via the harness question tool before writing.
+Group journeys by feature in `<catalogRoot>/flows/<feature>/<id>.md`. Add one subfolder for a large feature or keep a small catalog flat. File a cross-feature journey once, under its primary user goal. Its frontmatter ID is unique across the catalog and survives moves. Project personas and reports live in `<catalogRoot>/personas/` and `<catalogRoot>/usability/`. Keep executable specs in the project's test directory.
 
 ## Prompting
 
-Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below. Use free-form text only where a path/name/value cannot be enumerated.
+Follow the project's prompting conventions. Ask for a decision when choosing between ambiguous catalogs, selecting an unspecified journey, or accepting newly discovered drafts. Reuse a flow's existing metadata and configured tools. In a noninteractive discovery session, present the proposed journeys for later confirmation.
 
-| Decision point | Why structured | Suggested options |
-|---|---|---|
-| Next action after `list` | Branches the run | run one flow · run all · new flow · discover |
-| Flow to run (short catalog) | Picks from a known list | the catalog flow ids, up to 4 |
-| Confirm discovered drafts before running | Writes the catalog the user owns | accept all · trim first · cancel |
+## Commands
 
-Free-form prompts (no structured tool):
+| Invocation | Action |
+|---|---|
+| `/ux-flows` or `/ux-flows list` | Read flow frontmatter recursively and show IDs, names, personas and references. For an empty catalog, start discovery. |
+| `/ux-flows discover` | Map the real entry point, routes, visible navigation and user goals. Propose one journey per goal, grouped by feature. Mark uncertain paths for review and confirm drafts before running. |
+| `/ux-flows new` | Author one flow using the format below. Capture missing goal, persona, preconditions and optional design reference. |
+| `/ux-flows run <id-or-path>` | Walk one journey as its persona. The shorthand `/ux-flows <id-or-path>` also works. Resolve a supplied project-relative file directly or find its ID recursively. Report ambiguous IDs with their paths. |
+| `/ux-flows all` | Run the catalog sequentially. Summarize verdict and findings by severity for each flow and prioritize reproducible blockers. |
+| `/ux-flows explore <id-or-path>` | Exercise a specific variation with the e2e framework and collect evidence. |
+| `/ux-flows doctor` | Run the bundled project diagnostic described below. |
 
-- New flow goal, persona, and design reference
-- Corrections to discovered steps
+## Project setup and doctor
 
-No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, write discovered drafts as proposals, skip the run, and list them for review in the summary.
+For `doctor`, execute `node "<installed skill directory>/scripts/doctor.mjs" "<consumer project root>"`. Relay the actual findings. The check reads configuration, catalog IDs, local packages, executables and declared prerequisites. Warnings identify missing optional tools. Errors identify invalid configuration, invalid IDs or missing required tools. A missing execution dependency still permits reading and authoring the catalog. Suggest the relevant setup command for the project's package manager when the requested mode needs it.
 
-## Where flows live
+The copyable starter is [templates/skills.config.json](templates/skills.config.json). Each mode accepts `required`, `optional` or `disabled`. Honor disabled modes. The default walkthrough uses the session browser. A project can select the e2e MCP browser for walkthroughs, enable e2e exploration and choose its regression runner. Extra project prerequisites go in `ux.requirements`; each has either a bare `command` or a project-relative `file`, a `requirement` of `required` or `optional`, and an optional setup `hint`. Read only the `ux` section and leave other skills' settings intact.
 
-Convention: **one file per flow** at `e2e/flows/<id>.md` in the project, version-controlled. Template:
+## Walkthrough
+
+For `run` and `all`, read [the walkthrough procedure and report format](references/walkthrough.md). Check that the configured session browser or e2e MCP tools are actually available and that the app and test data are ready. Use the project's known run command when authorized to start the app. The flow's entry point is the first page. Reach every subsequent screen through visible UI actions. Record a blocked route and a screenshot when users cannot find it.
+
+## Explore and reproduce with e2e
+
+Turn the requested variation into one short charter with a test persona, starting state and observable outcome. Examples include cancelling an edit, reopening an assigned task, or retrying after validation. Use `e2e explore "<charter>"` through the project's installed CLI. Check the configured model and app first. The project-local `e2e doctor` diagnoses framework setup. If a dependency is missing, give the relevant setup suggestion and report the exploration as unexecuted. Setup instructions and supported engines are in the [official quickstart](https://e2e.com/docs/quickstart).
+
+For interactive test authoring, the e2e MCP provides a live session and repeatable test lines. Link evidence to the flow ID. Confirm each suspected defect against its prerequisites, then reproduce it with a deterministic assertion in the native regression suite. Agent assertions can call a model. Use locators and observable outcomes for a model-free CI check. [Exploration](https://e2e.com/docs/explore) · [MCP](https://e2e.com/docs/coding-agents)
+
+## Flow format
+
+Start from the app's entry point. Each step names the visible action and expected result. Add a project persona or use the [bundled personas](personas/README.md). Re-run the affected flow after a usability fix.
 
 ```markdown
 ---
 id: <kebab-id>
 name: <readable name>
 reference: <optional: requirement / ticket>
-persona: <id of e2e/personas/<persona>.md, or a bundled ux-persona persona>
+persona: <id of <catalogRoot>/personas/<persona>.md, or a bundled ux-flows persona>
 entry: "<entry-point URL — typically the app's home/landing>"
 preconditions:
   - <app running at the entry point>
@@ -60,61 +73,3 @@ design_refs:               # optional but recommended: the planned design per sc
 ## Expected result
 <the final observable state that proves success>
 ```
-
-> **Modeling rule:** every flow **starts at the entry point** (the home/landing) and describes **UI actions** (click/fill), **never** "go to URL X". That is what lets the persona flag screens unreachable by navigation. When a screen has a planned design, list it in `design_refs` so the persona validates the coded screen against the prototype (design fidelity), not only its usability.
-
-## Commands (via `$ARGUMENTS`)
-
-- **empty** or `list` → list the project's flows (id · name · persona · reference) and offer to run. **If the catalog is empty or missing, run `discover` first** (see below) — never just report "no flows".
-- `<flow-id>` → run **one** flow: invoke the `ux-persona` skill with the flow file's path.
-- `all` → run **all**, **sequentially** (the browser is a single resource — never in parallel): for each flow, invoke `ux-persona` and wait for its report before the next. If the catalog is empty, `discover` first (confirm the drafts), then run.
-- `new` → help **author one flow**: ask for goal/persona/reference, discover the entry point and the **real UI steps** (explore the project's routes/screens if needed), and write `e2e/flows/<id>.md` using the template above.
-- `discover` → **survey the application and bootstrap the catalog** when there are no flows yet (see *Discovery* below).
-
-## Discovery — bootstrapping an empty catalog
-
-The catalog presupposes the `e2e/flows/` convention, but a project may start with nothing. When there are no flows (or the user asks to `discover`), **survey the app yourself** and propose the initial catalog — don't make the user write it from scratch. This is stack-agnostic; combine whatever signals exist:
-
-1. **Map the screens/routes.** Inspect the codebase for the router (route definitions, a `routes/`/`pages/`/`app/` directory, a sitemap, or a route manifest) to enumerate the reachable screens and the **entry point** (home/landing). Frameworks differ — search for the project's routing mechanism rather than assuming one.
-2. **Read the navigation.** From the entry point (in the running app, or from the landing component), see which actions are actually exposed to the user — this is what separates a *reachable* journey from an orphan screen.
-3. **Mine intent.** Use product/requirements docs, READMEs, route/screen names, and primary CTAs to infer the **user goals** (e.g., "sign up", "search and view an item", "check an order's status", "complete a purchase"). One goal = one flow.
-4. **Group by persona.** Assign each flow a fitting persona (a bundled one, or a project persona). Different audiences (end user vs. back-office/admin) usually warrant different personas.
-5. **Draft the catalog.** Write one `e2e/flows/<id>.md` per goal using the template, with steps expressed as **UI actions from the entry point**. Create any needed `e2e/personas/<id>.md`.
-6. **Confirm before running.** Present the proposed flows (id · name · persona · entry · #steps) for the user to review/trim/correct. Discovery proposes; the user owns the catalog.
-
-> Discovery is best-effort: when a flow's UI path is unclear from code alone, note the assumption in the draft so the persona run (and the human) can confirm or refute it. A surveyed-but-unconfirmed flow is still better than no catalog.
-
-## Orchestration (run = dispatch to the persona)
-
-1. **Single pre-check:** is the app running at the flows' entry points? If not, start it via the project's run command, or report and stop. Is minimal data seeded?
-2. For each selected flow, **call the `ux-persona` skill** with the flow file's path. **Sequential** — wait for one report before the next.
-3. At the end, **consolidate**: read the reports produced this round (`e2e/usability/`) and produce a **scoreboard** — per flow: verdict + number of findings per severity — and a **prioritized list of usability fixes** (blockers first), pointing to the screen/reference of each.
-
-### Webwright-backed runs
-
-If the user asks for Webwright, replayable evidence, generated browser scripts,
-or stronger screenshot/action logs, still keep this skill as the catalog
-orchestrator and still dispatch each flow to `ux-persona`. Tell `ux-persona` to
-use Webwright as its execution backend for that flow.
-
-Do not replace `e2e/flows/*.md` with Webwright scripts. The flow definition
-remains the source of truth; Webwright `final_runs/run_<id>/` artifacts are
-supporting evidence for the generated `e2e/usability/<flow-id>--<date>.md`
-report. Native Playwright E2E remains the place for durable CI regressions.
-
-## Catalog maintenance
-
-- When a new journey/screen appears, create the matching `e2e/flows/<id>.md`.
-- When a usability fix is made, **re-run the affected flow** to confirm the finding is gone (UX regression).
-- The reports in `e2e/usability/` are the history — don't delete them; each round produces a new, dated one.
-
-## Recommended project layout
-
-```
-e2e/
-  personas/<persona>.md      # reusable project personas (the persona's lens)
-  flows/<id>.md              # one file per flow (the definition handed to the persona)
-  usability/<id>--<date>.md  # findings reports (generated by runs)
-```
-
-Personas can also be the common ones bundled with the `ux-persona` skill (`novice`, `rushed`, `skeptical`, `mobile`, `accessibility`, `power-user`).

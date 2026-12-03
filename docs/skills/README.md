@@ -48,9 +48,8 @@ as `herdr-soho`; see [herdr-agents.md](herdr-agents.md).
 |---|---|
 | [plan-goal](plan-goal.md) | One plan with checklist + clipboard copy + paste-ready goal prompt |
 
-## UX (2)
+## UX (1)
 
 | Skill | One-liner |
 |---|---|
-| [ux-flows](../../skills/ux-flows/SKILL.md) | Usage-flow catalog and E2E orchestration |
-| [ux-persona](../../skills/ux-persona/SKILL.md) | Walk one flow through the UI as a persona |
+| [ux-flows](ux-flows.md) | Set up a project, walk a journey as a persona, explore it with e2e, and turn findings into regressions. |
