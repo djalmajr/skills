@@ -1,49 +1,49 @@
-# UX flows com `e2e`
+# UX flows with `e2e`
 
-Use `/ux-flows` para documentar o que uma pessoa precisa fazer, percorrer a jornada com o perfil dela e investigar o que acontece quando ela cancela, recarrega ou tenta de novo. O catálogo e os relatórios ficam no projeto. A exploração usa o framework `e2e` quando a equipe o habilita.
+Use `/ux-flows` to document what a person needs to do, walk through the journey as that person, and investigate what happens when they cancel, reload, or try again. The catalog and reports live in the project. Exploration uses the `e2e` framework when the team enables it.
 
-## Quando usar cada modo
+## When to use each mode
 
-### Catálogo
+### Catalog
 
-No assistente, abra o projeto consumidor e escolha uma operação.
+Open the consumer project in the assistant and choose an operation.
 
 ```text
 /ux-flows list
 /ux-flows new
 /ux-flows discover
-/ux-flows run <id-ou-caminho>
+/ux-flows run <id-or-path>
 /ux-flows all
-/ux-flows explore <id-ou-caminho>
+/ux-flows explore <id-or-path>
 /ux-flows doctor
 ```
 
-Use `new` quando uma funcionalidade introduzir uma nova meta de usuário. Use `discover` quando ainda não houver catálogo ou quando uma migração deixou a lista desatualizada.
+Use `new` when a feature introduces a new user goal. Use `discover` when no catalog exists yet or when a migration left the list out of date.
 
-Um fluxo começa no ponto de entrada e descreve ações visíveis, como clicar, preencher e selecionar. Ele não deve saltar para uma rota interna. Se a pessoa só consegue alcançar uma tela digitando a URL, isso é uma descoberta de usabilidade, e não um atalho válido para o teste.
+A flow starts at the application's entry point. Describe the links a person follows, the fields they fill in, and the options they select. If they can reach the next screen only by typing its URL, record where navigation broke down.
 
-### Walkthrough de usabilidade
+### Usability walkthrough
 
-Use `/ux-flows run <id-ou-caminho>` para uma jornada e `/ux-flows all` para todas, sempre em sequência. A persona verifica descoberta, clareza, feedback, atrito, erros, fidelidade ao design e autenticidade dos dados. O relatório fica no diretório `usability` do catálogo configurado.
+Use `/ux-flows run <id-or-path>` for one journey and `/ux-flows all` for all journeys, always in sequence. The persona checks discoverability, clarity, feedback, friction, errors, design fidelity, and data authenticity. The report goes in the configured catalog's `usability` directory.
 
-O walkthrough responde se uma pessoa consegue completar a meta. Uma automação que clica no botão correto não prova que o rótulo era compreensível. Uma tela bonita também não prova que os valores exibidos vieram da operação realizada.
+The walkthrough asks whether someone can find the right button, understand its label, and tell whether the action worked. Check the values on the screen against the action the person just took.
 
-### Exploração com `e2e`
+### Exploration with `e2e`
 
-Use `/ux-flows explore <id-ou-caminho>` quando quiser procurar comportamentos ainda não descritos no fluxo. A exploração do `e2e` trabalha melhor com charters curtos, cada um com uma intenção clara. Exemplos:
+Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question.
 
-- assumir uma tarefa e recarregar antes de abrir o formulário;
-- cancelar uma operação e confirmar que nenhum registro mudou;
-- provocar um erro de validação e verificar se a mensagem explica como continuar;
-- concluir uma operação, voltar ao painel e conferir o estado persistido.
+- Claim a task and reload before opening the form. Does the task still belong to the same person?
+- Cancel an edit. Does the saved record still contain the original value?
+- Trigger a validation error. Does the message explain how to continue?
+- Complete an operation and return to the dashboard. Does it show the new state?
 
-O agente registra as ações e os achados da exploração. Um achado só vira defeito confirmado quando um teste reproduz a falha. Depois, transforme o caso confirmado em uma regressão com locators e asserções determinísticas do runner nativo do projeto. A exploração não substitui essa regressão.
+The agent records the actions it took and what it observed. Reproduce a suspected defect in the project's native test runner. Use locators and deterministic assertions to keep the case in the regression suite.
 
-O comando `e2e explore` usa um modelo para escolher as ações. O MCP oferece ao assistente uma sessão do aplicativo e devolve a linha de teste correspondente a cada ação. Para uma regressão que precisa rodar sem modelo, use seletores e asserções determinísticas no runner do projeto. [Exploração](https://e2e.com/docs/explore) · [MCP](https://e2e.com/docs/coding-agents)
+The `e2e explore` command uses a model to choose actions. The MCP gives the assistant a live application session and returns the corresponding test line for each action. For a regression that must run without a model, use selectors and deterministic assertions in the project's runner. [Exploration](https://e2e.com/docs/explore) · [MCP](https://e2e.com/docs/coding-agents)
 
-## Configuração por projeto
+## Project configuration
 
-Um projeto pode criar `skills.config.json` na raiz. O arquivo é opcional e só registra escolhas do projeto. Há um modelo copiável em [`skills/ux-flows/templates/skills.config.json`](../../skills/ux-flows/templates/skills.config.json). Versões de dependências continuam no lockfile, a configuração do runner continua no runner e o contrato de validação continua no `VALIDATION.md` ou no equivalente existente.
+A project can create `skills.config.json` at its root. The file is optional and records only project choices. A copyable template is available at [`skills/ux-flows/templates/skills.config.json`](../../skills/ux-flows/templates/skills.config.json). Dependency versions remain in the lockfile, runner configuration remains in the runner, and the validation contract remains in `VALIDATION.md` or the existing equivalent.
 
 ```json
 {
@@ -66,72 +66,72 @@ Um projeto pode criar `skills.config.json` na raiz. O arquivo é opcional e só 
 }
 ```
 
-O `catalogRoot` é a pasta que contém as jornadas, as personas e os relatórios. Agrupe os fluxos por funcionalidade. Neste exemplo, uma tarefa aberta no painel que termina na emissão de um parecer pertence a Tarefas.
+`catalogRoot` contains the journeys, personas, and reports. Group flows by feature. When a journey crosses features, file it once under the feature that serves its primary goal. For example, “claim a task” belongs under `tasks/` even if the reviewer opens the opinion form afterward.
 
 ```text
 docs/ux/
-  flows/tarefas/assumir-tarefa.md
-  flows/pareceres/emitir-parecer.md
-  personas/parecerista.md
+  flows/tasks/claim-task.md
+  flows/opinions/issue-opinion.md
+  personas/reviewer.md
   usability/
-e2e/tests/                 # suíte executável deste projeto
+e2e/tests/                 # this project's executable suite
 ```
 
-Um projeto pequeno pode começar com `flows/<id>.md`. Quando uma área crescer, pode ganhar subpastas. O ID no frontmatter continua o mesmo. A skill localiza os arquivos recursivamente e o diagnóstico aponta os caminhos de IDs duplicados. Guarde os specs no diretório habitual da suíte, como `e2e/` ou `tests/e2e/`. O framework usa `.e2e/` para artefatos de execução.
+A small project can start with `flows/<id>.md`. When an area grows, it can gain subfolders. The frontmatter ID stays the same. The skill finds files recursively, and the diagnostic reports duplicate ID paths. Keep specs in the suite's usual directory, such as `e2e/` or `tests/e2e/`. The framework uses `.e2e/` for execution artifacts.
 
-Sem configuração explícita, a skill procura `docs/ux/flows/`, `docs/e2e/flows/` e `e2e/flows/`. Se encontrar um catálogo, usa-o. Se encontrar vários, o time escolhe um em `ux.catalogRoot`. Assim um projeto antigo pode adotar a nova skill com os arquivos onde já estão.
+Without explicit configuration, the skill looks for `docs/ux/flows/`, `docs/e2e/flows/`, and `e2e/flows/`. If it finds one catalog, it uses it. If it finds more than one, the team chooses one in `ux.catalogRoot`. This lets a legacy project adopt the new skill while keeping its files where they are.
 
-### Ferramentas e requisitos
+### Tools and requirements
 
-Em cada modo, `required` faz o diagnóstico falhar se a ferramenta estiver ausente, `optional` produz uma sugestão e `disabled` desativa o modo. Um problema em exploração permite continuar listando e documentando fluxos. O walkthrough usa `session-browser` por padrão e também aceita `e2e` quando o MCP for o navegador escolhido. Para regressões, a configuração aceita `playwright` ou `e2e`.
+For each mode, `required` makes the diagnostic fail when the tool is missing, `optional` produces a suggestion, and `disabled` turns the mode off. An exploration problem still allows the team to list and document flows. The walkthrough uses `session-browser` by default and also accepts `e2e` when the MCP is the selected browser. For regressions, the configuration accepts `playwright` or `e2e`.
 
-Para declarar pré-requisitos próprios, acrescente `requirements` dentro de `ux`. Cada entrada recebe `command` ou `file`, com `requirement` obrigatório e uma `hint` opcional. Por exemplo:
+To declare project prerequisites, add a `requirements` array under `ux`. Each entry declares either a `command` or a `file` and sets its `requirement` to `required` or `optional`. Add a `hint` to explain how to satisfy it.
 
 ```json
 {
   "requirements": [
-    { "command": "docker", "requirement": "optional", "hint": "Instale Docker para usar a pilha local." },
-    { "file": "fixtures/tarefas.json", "requirement": "required", "hint": "Prepare a massa de tarefas de demonstração." }
+    { "command": "docker", "requirement": "optional", "hint": "Install Docker to use the local stack." },
+    { "file": "fixtures/tasks.json", "requirement": "required", "hint": "Prepare the demonstration task fixtures." }
   ]
 }
 ```
 
-## Diagnosticar e instalar
+## Diagnose and install
 
-Execute `/ux-flows doctor` no assistente. Ele lê o catálogo e a configuração, verifica os executáveis e arquivos locais e indica como preparar cada dependência ausente. Avisos opcionais permitem continuar. A presença do pacote pode ser comprovada localmente. O navegador da sessão, o registro do MCP, a disponibilidade do modelo e os dados válidos para a jornada são conferidos na execução do modo escolhido.
+Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration, checks local executables and files, and indicates how to prepare each missing dependency. Optional warnings allow work to continue. Package presence can be checked locally. The session browser, MCP registration, model availability, and valid journey data are checked when the selected mode runs.
 
-Se o projeto já declara dependências, restaure-as com o gerenciador e o lockfile existentes. Para adotar o framework em um projeto npm, o assistente pode sugerir `npx e2e init`. Esse comando prepara arquivos de configuração, exemplo e instruções de agente. Escolha o motor web, configure o endereço e o modelo se for explorar e instale as dependências no diretório indicado. Com o CLI instalado, `e2e doctor` verifica a configuração específica do framework. [Instalação oficial](https://e2e.com/docs/quickstart)
+If the project already declares dependencies, restore them with the existing package manager and lockfile. To adopt the framework in an npm project, the assistant can suggest `npx e2e init`. This command prepares configuration files, an example, and agent instructions. Choose the web engine, configure the address and model for exploration, and install dependencies in the indicated directory. Once the CLI is installed, `e2e doctor` checks the framework-specific configuration. [Official installation](https://e2e.com/docs/quickstart)
 
-## Evidência que vale
+## Verify the outcome
 
-O resultado final precisa demonstrar o estado que a pessoa deveria observar. Uma notificação de sucesso isolada não prova que a alteração persistiu. Depois de uma ação que grava dados, confira pelo menos uma destas transições:
+After an action that writes data, check what the user can observe after the success notification disappears. Choose a check that matches the journey.
 
-- a linha recarregada mostra o novo responsável;
-- o registro reaparece com o valor editado;
-- a seleção cancelada continua disponível;
-- o placar, a situação ou o histórico refletem a última operação;
-- a tentativa inválida deixa a tela em estado seguro e mostra uma instrução compreensível.
+- Reload the row and check the new assignee.
+- Reopen the record and check the edited value.
+- Cancel a selection and check that the option remains available.
+- Check the score, status, or history against the latest operation.
+- Submit invalid input and check that the screen preserves a safe state and explains how to recover.
 
-Use os valores produzidos na própria jornada e confronte-os com a resposta real do aplicativo. Texto fixo, dados de exemplo ou um resultado que não corresponde à entrada são achados de autenticidade, ainda que a interface pareça correta.
+Use values produced by the journey itself and compare them with the application's actual response. Fixed text, sample data, or a result that does not match the input are authenticity findings even when the interface looks correct.
 
-## Exemplo de trabalho
+## Worked example
 
-Considere o fluxo “assumir uma tarefa de parecer”. O walkthrough como parecerista deve começar no painel, localizar uma tarefa sem responsável, confirmar a atribuição e verificar a linha depois da recarga. Uma exploração pode acrescentar o charter “assumir a tarefa, recarregar e abrir para emissão”.
+Consider the “claim a review task” flow. As the reviewer, start at the dashboard, find an unassigned task, claim it, and check the assignee after reloading. Extend the exploration with the charter “Claim the task, reload, and open the review form. Does it still show me as the assignee?”
 
-Se a exploração encontrar uma linha que continua sem responsável, reproduza o caso com um teste do runner nativo. O teste deve preparar uma tarefa descartável, executar as ações pela interface e afirmar o responsável após a recarga e a abertura do formulário. O relatório de exploração ajuda a localizar o problema. O teste determinístico passa a impedir a regressão.
+If exploration finds that the row still has no assignee, reproduce the case with a test in the native runner. The test should prepare a disposable task, perform the UI actions, and assert the assignee after reloading and opening the form. The exploration report helps locate the problem. The deterministic test then prevents the regression.
 
-## Migração
+## Migration
 
-`ux-persona` foi incorporada ao `ux-flows`. Personas comuns continuam disponíveis dentro da skill e personas de projeto continuam tendo precedência em `personas/`. O comando para uma jornada continua sendo `ux-flows run <id-ou-caminho>`.
+`ux-persona` has been incorporated into `ux-flows`. Common personas remain available inside the skill, and project personas continue to take precedence in `personas/`. The command for a journey remains `ux-flows run <id-or-path>`.
 
-Fluxos e relatórios antigos podem permanecer no diretório configurado. Apenas referências a `/ux-persona` precisam ser atualizadas para `/ux-flows run <fluxo>`. Relatórios históricos não precisam ser reescritos. A convenção `docs/ux/` vale para novos projetos e não exige uma migração retroativa.
+Existing flows and reports can remain in the configured directory. Only references to `/ux-persona` need to be updated to `/ux-flows run <flow>`. Historical reports do not need to be rewritten. The `docs/ux/` convention applies to new projects and does not require a retroactive migration.
 
-O Webwright não faz mais parte desse fluxo. Scripts e artefatos antigos podem continuar arquivados para consulta, mas novas explorações usam `e2e` e novas regressões usam o runner nativo do projeto. A definição de cada fluxo não deve ser substituída por scripts gerados.
+Webwright is no longer part of this flow. Old scripts and artifacts can remain archived for reference, but new explorations use `e2e` and new regressions use the project's native runner. A flow definition should not be replaced with generated scripts.
 
-## Referências
+## References
 
-- [Skill `ux-flows`](../../skills/ux-flows/SKILL.md)
-- [`e2e` para agentes de código](https://e2e.com/docs/coding-agents)
-- [Exploração com `e2e`](https://e2e.com/docs/explore)
-- [Cache e replay do `e2e`](https://e2e.com/docs/cache)
-- [Quickstart do `e2e`](https://e2e.com/docs/quickstart)
+- [The `ux-flows` skill](../../skills/ux-flows/SKILL.md)
+- [`e2e` for coding agents](https://e2e.com/docs/coding-agents)
+- [`e2e` exploration](https://e2e.com/docs/explore)
+- [`e2e` cache and replay](https://e2e.com/docs/cache)
+- [`e2e` quickstart](https://e2e.com/docs/quickstart)

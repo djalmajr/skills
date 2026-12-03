@@ -1,5 +1,9 @@
 This file holds the project rules for the skills package. `AGENTS.md` is a symlink to it.
 
+## Language
+
+Write public repository content in English, including skill instructions, guides, examples, templates, code comments, and diagnostics. Use English for commit messages, pull request titles, and pull request descriptions.
+
 ## Validation
 
 Run `npm test` before every PR; CI runs the same command plus the media and excalidraw smoke tests. It checks that:
