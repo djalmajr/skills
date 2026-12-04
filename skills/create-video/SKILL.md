@@ -1,17 +1,17 @@
 ---
 name: create-video
-description: "Create a video: live UI screencast (Playwright) or composed motion (Remotion). Use when the user asks to record a screencast, video-aula, promo, intro, motion graphics, Remotion composition, Playwright recordVideo, or runs /create-video. Types: --type=screencast|motion|promo|intro. Spoken audio from /create-audio."
+description: "Create a video: live UI screencast (browse or Playwright) or composed motion (Remotion). Use when the user asks to record a screencast, video-aula, promo, intro, motion graphics, Remotion composition, Playwright recordVideo, or runs /create-video. Types: --type=screencast|motion|promo|intro. Spoken audio from /create-audio."
 ---
 
 # Create video
 
-Pick the **type** first. That picks the engine.
+Pick the **type** first. For a screencast, select one recorder for both browser control and capture.
 
-Spoken audio comes from **`/create-audio`**. If `default-vo/` is missing, invoke that skill first (it will ask *how* to make the voice).
+For narrated videos, get the spoken audio from **`/create-audio`**. If `default-vo/` is missing, invoke that skill first.
 
 Initial context via slash: `$ARGUMENTS`
 
-Parse `--type=` from `$ARGUMENTS` when present.
+Parse `--type=` and the optional screencast argument `--recorder=browse|playwright` from `$ARGUMENTS`.
 
 ## Project root
 
@@ -25,11 +25,11 @@ Ask **type** unless `$ARGUMENTS` already has `--type=`.
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
-| Type | Changes engine | `screencast` (real UI, Playwright) · `motion` (Remotion graphics) · `promo` (Remotion) · `intro` (Remotion titles / sting) |
+| Type | Chooses the video workflow | `screencast` (real UI) · `motion` (Remotion graphics) · `promo` (Remotion) · `intro` (Remotion titles / sting) |
 | Work mode (`screencast`) | Branches the session | Full record+mux · Record only · Mux only · Review existing cut |
-| Take shape (`screencast`) | Changes recorder | Continuous take (recommended) · Per-beat clips |
-| BGM | Changes mix | Soft bed + duck · No BGM |
-| Audio source | When `default-vo/` is missing | Invoke `/create-audio` now · User-supplied WAVs |
+| Take shape (`screencast`) | Organizes the footage | Continuous take (recommended) · Per-beat clips |
+| BGM (when requested) | Changes mix | Soft bed + duck · No BGM |
+| Audio source (narrated only) | When `default-vo/` is missing | Invoke `/create-audio` now · User-supplied WAVs |
 | Hybrid | When both are needed | Screencast first, then Remotion wraps the MP4 |
 
 Free-form: project root, `BASE_URL`, beat table, sign-in env **names** only, Remotion composition id.
@@ -51,7 +51,7 @@ No-pause (also for delegated runs with nobody to ask): if the ask is “record t
 
 | `--type` | Engine | Use |
 |---|---|---|
-| `screencast` | Playwright `recordVideo` + ffmpeg mux | Teach a real UI. Narration is the script; the screen is the proof. |
+| `screencast` | [browse](references/browse-recording.md) or Playwright `recordVideo` + ffmpeg | Record a real UI as acceptance evidence or a tutorial. |
 | `motion` | [Remotion](https://www.remotion.dev/) | Composed motion graphics |
 | `promo` | Remotion | Designed recap / ad that is not a click-by-click lesson |
 | `intro` | Remotion | Open / close / sting |
@@ -63,10 +63,10 @@ Remotion procedure: [references/remotion.md](references/remotion.md). Do not ven
 1. **Real UI.** Stills + Ken Burns / zoom-pan do not teach a product.
 2. **One beat = one screen.**
 3. **Narrative order ≠ file id.**
-4. **Cursor only moves to act.** Large overlay. Native hover/focus only.
+4. **Move the cursor to the next control and pause before clicking.** Keep the pointer easy to follow.
 5. **Never speed up the video** (`setpts < 1`). Freeze the last frame if picture is short. Chrome WebM often lacks a duration index — remux before muxing (the assemble template does this).
 6. **Continuous take** when there is BGM.
-7. **Do not click what the VO does not name.**
+7. **Keep actions in the planned sequence.** Match them to the narration when present.
 8. **Seed visible data. Sign in off-camera.**
 
 Voice engines and clone method live in `/create-audio`. Do not re-open a TTS A/B here.
@@ -78,6 +78,15 @@ Details: [references/gotchas.md](references/gotchas.md), [references/recording.m
 Follow [references/remotion.md](references/remotion.md). Scaffold Remotion in `tmp/video/<module>/`, import `/create-audio` (and optional screencast footage), render an MP4. Do not replace a product lesson with designed stills.
 
 ## Process (`--type=screencast`)
+
+### Choose the recorder
+
+Honor the recorder named in the request or project procedure. Otherwise, choose by the recording setup:
+
+- **`--recorder=browse`** for short acceptance evidence and walkthroughs in a paired browser. The browse MCP drives and records the dedicated tab. Follow [references/browse-recording.md](references/browse-recording.md) for responsive viewports, compact MP4 export and the animated cursor.
+- **`--recorder=playwright`** for reproducible capture in a dedicated automated browser, including the narrated tutorial templates below. Playwright drives the browser and captures with `recordVideo`. FFmpeg assembles the output.
+
+Use the selected recorder for every viewport of the deliverable. If the requested recorder cannot reach the test environment, report the blocker before switching engines. For the browse workflow, stop reading here and follow its linked reference.
 
 ### 1. Beats
 
