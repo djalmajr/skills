@@ -1,0 +1,35 @@
+= Order System — Index of chapters and anchors
+
+The documentation was written from the code at commit `0000000` (date of the
+commit: YYYY-MM-DD). Update this page when you add or renumber a chapter: the
+master document, `README.adoc`, includes the part indexes, and each part index
+includes its chapters in reading order.
+
+This page is standalone, so it links to files (`link:`), not to anchors:
+`<<…>>` would not resolve outside the master document. Each entry names the
+anchor the chapter defines, which is what other chapters use to refer to it.
+
+== Part I — business/
+
+* `business/00-why-this-system-exists.adoc` — link:business/00-why-this-system-exists.adoc[00 — Why this system exists], anchor `biz-why-it-exists`. Context, one full example, glossary.
+
+== Part II — developers/
+
+* `developers/01-architecture.adoc` — link:developers/01-architecture.adoc[01 — Architecture], anchor `dev-architecture`. The classes that carry the rules, and where each rule lives.
+
+== Part III — operations/
+
+* `operations/01-environments-and-configuration.adoc` — link:operations/01-environments-and-configuration.adoc[01 — Environments and configuration], anchor `ops-environments`. What is set where, and what to read first when an order is rejected.
+
+== Architecture records — adr/
+
+* link:adr/README.adoc[ADR index] — decisions observed in the code, with dates
+  and the main file each one names.
+
+== Pending
+
+No file yet; the include in the part index carries `opts=optional` so the book
+renders without them.
+
+* `developers/02-rest-surface.adoc` — the REST surface and its conventions.
+* `operations/02-troubleshooting.adoc` — failures and where to look.

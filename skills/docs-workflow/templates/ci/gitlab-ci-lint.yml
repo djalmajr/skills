@@ -1,0 +1,48 @@
+# Example CI jobs for the docs-workflow lint (`--mode=lint`) and the scheduled
+# drift report (`--mode=update`). Merge this into .gitlab-ci.yml of the
+# project, point `changes` at its real source tree, and choose an image that
+# carries git, python3, node and asciidoctor (or install them in a before_script).
+# It assumes the checker scripts are vendored in docs/tools/ (SKILL.md, "Scripts").
+docs-lint:
+  stage: test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: ['docs/**/*', 'src/**/*'] # every MR that touches the docs or the cited code
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - npm install --no-audit --no-fund --prefix docs/tools # the Mermaid parser
+    # mandatory mode: a missing parser or renderer fails the job instead of
+    # warning, and a rejected diagram fails the gate
+    - sh docs/tools/verificar.sh --require-mermaid --require-render # citations + structure/index/anchors + diagrams + render
+
+docs-drift:
+  stage: test
+  variables:
+    GIT_DEPTH: 0 # the drift step diffs against the stamped commit: it must be in the checkout
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"' # add a schedule in the CI UI; weekly suits most teams
+  script:
+    - |
+      # exit 1 is the NORMAL outcome when citations drifted: the report is the
+      # product, the job must not fail on it. Capture the status without
+      # letting errexit abort the step before the capture (`|| status=$?`), and
+      # propagate only real setup errors (exit 2: missing stamp, stamped commit
+      # not in history).
+      status=0
+      python3 docs/tools/check-drift.py > docs-drift-report.txt || status=$?
+      cat docs-drift-report.txt
+      if [ "$status" -gt 1 ]; then exit "$status"; fi
+      if [ "$status" = 1 ]; then echo "citation drift listed above: review the chapters, edit text and numbers by hand, then restamp"; fi
+  artifacts:
+    when: always # the report survives both outcomes so the schedule can publish it
+    paths:
+      - docs-drift-report.txt
+
+# After a drift report, a maintainer runs --mode=update: read the report, fix
+# the listed chapters (text and line numbers by hand — the report quotes the
+# cited lines at the stamp, the lines at HEAD under the WRITTEN number, and the
+# candidate lines for a moved? mapping, which is a hypothesis: the written
+# number may already be right and then stays), then
+# `sh docs/tools/verificar.sh --stamp` to move the verified commit stamp
+# forward, without rerunning the detector in between. The mandatory render mode
+# needs the docs/README.adoc master: an AsciiDoc tree without it fails the gate.

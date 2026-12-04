@@ -45,3 +45,5 @@ presentation/slides.pdf
 **/design/generated/
 **/design/evidence/
 .herdr-agents/
+
+.leak-patterns

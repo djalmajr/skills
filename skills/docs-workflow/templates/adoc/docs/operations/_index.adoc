@@ -1,0 +1,10 @@
+[#_operations]
+== Operations
+
+Part III explains how to run and fix the system: what is configured where, the
+environments, and what each command outputs. Hosts and addresses belong to this
+part only.
+
+include::01-environments-and-configuration.adoc[]
+
+include::02-troubleshooting.adoc[opts=optional]

@@ -1,0 +1,10 @@
+{
+  "name": "docs-workflow-tools",
+  "private": true,
+  "type": "module",
+  "description": "Optional dependencies for check-mermaid.mjs (diagram parsing). The citation checker needs only python3.",
+  "dependencies": {
+    "jsdom": "^31.0.1",
+    "mermaid": "^12.3.0"
+  }
+}

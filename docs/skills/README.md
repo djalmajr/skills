@@ -23,6 +23,12 @@ Human-facing notes moved out of individual skill folders.
 | [agile-proto](agile-proto.md) | Static browser prototype process; UI via the `htm-ui` skill |
 | [agile-design](agile-design.md) | Screens, states, and flows in any design tool |
 
+## Documentation (1)
+
+| Skill | One-liner |
+|---|---|
+| [docs-workflow](docs-workflow.md) | Document an existing system from its code: three audiences, retroactive ADRs, script-verified `file:line` citations; write, adopt, lint, update |
+
 ## Design (2)
 
 | Skill | One-liner |
