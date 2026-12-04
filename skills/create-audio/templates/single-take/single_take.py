@@ -152,15 +152,17 @@ def segment_spans(
     total_frames: int,
     window_ms: int = WINDOW_MS,
 ) -> list[tuple[float, float]]:
-    """Seconds to trim, with 20 ms before each pause and 40 ms after it."""
-    cuts = []
+    """Seconds to trim: 20 ms of silence before each onset, 40 ms after each tail.
+
+    Each cut keeps the pause: the previous segment ends 40 ms into it, the next
+    starts 20 ms before speech resumes. The first segment keeps a 20 ms pre-pad
+    and the last one a 40 ms tail pad, as the proven gen-take script did.
+    """
+    bounds = [max(0, speech_start - 2)]
     for index in chosen:
         gap_start, gap_end = pauses[index]
-        cuts.append((max(0, gap_start - 2), min(total_frames, gap_end + 4)))
-    bounds = [speech_start]
-    for start, end in cuts:
-        bounds.extend([start, end])
-    bounds.append(min(total_frames, speech_end + 1))
+        bounds.extend([min(total_frames, gap_start + 4), max(0, gap_end - 2)])
+    bounds.append(min(total_frames, speech_end + 1 + 4))
     return [(bounds[i] * window_ms / 1000.0, bounds[i + 1] * window_ms / 1000.0)
             for i in range(0, len(bounds) - 1, 2)]
 

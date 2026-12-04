@@ -52,9 +52,18 @@ is a split error to listen to, not to ship.
 ## Replacing one line
 
 Context keeps the voice in the same read. Regenerate with the previous sentence
-plus a blank line plus the new line in one call, keep the **last** segment (the
-one after the last real pause) and match its integrated loudness (LUFS) to the
-segment it replaces. A bare single-line call usually lands hotter or flatter.
+plus a blank line plus the new line in one call.
+
+Locate the new line by **position**, not by "the last pause": send both sentences
+to one transcription request (`request_starts`), snap the returned start of the
+second sentence to the nearest real pause with the same monotonic DP the splitter
+uses (`assign_boundaries`), and cut with `segment_spans` (20 ms before the onset,
+40 ms after the tail). A line with a comma-sized pause inside stays whole.
+
+Measure the reference LUFS **before** writing `--out`, so an in-place repair
+(`--ref` and `--out` on the same file) still gets a real gain. Warn when the kept
+duration is outside 0.6–1.6× of the reference. A bare single-line call usually
+lands hotter or flatter.
 
 ## Pronunciation
 

@@ -179,9 +179,9 @@ async function tap(locator) {
   await page.waitForTimeout(cfg.clickMs)
 }
 
-// Off-camera preparation: navigation, sign-in reuse, fresh conversation, closing panels.
+// Always land on the scenario's base URL; prepare is optional and may navigate further.
+await page.goto(cfg.baseUrl, { waitUntil: "networkidle" })
 if (typeof scenario.prepare === "function") {
-  await page.goto(cfg.baseUrl, { waitUntil: "networkidle" })
   await scenario.prepare(world)
 }
 

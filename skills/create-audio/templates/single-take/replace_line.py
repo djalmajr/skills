@@ -6,10 +6,14 @@
       --ref vo/01-1.t.wav --out vo/01-1.t.wav
 
 A per-line call alone changes tone and energy. Prepending the previous sentence
-keeps the reading in the same flow; the script then keeps the last segment of
-that take (the new line) and matches its loudness to --ref, the segment it
-replaces. If there is no pause between the context and the new line, the whole
-take is kept and a warning is printed.
+keeps the reading in the same flow. The new line is located the same way
+single_take locates its sentences: one transcription request for the two
+sentence starts, then the nearest-pause DP on real pauses. That keeps a line
+with an internal pause whole instead of cutting it at the last pause.
+
+The reference is measured before --out is written, so an in-place repair
+(--ref == --out) keeps a real loudness match. The kept duration is compared with
+--ref and a warning is printed outside the 0.6-1.6x range.
 """
 from __future__ import annotations
 
@@ -17,6 +21,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import tempfile
 
 import single_take
@@ -34,11 +39,23 @@ def measure_lufs(path: str, ffmpeg: str = "ffmpeg") -> float:
         capture_output=True,
         text=True,
     )
-    start = result.stderr.rfind("{")
-    if start < 0:
+    # ffmpeg prints the JSON block and then its final summary lines, so the
+    # object ends at the last closing brace, not at the end of stderr.
+    stderr = result.stderr
+    start, end = stderr.rfind("{"), stderr.rfind("}")
+    if start < 0 or end <= start:
         raise SystemExit(f"could not measure loudness of {path}")
-    value = json.loads(result.stderr[start:])["input_i"]
+    value = json.loads(stderr[start:end + 1])["input_i"]
     return float(value)
+
+
+def probe_duration(path: str, ffprobe: str = "ffprobe") -> float:
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+        capture_output=True,
+        text=True,
+    )
+    return float(result.stdout.strip())
 
 
 def apply_gain(path: str, gain_db: float, ffmpeg: str = "ffmpeg") -> None:
@@ -63,30 +80,78 @@ def regenerate_line(
     timeout: int = 180,
     retries: int = 8,
     backoff: float = 30.0,
+    timestamp_model: str = single_take.TIMESTAMP_MODEL,
+    starts: list[float] | None = None,
 ) -> dict:
     script = f"{previous.strip()}\n\n{text.strip()}"
-    with tempfile.TemporaryDirectory(prefix="replace-line-") as work:
-        take = os.path.join(work, "take.wav")
-        tts_gemini.synthesize(script, take, model, voice, key_env, timeout, retries, backoff)
+    out_path = os.path.abspath(out)
+    out_dir = os.path.dirname(out_path) or "."
+    os.makedirs(out_dir, exist_ok=True)
+    trimmed = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="replace-line-") as work:
+            take = os.path.join(work, "take.wav")
+            tts_gemini.synthesize(script, take, model, voice, key_env, timeout, retries, backoff)
 
-        samples = single_take.read_pcm(take)
-        levels = single_take.frame_db(samples)
-        speech_start, speech_end = single_take.speech_bounds(levels)
-        pauses = single_take.find_pauses(levels, start=speech_start, end=speech_end)
-        if pauses:
-            gap_end = pauses[-1][1]
-            start = (gap_end + 4) * single_take.WINDOW_MS / 1000.0
-        else:
-            print("warning: no pause between context and line; keeping the whole take")
-            start = speech_start * single_take.WINDOW_MS / 1000.0
-        end = min(len(levels), speech_end + 1) * single_take.WINDOW_MS / 1000.0
-        single_take.trim_segment(take, out, start, end)
+            samples = single_take.read_pcm(take)
+            levels = single_take.frame_db(samples)
+            speech_start, speech_end = single_take.speech_bounds(levels)
+            pauses = single_take.find_pauses(levels, start=speech_start, end=speech_end)
+            if starts is None:
+                starts = single_take.request_starts(
+                    take,
+                    [previous.strip(), text.strip()],
+                    timestamp_model,
+                    key_env,
+                    timeout,
+                    retries,
+                    backoff,
+                )
+            chosen = single_take.assign_boundaries(starts, pauses, 2)
+            spans = single_take.segment_spans(
+                pauses, chosen, speech_start, speech_end, len(levels)
+            )
+            start, end = spans[1]
 
-    gain = 0.0
-    if ref:
-        gain = measure_lufs(ref) - measure_lufs(out)
-        apply_gain(out, gain)
-    return {"path": out, "start": start, "end": end, "gain_db": gain}
+            # The temp file lives beside --out, so os.replace stays atomic and
+            # the reference can be measured before the destination changes.
+            handle, trimmed = tempfile.mkstemp(dir=out_dir, prefix=".replace-line-", suffix=".wav")
+            os.close(handle)
+            single_take.trim_segment(take, trimmed, start, end)
+
+            ref_lufs = None
+            ref_duration = None
+            if ref:
+                ref_lufs = measure_lufs(ref)
+                ref_duration = probe_duration(ref)
+            gain = 0.0
+            if ref:
+                gain = ref_lufs - measure_lufs(trimmed)
+                apply_gain(trimmed, gain)
+            os.replace(trimmed, out_path)
+            trimmed = None
+    finally:
+        if trimmed and os.path.exists(trimmed):
+            os.remove(trimmed)
+
+    ratio = None
+    warning = None
+    if ref and ref_duration:
+        ratio = (end - start) / ref_duration
+        if not 0.6 < ratio < 1.6:
+            warning = (
+                f"kept {end - start:.2f}s vs ref {ref_duration:.2f}s "
+                f"(ratio {ratio:.2f}, expected 0.6-1.6)"
+            )
+            print(f"warning: {warning}", file=sys.stderr)
+    return {
+        "path": out_path,
+        "start": start,
+        "end": end,
+        "gain_db": gain,
+        "ratio": ratio,
+        "warning": warning,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ref", help="segment being replaced, for loudness matching")
     parser.add_argument("--model", default=tts_gemini.DEFAULT_MODEL)
     parser.add_argument("--voice", default=tts_gemini.DEFAULT_VOICE)
+    parser.add_argument("--timestamp-model", default=single_take.TIMESTAMP_MODEL)
     parser.add_argument("--key-env", default=tts_gemini.DEFAULT_KEY_ENV)
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--retries", type=int, default=8)
@@ -106,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     report = regenerate_line(
         args.previous, args.text, args.out, args.ref,
         args.model, args.voice, args.key_env, args.timeout, args.retries, args.backoff,
+        args.timestamp_model,
     )
     print(
         f"ok {report['path']} {report['end'] - report['start']:.2f}s "

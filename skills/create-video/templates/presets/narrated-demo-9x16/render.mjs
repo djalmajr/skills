@@ -51,7 +51,9 @@ const plan = JSON.parse(readFileSync(planPath, "utf8"))
 const RAW = resolve(args.raw ?? process.env.RAW_DIR ?? dirname(planPath))
 const VO = resolve(args.vo ?? process.env.VO_DIR ?? "vo")
 const OUT = resolve(args.out ?? process.env.OUT_DIR ?? "out")
-const BGM = resolve(args.bgm ?? process.env.BGM ?? "")
+const BGM_ARG = args.bgm ?? process.env.BGM
+const BGM = BGM_ARG ? resolve(BGM_ARG) : ""
+if (BGM && !existsSync(BGM)) throw new Error(`missing BGM ${BGM}`)
 const BED = args.bed ?? process.env.BED_DB ?? "-18dB"
 const BRAND = args.brand ?? process.env.BRAND_COLOR ?? "#005BC7"
 const LOGO = args.logo ?? process.env.LOGO ?? ""

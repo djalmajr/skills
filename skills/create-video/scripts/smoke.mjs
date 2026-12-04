@@ -7,7 +7,7 @@
  * Always: package lint, syntax, assemble with synthetic media.
  * If Playwright resolves: also record a tiny fixture site.
  */
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import {
   copyFileSync,
   existsSync,
@@ -152,6 +152,9 @@ async function checkPreset() {
   ]
   for (const [re, label] of recorderInvariants) {
     if (!re.test(record)) throw new Error(`record.mjs lost ${label}`)
+  }
+  if (!/^await page\.goto\(cfg\.baseUrl/m.test(record)) {
+    throw new Error("record.mjs must navigate to baseUrl even without prepare")
   }
   ok("preset: recorder invariants")
 
@@ -417,24 +420,34 @@ function checkPresetRender() {
       throw new Error("Chrome/Chromium not found; set CHROME_BIN to rasterize cards and captions")
     }
     writePresetFixture(work)
-    run(
+    const env = { ...process.env, X264_PRESET: "veryfast" }
+    const baseArgs = [
+      `--plan=${join(work, "plan.json")}`,
+      `--raw=${join(work, "raw")}`,
+      `--vo=${join(work, "vo")}`,
+      "--brand=#005BC7",
+      "--intro-title=Demo card",
+      "--intro-sub=Preset test",
+      "--outro-title=Start free",
+      "--outro-sub=app.example",
+      `--chrome=${chrome}`,
+    ]
+
+    const missing = spawnSync(
       "node",
-      [
-        join(PRESET, "render.mjs"),
-        `--plan=${join(work, "plan.json")}`,
-        `--raw=${join(work, "raw")}`,
-        `--vo=${join(work, "vo")}`,
-        `--out=${join(work, "out")}`,
-        `--bgm=${join(work, "music.wav")}`,
-        "--brand=#005BC7",
-        "--intro-title=Demo card",
-        "--intro-sub=Preset test",
-        "--outro-title=Start free",
-        "--outro-sub=app.example",
-        `--chrome=${chrome}`,
-      ],
-      { stdio: "inherit", env: { ...process.env, X264_PRESET: "veryfast" } }
+      [join(PRESET, "render.mjs"), ...baseArgs.slice(0, 3), `--out=${join(work, "out-missing")}`,
+        `--bgm=${join(work, "missing.wav")}`, ...baseArgs.slice(3)],
+      { encoding: "utf8", env }
     )
+    if (missing.status === 0 || !/missing BGM/.test(missing.stderr ?? "")) {
+      throw new Error(`render.mjs accepted a missing BGM: ${missing.stderr?.slice(-300)}`)
+    }
+    ok("preset: missing BGM throws")
+
+    run("node", [join(PRESET, "render.mjs"), ...baseArgs, `--out=${join(work, "out")}`, `--bgm=${join(work, "music.wav")}`], {
+      stdio: "inherit",
+      env,
+    })
 
     const short = join(work, "out/01-demo.mp4")
     const long = join(work, "out/complete.mp4")
@@ -450,6 +463,15 @@ function checkPresetRender() {
       throw new Error("caption PNG was not rendered")
     }
     ok(`preset: rendered short (${shortDur.toFixed(1)}s) + long (${longDur.toFixed(1)}s)`)
+
+    // No --bgm/BGM at all: the bed is optional, not a resolved empty path.
+    run("node", [join(PRESET, "render.mjs"), ...baseArgs, `--out=${join(work, "out-nobgm")}`], {
+      stdio: "inherit",
+      env,
+    })
+    const noBed = assertMp4(join(work, "out-nobgm/01-demo.mp4"), { minSec: 4, maxSec: 15 })
+    assertMp4(join(work, "out-nobgm/complete.mp4"), { minSec: 6, maxSec: 25 })
+    ok(`preset: rendered without BGM (${noBed.toFixed(1)}s)`)
   } finally {
     rmSync(work, { recursive: true, force: true })
   }

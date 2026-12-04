@@ -104,6 +104,7 @@ function checkPrivacy() {
 
 const PYTHON_PROBE = String.raw`import math
 import os
+import shutil
 import struct
 import sys
 import wave
@@ -114,6 +115,7 @@ work = sys.argv[2]
 import single_take as st
 import tts_gemini as tg
 import music_lyria as ml
+import replace_line as rl
 
 SR = 48000
 
@@ -128,8 +130,10 @@ def silence(seconds):
 
 def build(path, parts):
     samples = []
-    for kind, seconds in parts:
-        samples.extend(burst(seconds) if kind == "speech" else silence(seconds))
+    for part in parts:
+        kind, seconds = part[0], part[1]
+        amp = part[2] if len(part) > 2 else 8000
+        samples.extend(burst(seconds, amp) if kind == "speech" else silence(seconds))
     with wave.open(path, "wb") as handle:
         handle.setnchannels(1)
         handle.setsampwidth(2)
@@ -138,44 +142,65 @@ def build(path, parts):
     return path
 
 
-take = build(os.path.join(work, "take.wav"), [
+# Fixture A: three lines, two 0.5 s pauses. Spans must contain each burst.
+three = build(os.path.join(work, "three.wav"), [
+    ("speech", 0.8), ("silence", 0.5),
+    ("speech", 0.8), ("silence", 0.5),
+    ("speech", 0.8), ("silence", 0.2),
+])
+levels = st.frame_db(st.read_pcm(three))
+speech_start, speech_end = st.speech_bounds(levels)
+pauses = st.find_pauses(levels, start=speech_start, end=speech_end)
+assert len(pauses) == 2, pauses
+chosen = st.assign_boundaries([0.0, 1.3, 2.6], pauses, 3)
+assert chosen == [0, 1], chosen
+spans = st.segment_spans(pauses, chosen, speech_start, speech_end, len(levels))
+bursts = [(0.0, 0.8), (1.3, 2.1), (2.6, 3.4)]
+assert len(spans) == 3, spans
+for (start, end), (burst_start, burst_end) in zip(spans, bursts):
+    assert start <= burst_start + 1e-9, (spans, bursts)
+    assert end >= burst_end - 1e-9, (spans, bursts)
+padded = [round(spans[0][1], 2), round(spans[1][0], 2), round(spans[2][1], 2)]
+assert padded == [0.84, 1.28, 3.44], padded
+
+# Fixture B: pauses that make "nearest" disagree with "the N-1 longest".
+disagree = build(os.path.join(work, "disagree.wav"), [
     ("speech", 0.8), ("silence", 0.2),
     ("speech", 0.8), ("silence", 0.05),
     ("speech", 0.75), ("silence", 0.5),
     ("speech", 5.9), ("silence", 2.0),
     ("speech", 1.0),
 ])
-
-levels = st.frame_db(st.read_pcm(take))
-speech_start, speech_end = st.speech_bounds(levels)
-pauses = st.find_pauses(levels, start=speech_start, end=speech_end)
-centers = [round(st.pause_center_ms(pause) / 1000.0, 3) for pause in pauses]
+levels_b = st.frame_db(st.read_pcm(disagree))
+a0, a1 = st.speech_bounds(levels_b)
+pauses_b = st.find_pauses(levels_b, start=a0, end=a1)
+centers = [round(st.pause_center_ms(pause) / 1000.0, 3) for pause in pauses_b]
 assert centers == [0.9, 2.85, 10.0], centers
-
-# Nearest pause per timestamp, monotonic: not the two longest pauses.
-chosen = st.assign_boundaries([0.0, 1.0, 2.6], pauses, 3)
+chosen = st.assign_boundaries([0.0, 1.0, 2.6], pauses_b, 3)
 assert chosen == [0, 1], chosen
+longest = sorted(range(len(pauses_b)), key=lambda i: pauses_b[i][1] - pauses_b[i][0], reverse=True)[:2]
+assert sorted(longest) != [0, 1], longest
 # Two targets whose nearest pause is the same: the DP must move the second forward.
-chosen = st.assign_boundaries([0.0, 0.95, 0.99], pauses, 3)
+chosen = st.assign_boundaries([0.0, 0.95, 0.99], pauses_b, 3)
 assert chosen == [0, 1], chosen
 try:
-    st.assign_boundaries([0.0, 1.0, 2.6], pauses[:1], 3)
+    st.assign_boundaries([0.0, 1.0, 2.6], pauses_b[:1], 3)
     raise AssertionError("missing pauses were accepted")
 except ValueError:
     pass
 
-spans = st.segment_spans(pauses, [0, 1], speech_start, speech_end, len(levels))
-assert len(spans) == 3, spans
-for left, right in zip(spans, spans[1:]):
-    assert left[1] <= right[0], spans
-
 lines = [{"id": "a", "text": "one"}, {"id": "b", "text": "two"}, {"id": "c", "text": "three"}]
-report = st.split_take(take, lines, [0.0, 1.0, 2.6], work)
+report = st.split_take(three, lines, [0.0, 1.3, 2.6], os.path.join(work, "vo3"),
+                       expected={"a": 0.8, "b": 0.8, "c": 0.8})
 assert len(report["segments"]) == 3, report
 assert [row["id"] for row in report["segments"]] == ["a", "b", "c"]
 assert all(os.path.getsize(row["file"]) > 1000 for row in report["segments"])
+assert report["suspects"] == [], report
+bad = st.split_take(three, lines, [0.0, 1.3, 2.6], os.path.join(work, "vo3bad"),
+                    expected={"a": 0.1, "b": 0.1, "c": 0.1})
+assert len(bad["suspects"]) == 3, bad
 
-payload = open(take, "rb").read()
+payload = open(three, "rb").read()
 out = os.path.join(work, "riff.wav")
 kind = tg.write_audio_payload(payload, "audio/wav; codecs=audio/pcm; rate=24000", out)
 written = open(out, "rb").read()
@@ -198,6 +223,47 @@ assert ml.music_ext(b"\xff\xfbxxxx") == ".mp3"
 assert ml.music_ext(b"xxxx") == ".bin"
 bed = ml.save_music(b"RIFFfake-audio", os.path.join(work, "bed"))
 assert bed.endswith(".wav") and open(bed, "rb").read() == b"RIFFfake-audio"
+
+# F2: real ffmpeg stderr continues after the loudnorm JSON block.
+lufs = rl.measure_lufs(three)
+assert math.isfinite(lufs) and -80.0 < lufs < 0.0, lufs
+
+# F3/F4: mock TTS and the sentence-start request; no network.
+current = {"path": "", "starts": []}
+tg.synthesize = lambda script, path, *args, **kwargs: shutil.copyfile(current["path"], path)
+st.request_starts = lambda take, texts, *args, **kwargs: list(current["starts"])
+
+loud = build(os.path.join(work, "loud.wav"), [
+    ("speech", 1.0), ("silence", 0.5), ("speech", 1.5),
+])
+current.update(path=loud, starts=[0.0, 1.5])
+same = build(os.path.join(work, "same.wav"), [("speech", 1.5, 2000)])
+before = rl.measure_lufs(same)
+info = rl.regenerate_line("Context.", "New line.", same, ref=same)
+assert abs(info["gain_db"]) > 1.0, info
+assert abs(rl.measure_lufs(same) - before) < 0.5, (before, info)
+
+internal = build(os.path.join(work, "internal.wav"), [
+    ("speech", 0.8), ("silence", 0.5),
+    ("speech", 0.7), ("silence", 0.2),
+    ("speech", 0.6), ("silence", 0.2),
+])
+current.update(path=internal, starts=[0.0, 1.3])
+ref = build(os.path.join(work, "ref.wav"), [("speech", 1.5)])
+line = rl.regenerate_line(
+    "Open the assistant.", "Ask for the report, then export it.",
+    os.path.join(work, "line.wav"), ref=ref,
+)
+assert line["start"] <= 1.3 + 1e-9, line
+assert line["end"] >= 2.8 - 1e-9, line
+assert line["end"] - line["start"] >= 1.5, line
+assert line["warning"] is None, line
+short_ref = build(os.path.join(work, "ref-short.wav"), [("speech", 0.3)])
+short = rl.regenerate_line(
+    "Open the assistant.", "Ask for the report, then export it.",
+    os.path.join(work, "line-short.wav"), ref=short_ref,
+)
+assert short["ratio"] > 1.6 and short["warning"], short
 
 print("PROBE OK")
 `
@@ -226,7 +292,7 @@ function checkSyntax() {
   }
 }
 
-// Pure split/snap and payload logic, synthetic audio, no network.
+// Pure split/snap/padding and payload logic; synthetic audio, no network.
 function checkSingleTakeLogic() {
   const work = mkdtempSync(join(tmpdir(), "create-audio-take-"))
   try {
@@ -236,7 +302,7 @@ function checkSingleTakeLogic() {
       stdio: "inherit",
       env: { ...process.env, PYTHONPYCACHEPREFIX: join(work, "pyc") },
     })
-    ok("single-take: split + snap + RIFF/music detection")
+    ok("single-take: split + padding + LUFS + replace + payload")
   } finally {
     rmSync(work, { recursive: true, force: true })
   }

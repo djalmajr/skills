@@ -113,7 +113,7 @@ videos on 04/12/2026, then made product-neutral.
 | `viewport`, `locale`, `timezoneId`, … | Optional overrides of the fixed parameters |
 | `dialog({ page })` | Locator for the assistant surface |
 | `ui.input/send/confirm` | Locators for the three actions |
-| `prepare(ctx)` | Off-camera setup: navigate, open the assistant, start a clean thread |
+| `prepare(ctx)` | Optional off-camera setup (open the assistant, start a clean thread); `record.mjs` always navigates to `baseUrl` first |
 | `steps` | Array of `{ ask, confirm? }` or a map keyed by clip id |
 | `answerCount(ctx)` | How many answers are on screen before a send |
 | `answerArrived(ctx)` | Polled every 500 ms; the "answer arrived" predicate lives here |
@@ -133,6 +133,10 @@ The same values are read from `PLAN`, `RAW_DIR`, `VO_DIR`, `OUT_DIR`, `BGM`,
 `BED_DB`, `BRAND_COLOR`, `LOGO`, `INTRO_TITLE`, `INTRO_SUB`, `OUTRO_TITLE`,
 `OUTRO_SUB`, `CHROME_BIN`. Caption replacements and the long-cut order come from
 the plan (`captionReplacements`, `long`).
+
+The music bed is optional: with no `--bgm`/`BGM` the render skips the bed;
+`--no-bgm` does the same explicitly. A `--bgm` path that does not exist throws
+instead of silently rendering without music.
 
 Cards and caption PNGs are rasterized by Chrome headless; ffmpeg composes and
 mixes. Nothing in the renderer reaches the network.
