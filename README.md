@@ -49,7 +49,7 @@ These skills are written for the common `SKILL.md` format used by `skills.sh`, C
 
 Keep frontmatter portable. Avoid agent-specific fields unless the skill truly needs them and the behavior is documented in `SKILL.md`.
 
-## Skills (20)
+## Skills (21)
 
 ### Agile (14)
 
@@ -83,6 +83,12 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 |-------|---------|
 | create-audio | Spoken audio (podcast / tutorial / voiceover); asks which engine to use |
 | create-video | Video: Playwright screencast or Remotion motion/promo/intro |
+
+### Documentation (1)
+
+| Skill | Purpose |
+|-------|---------|
+| docs-workflow | Document an existing system from its code, for business/developers/operations, with `file:line` citations a script verifies; adopt existing docs, lint in CI, update from code drift. See the [usage guide](docs/skills/docs-workflow.md). |
 
 ### Planning (1)
 

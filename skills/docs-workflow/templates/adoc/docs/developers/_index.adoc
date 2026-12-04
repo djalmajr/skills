@@ -1,0 +1,11 @@
+[#_developers]
+== Developers
+
+Part II describes the behavior *as it is in the code*: the classes that carry the
+rules, the REST surface and its conventions, persistence, and how to test a
+rule. The example in each chapter is the real path of one request or one code
+change.
+
+include::01-architecture.adoc[]
+
+include::02-rest-surface.adoc[opts=optional]

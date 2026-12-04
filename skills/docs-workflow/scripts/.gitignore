@@ -1,0 +1,2 @@
+# Python import cache from the checker modules (dwconf.py)
+__pycache__/
