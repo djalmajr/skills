@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -65,8 +66,14 @@ function checkPackage() {
     "templates/assemble-audio.mjs",
     "templates/lines.json",
     "templates/DEFAULT.md",
+    "templates/single-take/tts_gemini.py",
+    "templates/single-take/single_take.py",
+    "templates/single-take/check_segments.py",
+    "templates/single-take/music_lyria.py",
+    "templates/single-take/replace_line.py",
     "references/engines.md",
     "references/gotchas.md",
+    "references/gemini-tts.md",
   ]) {
     if (!existsSync(join(SKILL, rel))) throw new Error(`missing ${rel}`)
   }
@@ -95,11 +102,210 @@ function checkPrivacy() {
   ok("privacy: no home paths or credentials")
 }
 
+const PYTHON_PROBE = String.raw`import math
+import os
+import shutil
+import struct
+import sys
+import wave
+
+sys.path.insert(0, sys.argv[1])
+work = sys.argv[2]
+
+import single_take as st
+import tts_gemini as tg
+import music_lyria as ml
+import replace_line as rl
+
+SR = 48000
+
+
+def burst(seconds, amp=8000):
+    return [int(amp * math.sin(2 * math.pi * 220 * i / SR)) for i in range(int(seconds * SR))]
+
+
+def silence(seconds):
+    return [0] * int(seconds * SR)
+
+
+def build(path, parts):
+    samples = []
+    for part in parts:
+        kind, seconds = part[0], part[1]
+        amp = part[2] if len(part) > 2 else 8000
+        samples.extend(burst(seconds, amp) if kind == "speech" else silence(seconds))
+    with wave.open(path, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(SR)
+        handle.writeframes(struct.pack("<%dh" % len(samples), *samples))
+    return path
+
+
+# Fixture A: three lines, two 0.5 s pauses. Spans must contain each burst.
+three = build(os.path.join(work, "three.wav"), [
+    ("speech", 0.8), ("silence", 0.5),
+    ("speech", 0.8), ("silence", 0.5),
+    ("speech", 0.8), ("silence", 0.2),
+])
+levels = st.frame_db(st.read_pcm(three))
+speech_start, speech_end = st.speech_bounds(levels)
+pauses = st.find_pauses(levels, start=speech_start, end=speech_end)
+assert len(pauses) == 2, pauses
+chosen = st.assign_boundaries([0.0, 1.3, 2.6], pauses, 3)
+assert chosen == [0, 1], chosen
+spans = st.segment_spans(pauses, chosen, speech_start, speech_end, len(levels))
+bursts = [(0.0, 0.8), (1.3, 2.1), (2.6, 3.4)]
+assert len(spans) == 3, spans
+for (start, end), (burst_start, burst_end) in zip(spans, bursts):
+    assert start <= burst_start + 1e-9, (spans, bursts)
+    assert end >= burst_end - 1e-9, (spans, bursts)
+padded = [round(spans[0][1], 2), round(spans[1][0], 2), round(spans[2][1], 2)]
+assert padded == [0.84, 1.28, 3.44], padded
+
+# Fixture B: pauses that make "nearest" disagree with "the N-1 longest".
+disagree = build(os.path.join(work, "disagree.wav"), [
+    ("speech", 0.8), ("silence", 0.2),
+    ("speech", 0.8), ("silence", 0.05),
+    ("speech", 0.75), ("silence", 0.5),
+    ("speech", 5.9), ("silence", 2.0),
+    ("speech", 1.0),
+])
+levels_b = st.frame_db(st.read_pcm(disagree))
+a0, a1 = st.speech_bounds(levels_b)
+pauses_b = st.find_pauses(levels_b, start=a0, end=a1)
+centers = [round(st.pause_center_ms(pause) / 1000.0, 3) for pause in pauses_b]
+assert centers == [0.9, 2.85, 10.0], centers
+chosen = st.assign_boundaries([0.0, 1.0, 2.6], pauses_b, 3)
+assert chosen == [0, 1], chosen
+longest = sorted(range(len(pauses_b)), key=lambda i: pauses_b[i][1] - pauses_b[i][0], reverse=True)[:2]
+assert sorted(longest) != [0, 1], longest
+# Two targets whose nearest pause is the same: the DP must move the second forward.
+chosen = st.assign_boundaries([0.0, 0.95, 0.99], pauses_b, 3)
+assert chosen == [0, 1], chosen
+try:
+    st.assign_boundaries([0.0, 1.0, 2.6], pauses_b[:1], 3)
+    raise AssertionError("missing pauses were accepted")
+except ValueError:
+    pass
+
+lines = [{"id": "a", "text": "one"}, {"id": "b", "text": "two"}, {"id": "c", "text": "three"}]
+report = st.split_take(three, lines, [0.0, 1.3, 2.6], os.path.join(work, "vo3"),
+                       expected={"a": 0.8, "b": 0.8, "c": 0.8})
+assert len(report["segments"]) == 3, report
+assert [row["id"] for row in report["segments"]] == ["a", "b", "c"]
+assert all(os.path.getsize(row["file"]) > 1000 for row in report["segments"])
+assert report["suspects"] == [], report
+bad = st.split_take(three, lines, [0.0, 1.3, 2.6], os.path.join(work, "vo3bad"),
+                    expected={"a": 0.1, "b": 0.1, "c": 0.1})
+assert len(bad["suspects"]) == 3, bad
+
+payload = open(three, "rb").read()
+out = os.path.join(work, "riff.wav")
+kind = tg.write_audio_payload(payload, "audio/wav; codecs=audio/pcm; rate=24000", out)
+written = open(out, "rb").read()
+assert kind == "riff", kind
+assert written == payload, "RIFF payload was reinterpreted"
+assert written[:4] == b"RIFF" and written.count(b"RIFF") == 1
+
+pcm = struct.pack("<4800h", *([1000] * 4800))
+out_pcm = os.path.join(work, "pcm.wav")
+kind = tg.write_audio_payload(pcm, "audio/L16;codec=pcm;rate=24000", out_pcm)
+assert kind == "pcm", kind
+with wave.open(out_pcm, "rb") as handle:
+    duration = handle.getnframes() / handle.getframerate()
+assert 0.18 < duration < 0.22, duration
+assert os.path.getsize(out_pcm) > len(pcm)
+
+assert ml.music_ext(b"RIFFxxxx") == ".wav"
+assert ml.music_ext(b"ID3xxxxx") == ".mp3"
+assert ml.music_ext(b"\xff\xfbxxxx") == ".mp3"
+assert ml.music_ext(b"xxxx") == ".bin"
+bed = ml.save_music(b"RIFFfake-audio", os.path.join(work, "bed"))
+assert bed.endswith(".wav") and open(bed, "rb").read() == b"RIFFfake-audio"
+
+# F2: real ffmpeg stderr continues after the loudnorm JSON block.
+lufs = rl.measure_lufs(three)
+assert math.isfinite(lufs) and -80.0 < lufs < 0.0, lufs
+
+# F3/F4: mock TTS and the sentence-start request; no network.
+current = {"path": "", "starts": []}
+tg.synthesize = lambda script, path, *args, **kwargs: shutil.copyfile(current["path"], path)
+st.request_starts = lambda take, texts, *args, **kwargs: list(current["starts"])
+
+loud = build(os.path.join(work, "loud.wav"), [
+    ("speech", 1.0), ("silence", 0.5), ("speech", 1.5),
+])
+current.update(path=loud, starts=[0.0, 1.5])
+same = build(os.path.join(work, "same.wav"), [("speech", 1.5, 2000)])
+before = rl.measure_lufs(same)
+info = rl.regenerate_line("Context.", "New line.", same, ref=same)
+assert abs(info["gain_db"]) > 1.0, info
+assert abs(rl.measure_lufs(same) - before) < 0.5, (before, info)
+
+internal = build(os.path.join(work, "internal.wav"), [
+    ("speech", 0.8), ("silence", 0.5),
+    ("speech", 0.7), ("silence", 0.2),
+    ("speech", 0.6), ("silence", 0.2),
+])
+current.update(path=internal, starts=[0.0, 1.3])
+ref = build(os.path.join(work, "ref.wav"), [("speech", 1.5)])
+line = rl.regenerate_line(
+    "Open the assistant.", "Ask for the report, then export it.",
+    os.path.join(work, "line.wav"), ref=ref,
+)
+assert line["start"] <= 1.3 + 1e-9, line
+assert line["end"] >= 2.8 - 1e-9, line
+assert line["end"] - line["start"] >= 1.5, line
+assert line["warning"] is None, line
+short_ref = build(os.path.join(work, "ref-short.wav"), [("speech", 0.3)])
+short = rl.regenerate_line(
+    "Open the assistant.", "Ask for the report, then export it.",
+    os.path.join(work, "line-short.wav"), ref=short_ref,
+)
+assert short["ratio"] > 1.6 and short["warning"], short
+
+print("PROBE OK")
+`
+
 function checkSyntax() {
-  run("node", ["--check", join(SKILL, "templates/assemble-audio.mjs")])
-  run("python3", ["-m", "py_compile", join(SKILL, "templates/generate-vo.py")])
-  JSON.parse(readFileSync(join(SKILL, "templates/lines.json"), "utf8"))
-  ok("syntax: templates")
+  const cache = mkdtempSync(join(tmpdir(), "create-audio-pyc-"))
+  try {
+    const python = [
+      "templates/generate-vo.py",
+      "templates/single-take/tts_gemini.py",
+      "templates/single-take/single_take.py",
+      "templates/single-take/check_segments.py",
+      "templates/single-take/music_lyria.py",
+      "templates/single-take/replace_line.py",
+    ]
+    for (const rel of python) {
+      run("python3", ["-m", "py_compile", join(SKILL, rel)], {
+        env: { ...process.env, PYTHONPYCACHEPREFIX: cache },
+      })
+    }
+    run("node", ["--check", join(SKILL, "templates/assemble-audio.mjs")])
+    JSON.parse(readFileSync(join(SKILL, "templates/lines.json"), "utf8"))
+    ok("syntax: templates")
+  } finally {
+    rmSync(cache, { recursive: true, force: true })
+  }
+}
+
+// Pure split/snap/padding and payload logic; synthetic audio, no network.
+function checkSingleTakeLogic() {
+  const work = mkdtempSync(join(tmpdir(), "create-audio-take-"))
+  try {
+    const probe = join(work, "probe.py")
+    writeFileSync(probe, PYTHON_PROBE)
+    run("python3", [probe, join(SKILL, "templates/single-take"), work], {
+      stdio: "inherit",
+      env: { ...process.env, PYTHONPYCACHEPREFIX: join(work, "pyc") },
+    })
+    ok("single-take: split + padding + LUFS + replace + payload")
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 }
 
 function checkAssemble() {
@@ -137,6 +343,7 @@ for (const [name, fn] of [
   ["package", checkPackage],
   ["privacy", checkPrivacy],
   ["syntax", checkSyntax],
+  ["single-take", checkSingleTakeLogic],
   ["assemble", checkAssemble],
 ]) {
   try {

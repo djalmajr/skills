@@ -25,6 +25,21 @@ A product lesson stays a screencast. Remotion is titles, motion, promo, or a wra
 /create-video --type=intro
 ```
 
+## Preset: narrated demo 9:16
+
+`narrated-demo-9x16` fixes tone, pacing, geometry and mix for a category of video: a continuous 9:16 UI take with a second-person guide, captions equal to the speech, and an optional music bed.
+
+- `skills/create-video/templates/presets/narrated-demo-9x16/record.mjs` records the take; the scenario supplies host, storage state, off-camera preparation, steps and the "answer arrived"/confirm predicates.
+- `scenario.example.mjs` is the file to copy and adapt; `plan.example.json` holds narration, captions and the long-cut order.
+- `render.mjs` makes the cards, captions, per-clip cuts and the long cut, and mixes the bed.
+
+```bash
+node skills/create-video/templates/presets/narrated-demo-9x16/record.mjs 01-overview --scenario=./scenario.mjs
+node skills/create-video/templates/presets/narrated-demo-9x16/render.mjs --plan=plan.json --raw=raw --vo=vo --out=out --bgm=music/bed.mp3
+```
+
+The bed is optional: drop `--bgm` (or pass `--no-bgm`) to render without it. Full parameters, scenario interface and owner preferences: [references/presets.md](../../skills/create-video/references/presets.md).
+
 ## Verify (no GPU)
 
 ```bash

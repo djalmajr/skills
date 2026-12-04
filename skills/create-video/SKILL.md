@@ -26,6 +26,7 @@ Ask **type** unless `$ARGUMENTS` already has `--type=`.
 | Decision point | Why structured | Suggested options |
 |---|---|---|
 | Type | Chooses the video workflow | `screencast` (real UI) · `motion` (Remotion graphics) · `promo` (Remotion) · `intro` (Remotion titles / sting) |
+| Preset (`screencast`, narrated) | Fixes tone, pacing and parameters for a known category | `narrated-demo-9x16` · none |
 | Work mode (`screencast`) | Branches the session | Full record+mux · Record only · Mux only · Review existing cut |
 | Take shape (`screencast`) | Organizes the footage | Continuous take (recommended) · Per-beat clips |
 | BGM (when requested) | Changes mix | Soft bed + duck · No BGM |
@@ -71,13 +72,19 @@ Remotion procedure: [references/remotion.md](references/remotion.md). Do not ven
 
 Voice engines and clone method live in `/create-audio`. Do not re-open a TTS A/B here.
 
-Details: [references/gotchas.md](references/gotchas.md), [references/recording.md](references/recording.md), [references/assembly.md](references/assembly.md).
+Details: [references/gotchas.md](references/gotchas.md), [references/recording.md](references/recording.md), [references/assembly.md](references/assembly.md), [references/presets.md](references/presets.md).
 
 ## Process (`--type=motion` / `promo` / `intro`)
 
 Follow [references/remotion.md](references/remotion.md). Scaffold Remotion in `tmp/video/<module>/`, import `/create-audio` (and optional screencast footage), render an MP4. Do not replace a product lesson with designed stills.
 
 ## Process (`--type=screencast`)
+
+### Preset first
+
+If the category is a **narrated 9:16 product demo**, use preset `narrated-demo-9x16`
+from [references/presets.md](references/presets.md): scenario + plan + renderer,
+with the tone, pacing, geometry and mix already fixed. Otherwise continue below.
 
 ### Choose the recorder
 
