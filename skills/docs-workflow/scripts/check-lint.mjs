@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Deterministic structure, index, and link check for a documentation tree.
 //
-//   node check-lint.mjs [--selection FILE]   (or --root DIR standalone)
+//   node check-lint.mjs [--selection FILE] [--inventory]   (or --root DIR standalone)
 //
 // The document tree comes from the one resolved selection: pass the JSON file
 // verificar.sh resolves once (`--selection`), or run standalone with `--root`
@@ -60,6 +60,29 @@
 // reference links (`[text][label]` resolved through `[label]: target`
 // definitions in the same file) are checked like inline links; a label with
 // no definition is literal text, not a link.
+//
+// `--inventory` prints the navigation facts this reader already parsed as one
+// JSON object — `{"anchors": [...], "links": {...}, "titles": {...}}`, each
+// entry keyed by a document key (root-relative path, final extension dropped,
+// so the same document in either format keys alike): anchors are the ids a
+// document DEFINES (`doc#id` — explicit `<a id=…>`, AsciiDoc `[[id]]`/`[#id]`,
+// Markdown heading slugs with GitHub-style `-1` dedup), links are the internal
+// destinations each document WRITES, keyed by the WRITING document and the
+// normalized destination (`"writer -> dest#anchor"`) with the occurrences of
+// that pair as the count — a shared destination keeps one entry per origin, so
+// dropping one document's copy of the link is visible and not masked by
+// another document still pointing there (a same-document fragment is keyed by
+// the document itself; externals, assets and `include::` are not navigation
+// between documents), and titles map each document that HAS an AsciiDoc title
+// (the first heading is level 1: the `= doctitle`) to its title. Markdown
+// titles are NOT this reader's to decide: the GFM heading shapes the title
+// filter promotes reach beyond this line regex (a Setext H1, an ATX indented
+// 1-3 spaces), so the conversion proof (dwconvert.py) reads each `.md` title
+// from pandoc itself — the same filter the recipe runs. `--inventory` exits 0
+// with the JSON alone: the view of the facts, never a
+// verdict — the verdict is the lint run itself. The conversion proof
+// (dwconvert.py) reads this instead of growing a link/anchor parser of its
+// own: one reader decides what a document links and anchors, here.
 import { existsSync, readFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, join, relative, resolve, sep } from "node:path"
@@ -68,9 +91,11 @@ import { fileURLToPath } from "node:url"
 const argv = process.argv.slice(2)
 let rootArg = null
 let selectionArg = null
+let inventoryMode = false
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === "--root" && argv[i + 1]) rootArg = argv[++i]
   else if (argv[i] === "--selection" && argv[i + 1]) selectionArg = argv[++i]
+  else if (argv[i] === "--inventory") inventoryMode = true
   else {
     // The selection comes from the conf or from --selection; selector flags
     // (--docs, --skip, positional files…) are gone and refused here, never
@@ -115,7 +140,7 @@ const rel = (p) => relative(ROOT, p) || p
 
 // ---- parse -----------------------------------------------------------------
 
-const docs = new Map() // abs -> { path, adoc, ids, refs, pendingLines, pending }
+const docs = new Map() // abs -> { path, adoc, ids, refs, pendingLines, pending, title }
 for (const path of files) {
   if (!existsSync(path)) {
     err(path, 0, "in the resolved selection but does not exist")
@@ -123,7 +148,7 @@ for (const path of files) {
   }
   const adoc = path.endsWith(".adoc")
   const lines = readFileSync(path, "utf8").replace(/\r\n/g, "\n").split("\n")
-  const doc = { path, adoc, ids: new Set(), refs: [], pendingLines: [], pending: new Set(), mdDefs: new Map(), mdLabelRefs: [] }
+  const doc = { path, adoc, ids: new Set(), refs: [], pendingLines: [], pending: new Set(), mdDefs: new Map(), mdLabelRefs: [], title: undefined }
   let listing = false
   let fence = false
   let blockComment = false // AsciiDoc //// block comment
@@ -160,6 +185,16 @@ for (const path of files) {
     if (heading) {
       const level = heading[1].length
       const title = heading[2].trim()
+      // The document title is the first heading when that heading is level 1:
+      // the AsciiDoc `= doctitle`. A document whose first heading is a section
+      // (`==`) has no title — exactly what the source says. Markdown titles
+      // are NOT decided here: this line regex cannot see the GFM heading
+      // shapes the title filter promotes (a Setext H1, an ATX indented 1-3
+      // spaces), and the one reader that decides them is pandoc's — the
+      // conversion proof (dwconvert.py) takes each `.md` title from the same
+      // filter the recipe runs, so the inventory can never disagree with the
+      // conversion about what a title is.
+      if (adoc && doc.title === undefined) doc.title = level === 1 ? title : null
       if (pendingUntil !== null && level <= pendingUntil) pendingUntil = null
       if (/pending/i.test(title)) pendingUntil = level
       if (!adoc) claimId(doc, mdSlug(title)) // Markdown heading slugs; AsciiDoc ids belong to the renderer
@@ -225,6 +260,11 @@ function parseAdoc(doc, raw, n) {
   const text = raw
     .replace(/`[^`]*`/g, (m) => " ".repeat(m.length))
     .replace(/\\(xref:|link:)/g, (m) => " ".repeat(m.length))
+  // Written AsciiDoc anchors — block `[[id]]` and inline `[#id]`. The lint
+  // does not RESOLVE AsciiDoc ids (the renderer mints them), but the
+  // inventory records what the document wrote.
+  for (const m of text.matchAll(/\[\[([\w:.-]+)\]\]/g)) doc.ids.add(m[1])
+  for (const m of text.matchAll(/\[#([\w:.-]+)\]/g)) doc.ids.add(m[1])
   for (const m of text.matchAll(/xref:([^\s[\]]+)\[[^\]]*\]/g)) doc.refs.push({ line: n, kind: "xref", target: m[1] })
   for (const m of text.matchAll(/<<([^,<>]+)(?:,[^<>]*)?>>/g)) doc.refs.push({ line: n, kind: "xref", target: m[1] })
   for (const m of text.matchAll(/(?:^|[^:\w])link:([^\s[\]]+)\[/g)) doc.refs.push({ line: n, kind: "link", target: m[1] })
@@ -251,6 +291,36 @@ for (const doc of docs.values())
     const t = doc.mdDefs.get(ref.label)
     if (t) doc.refs.push({ line: ref.line, kind: "md", target: t })
   }
+
+// The inventory view (--inventory): the ids every document defines, the
+// internal destinations every document writes (keyed by the WRITING document
+// and the destination, counted), and the AsciiDoc `= doctitle` of every
+// document that has one (Markdown titles are pandoc's to decide — dwconvert
+// reads them from the same filter the recipe runs) — all keyed without the
+// extension (the same document across formats keys
+// alike). Facts, not verdicts: exit 0 with the JSON, whatever the checks below
+// would have said — the verdict is a plain lint run's.
+if (inventoryMode) {
+  const key = (p) => rel(p).replace(/\.[^./]*$/, "")
+  const anchors = new Set()
+  const links = new Map() // "writer -> destination" -> occurrences of that pair
+  const titles = {}
+  for (const doc of docs.values()) {
+    for (const id of doc.ids) anchors.add(`${key(doc.path)}#${id}`)
+    if (doc.title) titles[key(doc.path)] = doc.title
+    for (const ref of doc.refs) {
+      if (ref.kind === "include") continue
+      const t = docRefTarget(doc, ref)
+      if (!t) continue
+      const dest = t.file ? `${key(t.file)}#${t.anchor ?? ""}` : `${key(doc.path)}#${t.anchor}`
+      const pair = `${key(doc.path)} -> ${dest}`
+      links.set(pair, (links.get(pair) ?? 0) + 1)
+    }
+  }
+  const sorted = (o) => Object.fromEntries(Object.entries(o).sort((x, y) => (x[0] < y[0] ? -1 : 1)))
+  console.log(JSON.stringify({ anchors: [...anchors].sort(), links: sorted(Object.fromEntries(links)), titles: sorted(titles) }))
+  process.exit(0)
+}
 
 // GitHub-style slug deduplication for Markdown headings: the second section
 // with one title takes a `-1` suffix, the third `-2`, so the `#slug-1` link

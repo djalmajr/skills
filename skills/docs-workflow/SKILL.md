@@ -10,10 +10,13 @@ description: >-
   (deterministic gate for CI: citations, structure, indexes, anchors,
   diagrams; nonzero exit on failure), --mode=update (list the citations whose
   cited code changed since the verified stamp and refresh just those
-  chapters). Triggers:
+  chapters), --mode=convert (move docs between AsciiDoc and Markdown in a
+  staging tree: citation set and gate proven, anchors/links/diagrams
+  inventoried for review). Triggers:
   "document this codebase", "backfill ADRs", "adopt our existing docs",
-  "verify the doc citations", "docs lint in CI". Invoke it with /docs-workflow.
-argument-hint: "[--mode=write|adopt|lint|update] [repo-path]"
+  "convert the docs to Markdown", "verify the doc citations", "docs lint in
+  CI". Invoke it with /docs-workflow.
+argument-hint: "[--mode=write|adopt|lint|update|convert] [repo-path]"
 user-invocable: true
 metadata:
   short-description: Codebase docs, script-verified citations, CI lint, drift update
@@ -38,10 +41,12 @@ export.
 | `adopt` | Documentation exists in any format (wiki export, loose Markdown, AsciiDoc, one giant README); audit it against this standard and plan the migration before touching it. |
 | `lint` | Deterministic gate for CI and for every PR that touches cited code: citations, structure, indexes, anchors, diagrams. No judgment calls, exit 0/1. |
 | `update` | Keep the docs in day-to-day contact with the code: list the citations whose cited lines changed since the verified commit, fix those chapters, re-stamp. |
+| `convert` | Move a documentation tree between AsciiDoc and Markdown: tool-assisted, the resolved citation set proven identical and the full gate green over the proof tree, anchors, links and diagrams inventoried for human review, old files deleted only after confirmation. |
 
 Modes share the same scripts (`scripts/`), the same output structure, and the
 same citation discipline. `lint` is what the other modes end every step with;
-`update` is `lint` plus a drift report read from `git` history.
+`update` is `lint` plus a drift report read from `git` history, and `convert`
+is a rewrite of the tree that the same gate and citation checker must bless.
 
 ## Project root
 
@@ -77,7 +82,8 @@ artifact:
   AsciiDoc when the forge or the team already renders it (GitLab renders
   Mermaid in `.adoc` natively) and Markdown when nothing is decided. A tree
   already in the other format is not rewritten on this answer's authority:
-  automatic conversion between formats is not supported in this version.
+  conversion is `--mode=convert`, offered as its own question, and never run
+  without confirmation.
 - **Output language** when the repository gives no clue (existing docs, team
   language): offer the repo's language and English.
 - **Chapter scope** (multi-select) when more than one area could be the first
@@ -86,10 +92,23 @@ artifact:
 - **Confirm before deleting** any existing doc file the survey found wrong.
 - **Confirm before migrating** in `--mode=adopt`: the audit report and the
   slice plan first, the file moves second.
+- **Confirm before converting** in `--mode=convert`, with TWO separate
+  approvals: first the plan (the toolchain recipe, the proof tree it will
+  build, and exactly what `dwconvert.py verify` proves versus what it only
+  inventories for review), then the proof — the conversion runs in a staging
+  tree, the originals are untouched while `verify` and the full
+  gate run over the staged copy — and only after approving the proof do the
+  originals get replaced and the old files deleted. Conversion never writes
+  into the tree it is proving, and deleting the replaced files is its own
+  question, like every other deletion.
 
 Anything the run cannot ask about (a delegated, non-interactive session) takes
 the recommended option and records it under Open questions in the delivery
-note; `adopt` in a non-pausing run delivers the plan and stops. Free-form
+note; `adopt` in a non-pausing run delivers the plan and stops. Conversion is
+a stated exception to the recommended-option default: a non-pausing `convert`
+run delivers the plan (or, if it got that far, the staging-tree proof) and
+**stops** — replacing documents and deleting the old format is never done
+under the shortcut. Free-form
 answers cover paths, chapter titles, and attribute names. The one exception is
 the project root: it is confirmed with the structured-question tool between the
 candidate roots, and a run that cannot pause **stops before writing** when the
@@ -311,6 +330,41 @@ chapter, so the fix is one chapter at a time.
 treat a nonempty drift report as the ticket. No stamp yet (fresh adoption, or
 the first run after migrating docs): pass `--stamp` once the lint is green.
 
+## Mode: convert
+
+Move an existing documentation tree between AsciiDoc and Markdown without
+changing what it says. The proof the run makes is exactly two claims, both
+decided by the daily checkers, never by a private parser: the citation count
+and the resolved set of `path:line` pairs reported by
+`python3 docs/tools/check-cites.py --json` are identical before and after
+(including through a round trip), and the strict gate (`verificar.sh` with
+`--require-mermaid --require-render` — the policy the `templates/ci/` jobs
+publish, so a parser or renderer missing locally fails the proof with its
+install instruction instead of warning the local run green) is green over the
+**proof tree** — the staging area that holds only the target-format
+documents, so the lint, the citation checker, the Mermaid parser and the
+render step judge the tree as it will live. Everything else the move touches
+— the explicit anchors, the internal `file#anchor` links keyed by the
+writing document (a shared destination keeps one entry per origin, so one
+document's removal cannot hide behind another's), the title of every
+document that has one, the Mermaid block contents — is snapshotted and
+printed side by side as an **inventory**: every difference is a review item
+the run must repair or explicitly accept, not a preservation the proof
+certifies (the toolchain drops `<a id=…>` and `[[id]]`
+anchors between formats, and a diagram the gate cannot see is caught by
+review, not by a second fence reader). Short `:NNN` forms still surface
+expanded to full paths where the target has no note-scoped inheritance.
+`scripts/dwconvert.py` does the mechanical half — expanding short forms,
+snapshotting, re-snapshotting, running the gate — and defers the prose half to
+tools: AsciiDoc converts through Asciidoctor's DocBook output and `pandoc`
+(the shipped pandoc template, heading shifts, and a Lua filter letting pandoc's own AST
+decide the Markdown title) carry the title across; Markdown through `pandoc` directly. Where
+`pandoc` is absent or mangles a construct, the mode degrades to a manual-guided conversion
+under the same proof, never to a silent rewrite. The old files are deleted only
+after the gate runs green over the converted tree and the user confirms.
+Toolchain notes, the fallback recipe, and what each direction loses:
+[references/convert.md](references/convert.md).
+
 ## Citation discipline
 
 - What needs a citation: every claim about how the system behaves, every
@@ -375,12 +429,19 @@ the text is right: that is the review round.
   the citation-context rule for prose "line N", and the safety net that also
   reads citations outside backticks. `--json` emits the resolved citation list
   (with original spellings) for `check-drift.py`.
-- `node scripts/check-lint.mjs [--selection FILE | --root DIR]` —
+- `node scripts/check-lint.mjs [--selection FILE | --root DIR] [--inventory]` —
   structure, index, Markdown anchor and numbering rules, running on the resolved
   selection (spawned from `dwconf.py` when standalone, so it needs `python3`; a
   conf error is exit 2 here too); exit 1 with one line per problem. AsciiDoc
   anchor ids are the renderer's to mint and are not re-derived here; files,
-  reference shape and the Pending bookkeeping are.
+  reference shape and the Pending bookkeeping are. `--inventory` prints the
+  navigation facts this one reader already parsed as JSON, keyed without the
+  file extension: the ids each document defines, the internal links it writes
+  keyed by WRITING document and destination (`"writer -> dest#anchor"`,
+  counted — one entry per origin), and each AsciiDoc `= doctitle` (Markdown
+  titles are pandoc's: `dwconvert.py` reads them from the filter the recipe
+  runs); exit 0 whatever the checks find — the data the conversion snapshot
+  reuses, so `dwconvert.py` never keeps a second link/anchor parser.
 - `python3 scripts/check-drift.py [--root DIR | --selection FILE] [--stamp
   FILE]` — the drift report since `<docs>/.verified-at` (exit 1 when there is
   drift or citations whose numbers may have moved, 2 on a setup error: no
@@ -414,6 +475,25 @@ the text is right: that is the review round.
   never runs. There is no environment override: the checker trusts the
   directory it is installed in, and running it vendored inside the very
   checkout it inspects means trusting that checkout.
+- `python3 scripts/dwconvert.py snapshot|verify ...` — the conversion helper
+  for `--mode=convert`: `snapshot` writes the resolved citation set (via
+  `check-cites.py` on the project conf) — the proof fields — plus the
+  inventory: Mermaid blocks (via `check-mermaid.mjs --dump`), the explicit
+  anchors, the internal references and the AsciiDoc doctitles of a tree (via
+  `check-lint.mjs --inventory`), keyed without the file extension so the two
+  formats compare; Markdown titles are pandoc's own `meta.title` with the
+  recipe's filter — missing pandoc: `titles: not inventoried (pandoc missing)`;
+  `verify` re-reads the destination tree and fails (exit 1) only when the
+  count and the resolved `path:line` set diverge or the strict gate
+  (`verificar.sh --require-mermaid --require-render`, the CI policy) is not
+  green over that tree; title, anchor, link and diagram
+  differences are printed side by side as human-review items, never as
+  preservation claims; it also
+  expands short `:NNN` forms to full paths for AsciiDoc sources, with the
+  checker's own antecedent rules (imported from `check-cites.py`, never a
+  second citator), since the target may inherit them differently. It converts nothing itself — prose
+  conversion is `pandoc`'s (see references/convert.md) — and it lives in the
+  skill, not in `docs/tools/`: conversion is a one-time move, not a CI gate.
 - Ship copies in the target's `docs/tools/` so the project's own CI can run
   them (`dwconf.py` included — the Python checkers import it; the npm
   dependencies install there too), and wire them into the project's validation

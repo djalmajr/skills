@@ -117,6 +117,18 @@ test("F6: a fence inside a longer fence is data, not a diagram", () => {
   assert.match(r.out, /1 diagrams listed/) // the old lazy scan found the inner one and missed the real one's position
 })
 
+test("F6: --dump prints the blocks as JSON with no dependency (the snapshot's view)", () => {
+  const { bare, copy } = bareCopy(true) // even the throwing checkout fakes must not load
+  writeFileSync(join(bare, "docs", "d.md"), MD)
+  const r = run(bare, ["--dump", "docs/d.md"], copy)
+  assert.equal(r.exit, 0, r.out)
+  const blocks = JSON.parse(r.out.trim())
+  assert.equal(blocks.length, 1, r.out)
+  assert.equal(blocks[0].lang, "mermaid")
+  assert.match(blocks[0].body, /sequenceDiagram/)
+  assert.equal(blocks[0].start, 3)
+})
+
 // --- F3 (third review): CRLF documents are checked like LF ones ---------------
 
 test("F3: an AsciiDoc block with CRLF terminators is detected with the right line number", () => {

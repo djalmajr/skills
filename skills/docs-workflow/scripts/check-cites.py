@@ -75,10 +75,10 @@ that spelling in its report. `docs` counts the document files read: a run that
 read none checked no tree. The exit code is the same as without the flag, so
 a consumer can read the JSON on 0 and on 1 alike.
 
-`make_env` and `resolve_citations` are the citator's resolution as ONE
-implementation: a helper that needs resolved citations imports them instead of
-growing an inheritance rule of its own. Importing this module has no side
-effects; the CLI runs only as `__main__`.
+Imported (not run) by `dwconvert.py`: `make_env` and `resolve_citations` are
+the citator's resolution as ONE implementation — the conversion helper rewrites
+short forms with these functions and never with an inheritance rule of its own.
+Importing this module has no side effects; the CLI runs only as `__main__`.
 """
 import argparse, bisect, json, os, re, sys
 
@@ -193,7 +193,7 @@ def notas_rodape(t):
 def make_env(sel):
     """The resolution environment of one selection: the citator's identity
     rules (root, attributes, root files, extension regex) as data, so the
-    checker and any importer resolve on the same one conf."""
+    checker and the conversion helper resolve on the same one conf."""
     attrs = {}
     for nome, valor in sel.get("attrs", {}).items():
         attrs["{" + nome.lstrip("{").rstrip("}") + "}"] = valor
@@ -217,7 +217,8 @@ def resolve_citations(original, env):
     the ANTECEDENT the token inherits (for full: its own), and `orig_start` /
     `orig_end` the span-content offsets in the ORIGINAL text (short forms carry
     no attribute, so they rewrite in place). Consumers check ranges
-    (`confere_faixas`) and never grow an inheritance rule of their own."""
+    (`confere_faixas`) or rewrite short forms (`dwconvert.py expand`); neither
+    grows an inheritance rule of its own."""
     t, CHUNKS = substitui(original, env["attrs"])
     root, raiz_sem_ext, com_ext = env["root"], env["root_files"], env["ext"]
     notas = list(notas_rodape(t))

@@ -4,7 +4,9 @@
 // Reads `[mermaid]` blocks (delimited by ---- or .... in AsciiDoc) and
 // CommonMark mermaid fences in Markdown (backticks or tildes, 3+ characters,
 // indented 0-3 spaces; see the extraction section for the exact grammar). This
-// file holds the ONE implementation of that grammar. Line terminators (CRLF, lone CR) are normalized before
+// file holds the ONE implementation of that grammar: --dump prints the blocks
+// as JSON for the conversion snapshot (dwconvert.py), which never grows a
+// regex of its own. Line terminators (CRLF, lone CR) are normalized before
 // blocks are extracted, so a diagram is found in a CRLF document exactly as
 // in an LF one, and reported line numbers keep counting physical lines.
 // --list reports the blocks without parsing them, which needs no dependencies.
@@ -35,10 +37,12 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
 let listOnly = false;
+let dump = false;
 let rootDir = null; // --root is accepted (the wrapper passes it); dependency resolution never consults it
 const files = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--list") listOnly = true;
+  else if (args[i] === "--dump") dump = true;
   else if (args[i] === "--root") rootDir = resolve(args[++i]);
   else if (args[i].startsWith("-")) {
     console.log(`check-mermaid: unsupported argument: ${args[i]}`);
@@ -47,7 +51,8 @@ for (let i = 0; i < args.length; i++) {
 }
 
 // --- extraction: ONE implementation of the block grammar -----------------------
-// A line-based scan, shared by every mode, so no second copy of the grammar can drift.
+// A line-based scan, shared by every mode and by the conversion snapshot
+// (--dump, read by dwconvert.py), so no second copy of the grammar can drift.
 // AsciiDoc: a `[mermaid...]` attribute line at column 0 followed by a `----`
 // or `....` delimiter line; the block ends at the identical delimiter line.
 // Markdown: a CommonMark fenced code block — indented 0-3 spaces, a run of 3+
@@ -105,6 +110,13 @@ const blocks = [];
 for (const f of files) {
   const t = fs.readFileSync(f, "utf8").replace(/\r\n?/g, "\n"); // numbering keeps counting physical lines
   blocks.push(...extract(f, t));
+}
+
+if (dump) {
+  // The conversion snapshot's view: every mermaid block the grammar above
+  // found, no dependency, no render — the checker's own extraction, reused.
+  console.log(JSON.stringify(blocks.map((b) => ({ doc: b.doc, lang: b.lang, body: b.code, start: b.line }))));
+  process.exit(0);
 }
 
 if (listOnly) {

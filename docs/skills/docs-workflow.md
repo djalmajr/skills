@@ -29,6 +29,24 @@ verify.
   `sh docs/tools/verificar.sh --stamp` (no detector rerun in between).
   Example CI jobs, including the scheduled drift report, ship in
   `templates/ci/`.
+- `--mode=convert`: move the documentation between AsciiDoc and Markdown
+  (`pandoc` does the prose, the checkers prove the move, a shipped one-line
+  template and a Lua filter that lets pandoc's own AST decide the document
+  title carry the title across) in staging trees:
+  the originals stay untouched while the proof runs. The proof is exactly two
+  claims: the resolved citation count and `path:line` set are identical before
+  and after, and the strict gate (`verificar.sh --require-mermaid
+  --require-render`, the policy the CI jobs publish) is green over the
+  **proof tree** — the staging area that holds only the target-format
+  documents, so what CI would fail also fails the proof. Anchors, internal
+  links (keyed by the writing document, so a shared destination does not
+  hide one document's removal), document titles and Mermaid blocks are
+  snapshotted and printed side by side as review items
+  — a difference there (an anchor the toolchain dropped, a diagram that
+  stopped being a fence) is repaired or explicitly accepted, never claimed as
+  "preserved"; replacing the originals and
+  deleting the old format happens only after the gate is green over the
+  staged copy and you approve that second step.
 
 ## What you get
 
@@ -59,13 +77,14 @@ line supports the sentence. That two-step is the whole method.
 /docs-workflow --mode=adopt Audit docs/ and the wiki export, propose the migration
 /docs-workflow --mode=lint Gate this PR's docs changes
 /docs-workflow --mode=update What drifted since the stamp; fix those chapters
+/docs-workflow --mode=convert Move docs/ from AsciiDoc to Markdown, prove it
 ```
 
 The skill asks for the document format first (AsciiDoc or Markdown: the
 format your existing docs use wins the recommendation; a tree already in the
-other format is never silently rewritten on the format answer alone —
-automatic conversion between formats is not supported in this version), then
-the output language and the chapter scope when several slices compete. In a
+other format is converted by `--mode=convert`, never silently rewritten on the
+format answer alone), then the output language and the chapter scope when
+several slices compete. In a
 non-interactive run it takes the recommended option and records the choice;
 `adopt` delivers its plan and stops rather than moving files unseen. The
 project root is the exception: with more than one candidate repository and no
