@@ -97,9 +97,24 @@ test("the docs say the render fails on renderer warnings and the lint catches le
 
 // --- F9: the template chapters say what the sample code does -------------------
 
+// --- F8 (this round): conversion is gated by two approvals, over staging -------
+
+test("F8: SKILL.md and convert.md gate conversion: plan, staging proof, second approval", () => {
+  const skillDoc = read("SKILL.md")
+  assert.match(skillDoc, /TWO separate\s+approvals/, "the mode states both approvals")
+  assert.match(skillDoc, /staging tree/)
+  assert.match(skillDoc, /\*\*stops\*\*/, "a non-pausing convert run stops; replacing documents never rides the recommended-option shortcut")
+  const conv = read("references/convert.md")
+  assert.match(conv, /two approvals/)
+  assert.match(conv, /second approval/)
+  assert.match(conv, /A run that cannot ask/, "convert.md states the non-interactive stop too")
+  assert.match(skillDoc, /Conversion never writes\s+into the tree it is proving/)
+})
+
 test("F1: the vacuous render pass is told consistently, 'configuration error' is gone", () => {
   assert.match(read("SKILL.md"), /passes\nvacuously/)
   assert.match(read("templates/README.md"), /passes\nvacuously/)
+  assert.match(read("references/convert.md"), /passes vacuously/)
   assert.doesNotMatch(read("scripts/verificar.sh"), /configuration error on a Markdown-only tree/)
   assert.doesNotMatch(read("templates/md/docs/tools/docs-workflow.conf"), /configuration error/)
 })

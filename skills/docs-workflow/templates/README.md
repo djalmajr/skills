@@ -9,7 +9,9 @@ checker root:
 templates/
 ├── adoc/                  # the AsciiDoc skeleton: docs/ + sample-src/
 ├── md/                    # the Markdown skeleton: docs/ + sample-src/
-└── ci/                    # example CI jobs (format independent)
+├── ci/                    # example CI jobs (format independent)
+├── pandoc-gfm-title.md    # one-line pandoc template: the document title survives --mode=convert
+└── pandoc-md-title.lua    # Lua filter: pandoc's own AST decides the Markdown document title on the way back
 ```
 
 From this directory, `python3 ../scripts/check-cites.py --root adoc` and
@@ -20,7 +22,8 @@ it applies) through each tree's own conf file. Pass `--require-mermaid` /
 `--require-render` to turn the two optional checks into mandatory gates; the
 CI examples in `ci/` do exactly that after installing the dependencies. The
 two skeletons carry the same chapters, the same index, the same guide
-half, the same ADRs, and the same resolved citation set, so the
+half, the same ADRs, and the same resolved citation set — `dwconvert.py
+snapshot --root adoc` verifies against the Markdown tree and back — so the
 format question is a presentation choice, not two different promises.
 
 ```text
@@ -61,9 +64,8 @@ of assembling one document. There is no AsciiDoc to render, so the gate
 reports "render does not apply" and `REQUIRE_RENDER` on this root passes
 vacuously with a warning — the same invocation a shared CI sends to both
 formats, so the Markdown tree is never failed for lacking a render it cannot
-have. A tree that arrives here from the other format keeps what it says: the
-skill recommends the format the repository already uses, and automatic
-conversion between formats is not supported in this version.
+have. When the tree arrives here from the other format, `--mode=convert`
+(references/convert.md) proves the move kept every citation.
 
 After the first green `sh ../scripts/verificar.sh --root <variant> --stamp`,
 the project also has `docs/.verified-at` (the SHA of the verified commit and

@@ -489,3 +489,85 @@ test("the render step still fails the gate on a missing include (structural warn
   })
   assert.equal(c.render.status, 1, c.render.stdout + c.render.stderr)
 })
+
+// --- --inventory: the one reader's navigation facts (used by dwconvert) --------
+
+function inv(root) {
+  const r = spawnSync("node", [script, "--root", root, "--inventory"], { encoding: "utf8" })
+  assert.equal(r.status, 0, r.out ?? r.stdout + r.stderr)
+  return JSON.parse(r.stdout)
+}
+
+test("--inventory reports the ids a document defines, the internal links it writes (by origin) and its title", () => {
+  const root = fixture({
+    "docs/guide.adoc":
+      "= Guide\n\n[[setup]]\n== Setup\n\n[#tip]\n=== Tip\n\nSee xref:01-a.adoc#arch[a] and xref:_nope[] and https://x/y[e].\n\n----\n[[in-listing]]\n----\n\n// [[in-comment]]\n",
+  })
+  const out = inv(root)
+  // Explicit AsciiDoc anchors are recorded (block and inline form), listing
+  // and comment innards are not — the same skips the lint itself makes.
+  assert.ok(out.anchors.includes("docs/guide#setup"), JSON.stringify(out.anchors))
+  assert.ok(out.anchors.includes("docs/guide#tip"), JSON.stringify(out.anchors))
+  assert.ok(!out.anchors.some((a) => a.includes("in-listing") || a.includes("in-comment")), JSON.stringify(out.anchors))
+  assert.ok(!out.anchors.some((a) => a.includes("_nope")), JSON.stringify(out.anchors))
+  // Internal destinations, keyed by the WRITING document plus the destination
+  // without the extension, so both formats match and both origins of one
+  // shared destination stay distinguishable; externals are not links between
+  // documents. The bare `xref:_nope[]` is a same-document destination.
+  const links = Object.keys(out.links)
+  assert.ok(links.includes("docs/guide -> docs/01-a#arch"), JSON.stringify(links)) // xref from docs/guide.adoc
+  assert.ok(links.includes("docs/guide -> docs/guide#_nope"), JSON.stringify(links))
+  assert.ok(links.includes("docs/README -> docs/guide#"), JSON.stringify(links)) // link:guide.adoc[Guide] from the master
+  assert.ok(links.includes("docs/README -> docs/README#biz-intro"), JSON.stringify(links)) // the master's <<biz-intro,...>>
+  assert.ok(!links.some((l) => l.includes("x/y")), JSON.stringify(links))
+  // include:: is structure, not navigation between documents.
+  assert.ok(!links.some((l) => l.includes("docs/business/02-b")), JSON.stringify(links))
+  // The count on each pair is the number of times THAT document writes THAT
+  // destination: the master writes docs/guide once here.
+  assert.equal(out.links["docs/README -> docs/guide#"], 1, JSON.stringify(out.links))
+  // Titles: a document's title is its first heading when that heading is
+  // level 1 — the AsciiDoc doctitle. The part index (`== Business`) and the
+  // chapter (`== Architecture`) have no title and are absent.
+  assert.equal(out.titles["docs/guide"], "Guide", JSON.stringify(out.titles))
+  assert.equal(out.titles["docs/README"], "Master", JSON.stringify(out.titles))
+  assert.ok(!("docs/business/_index" in out.titles) && !("docs/business/01-a" in out.titles), JSON.stringify(out.titles))
+})
+
+test("--inventory keys a document without its extension, so the same content in either format keys alike", () => {
+  const root = fixture()
+  inv(root) // the AsciiDoc shape parses clean too
+  // The same tree with the master as Markdown: its links key onto the same
+  // (origin, destination) pairs the AsciiDoc master wrote, whatever the
+  // written extension.
+  rmSync(join(root, "docs", "README.adoc"))
+  writeFileSync(
+    join(root, "docs", "README.md"),
+    '# Master\n\n<a id="biz-intro"></a>\nSee [the part](business/_index.md#biz-intro) and [guide](guide.md).\n',
+  )
+  const md = inv(root)
+  assert.ok(md.anchors.includes("docs/README#biz-intro"), JSON.stringify(md.anchors))
+  // The Markdown `# Title` is NOT this reader's to decide: the GFM heading
+  // shapes the title filter promotes reach beyond a line regex (a Setext H1,
+  // an ATX indented 1-3 spaces), so the conversion proof (dwconvert.py) reads
+  // each `.md` title from pandoc itself — the same filter the recipe runs.
+  assert.ok(!("docs/README" in md.titles), JSON.stringify(md.titles))
+  const links = Object.keys(md.links)
+  assert.ok(links.includes("docs/README -> docs/business/_index#biz-intro"), JSON.stringify(links))
+  assert.ok(links.includes("docs/README -> docs/guide#"), JSON.stringify(links))
+})
+
+test("--inventory records Markdown heading slugs with the lint's deduplication, not a second slug rule", () => {
+  const root = fixture({
+    "docs/guide.md": "# Guide\n\n## Setup\n\na\n\n## Setup\n\nb\n\n## Setup\n\nc\n\n[1](#setup) [2](#setup-1) [3](#setup-2)\n",
+    "docs/README.adoc":
+      "= Master\ninclude::business/_index.adoc[]\n\nlink:guide.md[Guide] and link:INDEX.adoc[Index].\n<<biz-intro,The business part>>.",
+  })
+  rmSync(join(root, "docs", "guide.adoc"))
+  const out = inv(root)
+  for (const id of ["setup", "setup-1", "setup-2"])
+    assert.ok(out.anchors.includes(`docs/guide#${id}`), `missing ${id}: ${JSON.stringify(out.anchors)}`)
+  // The three fragment links all resolve against those ids (they are the same
+  // reader the lint's anchor check uses, so lint and inventory cannot differ).
+  const lint = run(root, [])
+  assert.equal(lint.exit, 0, lint.out)
+})
