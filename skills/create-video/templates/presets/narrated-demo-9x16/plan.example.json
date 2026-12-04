@@ -1,0 +1,95 @@
+{
+  "note": "Narration plan for the narrated-demo-9x16 preset. Every cue is also its caption: it starts at its event + off, and stays until the next cue starts (or its own end + 0.8 s). at = event name#nth occurrence; off = seconds after the event. Cue VO files default to <first two id chars>-<index>.t.wav inside the VO dir; use vo to override.",
+  "intro": "Meet the assistant that runs your schedule.",
+  "outro": "Start free at app dot example.",
+  "outroCaption": "Start free at app.example",
+  "captionReplacements": {
+    "last thirty days": "last 30 days",
+    "tomorrow at ten": "tomorrow at 10h"
+  },
+  "clips": {
+    "01-overview": [
+      {
+        "at": "start",
+        "off": 0.3,
+        "text": "Open the assistant and type what you need. For example:"
+      },
+      {
+        "at": "type",
+        "off": 0.3,
+        "text": "Which slots are free tomorrow for a 30-minute service?"
+      },
+      {
+        "at": "sent",
+        "off": 0.3,
+        "text": "It reads your real calendar: services, staff, and booked slots."
+      },
+      {
+        "at": "sent",
+        "off": 5.6,
+        "text": "In a few seconds, the answer arrives."
+      },
+      {
+        "at": "answered",
+        "off": 0.3,
+        "text": "Here are the free slots, hour by hour."
+      },
+      {
+        "at": "type#2",
+        "off": 0.2,
+        "text": "Now ask to block Friday afternoon."
+      },
+      {
+        "at": "sent#2",
+        "off": 0.3,
+        "text": "It understands the request and prepares the block, changing nothing yet."
+      },
+      {
+        "at": "answered#2",
+        "off": 0.3,
+        "text": "Before any change, you see exactly what will happen."
+      },
+      {
+        "at": "confirmed",
+        "off": 0.3,
+        "text": "You confirm, and the block lands on the calendar."
+      },
+      {
+        "at": "confirmed",
+        "off": 4.6,
+        "text": "All in one conversation."
+      }
+    ],
+    "02-report": [
+      {
+        "at": "start",
+        "off": 0.3,
+        "text": "Want to know how the month is going?"
+      },
+      {
+        "at": "type",
+        "off": 0.2,
+        "text": "Ask how much came in over the last thirty days."
+      },
+      {
+        "at": "sent",
+        "off": 0.3,
+        "text": "It adds up what was served and what is already confirmed, with no spreadsheet."
+      },
+      {
+        "at": "sent",
+        "off": 5.4,
+        "text": "Straight from your bookings."
+      },
+      {
+        "at": "answered",
+        "off": 0.3,
+        "text": "Done: what came in, what is expected, and even the no-show rate."
+      }
+    ]
+  },
+  "long": [
+    { "clip": "01-overview", "from": "type#2", "pad": 0.6 },
+    "02-report"
+  ]
+}

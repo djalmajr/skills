@@ -21,7 +21,7 @@ import {
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import http from "node:http"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -107,15 +107,72 @@ function checkPackage() {
     "templates/record.mjs",
     "templates/assemble.mjs",
     "templates/beats.json",
+    "templates/presets/narrated-demo-9x16/record.mjs",
+    "templates/presets/narrated-demo-9x16/render.mjs",
+    "templates/presets/narrated-demo-9x16/scenario.example.mjs",
+    "templates/presets/narrated-demo-9x16/plan.example.json",
     "references/recording.md",
     "references/assembly.md",
     "references/gotchas.md",
     "references/remotion.md",
+    "references/presets.md",
   ]
   for (const rel of required) {
     if (!existsSync(join(SKILL, rel))) throw new Error(`missing ${rel}`)
   }
   ok("package: templates + references")
+}
+
+const PRESET = join(SKILL, "templates/presets/narrated-demo-9x16")
+
+async function checkPreset() {
+  const scenario = (await import(pathToFileURL(join(PRESET, "scenario.example.mjs")).href))
+    .default
+  for (const key of ["ui", "steps", "answerArrived", "applied", "prepare"]) {
+    if (!scenario[key]) throw new Error(`scenario.example.mjs lacks ${key}`)
+  }
+  ok("preset: scenario interface")
+
+  const plan = JSON.parse(readFileSync(join(PRESET, "plan.example.json"), "utf8"))
+  if (!plan.clips || !plan.intro || !plan.outro) throw new Error("plan.example.json shape")
+  ok("preset: plan.example.json")
+
+  const record = readFileSync(join(PRESET, "record.mjs"), "utf8")
+  const render = readFileSync(join(PRESET, "render.mjs"), "utf8")
+
+  const recorderInvariants = [
+    [/width:\s*405,\s*height:\s*720/, "viewport 405x720"],
+    [/--force-device-scale-factor=2/, "device scale factor flag"],
+    [/quality:\s*92/, "screencast quality 92"],
+    [/maxWidth:\s*2000/, "screencast max 2000"],
+    [/pressSequentially/, "pressSequentially typing"],
+    [/Page\.startScreencast/, "CDP screencast"],
+    [/firstFrameOffset/, "firstFrameOffset"],
+    [/mark\("answered"\)/, "answered event"],
+  ]
+  for (const [re, label] of recorderInvariants) {
+    if (!re.test(record)) throw new Error(`record.mjs lost ${label}`)
+  }
+  ok("preset: recorder invariants")
+
+  const rendererInvariants = [
+    [/const W = 1080/, "canvas 1080"],
+    [/const APP_W = 900/, "app width 900"],
+    [/const APP_X = 90/, "app x 90"],
+    [/const CAP_Y = 1680/, "caption band y"],
+    [/const CAP_H = 220/, "caption band height"],
+    [/length > 58 \? 46 : 54/, "caption size rule"],
+    [/'SF Pro Display'/, "single-quoted font family"],
+    [/sidechaincompress=threshold=0\.02:ratio=4:attack=20:release=450/, "ducking"],
+    [/loudnorm=I=-14:TP=-1\.5:LRA=11/, "loudness"],
+    [/"-crf", "18"/, "CRF 18"],
+    [/"192k"/, "AAC 192k"],
+  ]
+  for (const [re, label] of rendererInvariants) {
+    if (!re.test(render)) throw new Error(`render.mjs lost ${label}`)
+  }
+  if (/-vsync/.test(render)) throw new Error("render.mjs uses -vsync")
+  ok("preset: renderer invariants")
 }
 
 function checkPrivacy() {
@@ -157,10 +214,14 @@ function checkSyntax() {
   run("node", ["--check", join(SKILL, "templates/record.mjs")])
   run("node", ["--check", join(SKILL, "templates/assemble.mjs")])
   run("node", ["--check", join(SKILL, "scripts/smoke.mjs")])
-  ok("syntax: node templates")
+  run("node", ["--check", join(PRESET, "record.mjs")])
+  run("node", ["--check", join(PRESET, "render.mjs")])
+  run("node", ["--check", join(PRESET, "scenario.example.mjs")])
+  ok("syntax: node templates + preset")
 
   JSON.parse(readFileSync(join(SKILL, "templates/beats.json"), "utf8"))
-  ok("syntax: beats.json")
+  JSON.parse(readFileSync(join(PRESET, "plan.example.json"), "utf8"))
+  ok("syntax: beats.json + plan.example.json")
 
   const assemble = readFileSync(join(SKILL, "templates/assemble.mjs"), "utf8")
   if (/setpts\s*=\s*0?\.\d+|setpts=PTS\//.test(assemble)) {
@@ -261,7 +322,140 @@ function checkAssemble() {
   }
 }
 
-// ── 3. Record (optional) ────────────────────────────────────────────────
+// ── 3. Preset render (synthetic frames + sine voice + sine bed) ──────────
+function writePresetFixture(work) {
+  const raw = join(work, "raw")
+  const frames = join(raw, "01-demo-frames")
+  mkdirSync(frames, { recursive: true })
+  for (let i = 0; i < 4; i++) {
+    ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=0x1e293b:s=810x1440",
+      "-frames:v",
+      "1",
+      join(frames, `0000${i}.png`)
+    )
+  }
+  const concat = ["ffconcat version 1.0"]
+  for (let i = 0; i < 4; i++) {
+    concat.push(`file '01-demo-frames/0000${i}.png'`, "duration 0.4000")
+  }
+  concat.push("file '01-demo-frames/00003.png'")
+  writeFileSync(join(raw, "01-demo.ffconcat"), concat.join("\n") + "\n")
+  writeFileSync(
+    join(raw, "01-demo.json"),
+    JSON.stringify({
+      id: "01-demo",
+      events: [
+        { name: "start", t: 0 },
+        { name: "type", t: 0.5 },
+        { name: "sent", t: 0.8 },
+        { name: "answered", t: 1.6 },
+        { name: "type", t: 2.2 },
+        { name: "sent", t: 2.4 },
+        { name: "answered", t: 3.0 },
+        { name: "end", t: 4 },
+      ],
+      transcript: "",
+      firstFrameOffset: 0,
+      frames: 4,
+      span: 1.6,
+    })
+  )
+  const vo = join(work, "vo")
+  mkdirSync(vo)
+  for (const name of ["01-0", "01-1", "01-2", "intro", "outro"]) {
+    ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:sample_rate=48000:duration=1.2",
+      "-ac",
+      "1",
+      join(vo, `${name}.t.wav`)
+    )
+  }
+  ffmpeg(
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=frequency=220:sample_rate=48000:duration=12",
+    "-ac",
+    "2",
+    join(work, "music.wav")
+  )
+  writeFileSync(
+    join(work, "plan.json"),
+    JSON.stringify({
+      intro: "Demo intro.",
+      outro: "Demo outro.",
+      captionReplacements: { thirty: "30" },
+      clips: {
+        "01-demo": [
+          { at: "start", off: 0.3, text: "Open the assistant." },
+          { at: "sent", off: 0.3, text: "Ask for the last thirty days." },
+          { at: "answered", off: 0.3, text: "Here is the answer." },
+        ],
+      },
+      long: ["01-demo"],
+    })
+  )
+}
+
+function checkPresetRender() {
+  const work = mkdtempSync(join(tmpdir(), "create-video-preset-"))
+  try {
+    const chrome =
+      process.env.CHROME_BIN ??
+      [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      ].find((p) => existsSync(p))
+    if (!chrome) {
+      throw new Error("Chrome/Chromium not found; set CHROME_BIN to rasterize cards and captions")
+    }
+    writePresetFixture(work)
+    run(
+      "node",
+      [
+        join(PRESET, "render.mjs"),
+        `--plan=${join(work, "plan.json")}`,
+        `--raw=${join(work, "raw")}`,
+        `--vo=${join(work, "vo")}`,
+        `--out=${join(work, "out")}`,
+        `--bgm=${join(work, "music.wav")}`,
+        "--brand=#005BC7",
+        "--intro-title=Demo card",
+        "--intro-sub=Preset test",
+        "--outro-title=Start free",
+        "--outro-sub=app.example",
+        `--chrome=${chrome}`,
+      ],
+      { stdio: "inherit", env: { ...process.env, X264_PRESET: "veryfast" } }
+    )
+
+    const short = join(work, "out/01-demo.mp4")
+    const long = join(work, "out/complete.mp4")
+    const shortDur = assertMp4(short, { minSec: 4, maxSec: 15 })
+    const longDur = assertMp4(long, { minSec: 6, maxSec: 25 })
+    const size = probe(long, "stream=width,height")
+    if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
+      throw new Error(`unexpected canvas: ${size.replace(/\n/g, " ")}`)
+    }
+    const rate = probe(long, "stream=r_frame_rate")
+    if (!/r_frame_rate=30\/1/.test(rate)) throw new Error(`unexpected frame rate: ${rate}`)
+    if (!existsSync(join(work, "out/cards/01-demo-cap0.png"))) {
+      throw new Error("caption PNG was not rendered")
+    }
+    ok(`preset: rendered short (${shortDur.toFixed(1)}s) + long (${longDur.toFixed(1)}s)`)
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+// ── 4. Record (optional) ────────────────────────────────────────────────
 function resolvePlaywright() {
   if (process.env.PLAYWRIGHT_REQUIRE && existsSync(process.env.PLAYWRIGHT_REQUIRE)) {
     return process.env.PLAYWRIGHT_REQUIRE
@@ -397,6 +591,18 @@ async function main() {
     } catch (err) {
       fail(name, err)
     }
+  }
+
+  try {
+    await checkPreset()
+  } catch (err) {
+    fail("preset", err)
+  }
+
+  try {
+    checkPresetRender()
+  } catch (err) {
+    fail("preset-render", err)
   }
 
   try {

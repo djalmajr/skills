@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -65,8 +66,14 @@ function checkPackage() {
     "templates/assemble-audio.mjs",
     "templates/lines.json",
     "templates/DEFAULT.md",
+    "templates/single-take/tts_gemini.py",
+    "templates/single-take/single_take.py",
+    "templates/single-take/check_segments.py",
+    "templates/single-take/music_lyria.py",
+    "templates/single-take/replace_line.py",
     "references/engines.md",
     "references/gotchas.md",
+    "references/gemini-tts.md",
   ]) {
     if (!existsSync(join(SKILL, rel))) throw new Error(`missing ${rel}`)
   }
@@ -95,11 +102,144 @@ function checkPrivacy() {
   ok("privacy: no home paths or credentials")
 }
 
+const PYTHON_PROBE = String.raw`import math
+import os
+import struct
+import sys
+import wave
+
+sys.path.insert(0, sys.argv[1])
+work = sys.argv[2]
+
+import single_take as st
+import tts_gemini as tg
+import music_lyria as ml
+
+SR = 48000
+
+
+def burst(seconds, amp=8000):
+    return [int(amp * math.sin(2 * math.pi * 220 * i / SR)) for i in range(int(seconds * SR))]
+
+
+def silence(seconds):
+    return [0] * int(seconds * SR)
+
+
+def build(path, parts):
+    samples = []
+    for kind, seconds in parts:
+        samples.extend(burst(seconds) if kind == "speech" else silence(seconds))
+    with wave.open(path, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(SR)
+        handle.writeframes(struct.pack("<%dh" % len(samples), *samples))
+    return path
+
+
+take = build(os.path.join(work, "take.wav"), [
+    ("speech", 0.8), ("silence", 0.2),
+    ("speech", 0.8), ("silence", 0.05),
+    ("speech", 0.75), ("silence", 0.5),
+    ("speech", 5.9), ("silence", 2.0),
+    ("speech", 1.0),
+])
+
+levels = st.frame_db(st.read_pcm(take))
+speech_start, speech_end = st.speech_bounds(levels)
+pauses = st.find_pauses(levels, start=speech_start, end=speech_end)
+centers = [round(st.pause_center_ms(pause) / 1000.0, 3) for pause in pauses]
+assert centers == [0.9, 2.85, 10.0], centers
+
+# Nearest pause per timestamp, monotonic: not the two longest pauses.
+chosen = st.assign_boundaries([0.0, 1.0, 2.6], pauses, 3)
+assert chosen == [0, 1], chosen
+# Two targets whose nearest pause is the same: the DP must move the second forward.
+chosen = st.assign_boundaries([0.0, 0.95, 0.99], pauses, 3)
+assert chosen == [0, 1], chosen
+try:
+    st.assign_boundaries([0.0, 1.0, 2.6], pauses[:1], 3)
+    raise AssertionError("missing pauses were accepted")
+except ValueError:
+    pass
+
+spans = st.segment_spans(pauses, [0, 1], speech_start, speech_end, len(levels))
+assert len(spans) == 3, spans
+for left, right in zip(spans, spans[1:]):
+    assert left[1] <= right[0], spans
+
+lines = [{"id": "a", "text": "one"}, {"id": "b", "text": "two"}, {"id": "c", "text": "three"}]
+report = st.split_take(take, lines, [0.0, 1.0, 2.6], work)
+assert len(report["segments"]) == 3, report
+assert [row["id"] for row in report["segments"]] == ["a", "b", "c"]
+assert all(os.path.getsize(row["file"]) > 1000 for row in report["segments"])
+
+payload = open(take, "rb").read()
+out = os.path.join(work, "riff.wav")
+kind = tg.write_audio_payload(payload, "audio/wav; codecs=audio/pcm; rate=24000", out)
+written = open(out, "rb").read()
+assert kind == "riff", kind
+assert written == payload, "RIFF payload was reinterpreted"
+assert written[:4] == b"RIFF" and written.count(b"RIFF") == 1
+
+pcm = struct.pack("<4800h", *([1000] * 4800))
+out_pcm = os.path.join(work, "pcm.wav")
+kind = tg.write_audio_payload(pcm, "audio/L16;codec=pcm;rate=24000", out_pcm)
+assert kind == "pcm", kind
+with wave.open(out_pcm, "rb") as handle:
+    duration = handle.getnframes() / handle.getframerate()
+assert 0.18 < duration < 0.22, duration
+assert os.path.getsize(out_pcm) > len(pcm)
+
+assert ml.music_ext(b"RIFFxxxx") == ".wav"
+assert ml.music_ext(b"ID3xxxxx") == ".mp3"
+assert ml.music_ext(b"\xff\xfbxxxx") == ".mp3"
+assert ml.music_ext(b"xxxx") == ".bin"
+bed = ml.save_music(b"RIFFfake-audio", os.path.join(work, "bed"))
+assert bed.endswith(".wav") and open(bed, "rb").read() == b"RIFFfake-audio"
+
+print("PROBE OK")
+`
+
 function checkSyntax() {
-  run("node", ["--check", join(SKILL, "templates/assemble-audio.mjs")])
-  run("python3", ["-m", "py_compile", join(SKILL, "templates/generate-vo.py")])
-  JSON.parse(readFileSync(join(SKILL, "templates/lines.json"), "utf8"))
-  ok("syntax: templates")
+  const cache = mkdtempSync(join(tmpdir(), "create-audio-pyc-"))
+  try {
+    const python = [
+      "templates/generate-vo.py",
+      "templates/single-take/tts_gemini.py",
+      "templates/single-take/single_take.py",
+      "templates/single-take/check_segments.py",
+      "templates/single-take/music_lyria.py",
+      "templates/single-take/replace_line.py",
+    ]
+    for (const rel of python) {
+      run("python3", ["-m", "py_compile", join(SKILL, rel)], {
+        env: { ...process.env, PYTHONPYCACHEPREFIX: cache },
+      })
+    }
+    run("node", ["--check", join(SKILL, "templates/assemble-audio.mjs")])
+    JSON.parse(readFileSync(join(SKILL, "templates/lines.json"), "utf8"))
+    ok("syntax: templates")
+  } finally {
+    rmSync(cache, { recursive: true, force: true })
+  }
+}
+
+// Pure split/snap and payload logic, synthetic audio, no network.
+function checkSingleTakeLogic() {
+  const work = mkdtempSync(join(tmpdir(), "create-audio-take-"))
+  try {
+    const probe = join(work, "probe.py")
+    writeFileSync(probe, PYTHON_PROBE)
+    run("python3", [probe, join(SKILL, "templates/single-take"), work], {
+      stdio: "inherit",
+      env: { ...process.env, PYTHONPYCACHEPREFIX: join(work, "pyc") },
+    })
+    ok("single-take: split + snap + RIFF/music detection")
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 }
 
 function checkAssemble() {
@@ -137,6 +277,7 @@ for (const [name, fn] of [
   ["package", checkPackage],
   ["privacy", checkPrivacy],
   ["syntax", checkSyntax],
+  ["single-take", checkSingleTakeLogic],
   ["assemble", checkAssemble],
 ]) {
   try {

@@ -22,6 +22,7 @@ Ask these **before generating**, unless `$ARGUMENTS` already answers them.
 | Decision point | Why structured | Suggested options |
 |---|---|---|
 | Type | Changes line length and deliverable | `tutorial` (short lines for a later video) · `podcast` (longer takes, one episode file) · `voiceover` (same as tutorial, named for mux) |
+| Preset (Gemini single take) | Fixes the hosted workflow for a narrated video | `narrated-demo-9x16` · none |
 | How to create the voice | Changes stack, license, and cost | **VoxCPM2** (local clone of an approved ref) · **CosyVoice3** (local clone) · **Grok / xAI Voice** · **OpenAI TTS** · Other hosted · macOS `say` (timing only) |
 | Identity | When local clone / design | Existing approved `ref.wav` · New CustomVoice take · Hunt with VoiceDesign then lock |
 
@@ -84,6 +85,14 @@ Follow the chosen engine in [references/engines.md](references/engines.md).
 Do not blame VoxCPM/CosyVoice for a duck/nasal set if the ref already sounds like that.
 
 **Grok / OpenAI / other hosted:** one voice id for the whole set, key only in env, still listen to the proof line before rendering everything.
+
+**Gemini single take (preset `narrated-demo-9x16`):** one TTS call for the whole script
+([templates/single-take/tts_gemini.py](templates/single-take/tts_gemini.py)), split at real
+sentence pauses ([templates/single-take/single_take.py](templates/single-take/single_take.py)),
+one transcription check ([templates/single-take/check_segments.py](templates/single-take/check_segments.py)),
+one-line repair with context ([templates/single-take/replace_line.py](templates/single-take/replace_line.py)),
+and a music bed ([templates/single-take/music_lyria.py](templates/single-take/music_lyria.py)).
+Gotchas: [references/gemini-tts.md](references/gemini-tts.md).
 
 ### 4. Deliver
 
