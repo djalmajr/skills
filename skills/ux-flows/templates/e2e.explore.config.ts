@@ -1,0 +1,114 @@
+// Copy to the project's e2e suite directory as `e2e.explore.config.ts` and
+// select it with `--config` on every command (see references/e2e-exploration.md).
+// A project that has no e2e config yet can keep the default name `e2e.config.ts`.
+// No secret lives here: the API key comes from the environment or is read
+// through the OpenCode profile's file handle at call time.
+import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { web } from "@e2e-dev/web"
+import { defineConfig } from "e2e"
+
+// Provider key and model id as declared in the OpenCode profile's `providers`.
+// MODEL_ID must equal the profile's model key: that key is the id sent to the API.
+const PROVIDER = process.env.E2E_MODEL_PROVIDER ?? "your-provider"
+const MODEL_ID = process.env.E2E_MODEL_ID ?? "your-model-id"
+// Ceiling the serving really accepts; probe it with the max_tokens error first.
+const MAX_INPUT_TOKENS = Number(process.env.E2E_MAX_INPUT_TOKENS ?? 128_000)
+
+type ProviderProfile = {
+  settings?: { baseURL?: string; apiKey?: string }
+  models?: Record<string, unknown>
+  body?: { chat_template_kwargs?: { enable_thinking?: boolean } }
+}
+
+// With E2E_MODEL_BASE_URL set, the endpoint, id and key come from the
+// environment and the profile is not read. Otherwise this reads one strict-JSON
+// `opencode.json`; `.jsonc` and comments are not supported.
+const useProfile = process.env.E2E_MODEL_BASE_URL === undefined
+const configHome = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config")
+const profile: { providers?: Record<string, ProviderProfile> } = useProfile
+  ? (JSON.parse(readFileSync(join(configHome, "opencode", "opencode.json"), "utf8")) as {
+      providers?: Record<string, ProviderProfile>
+    })
+  : {}
+const provider = useProfile ? profile.providers?.[PROVIDER] : undefined
+if (useProfile && !provider) throw new Error(`Provider "${PROVIDER}" is missing from the OpenCode profile`)
+
+const baseURL = process.env.E2E_MODEL_BASE_URL ?? provider?.settings?.baseURL
+if (!baseURL) throw new Error("Set E2E_MODEL_BASE_URL or the profile's settings.baseURL")
+if (useProfile && !provider?.models?.[MODEL_ID]) {
+  throw new Error(`Provider "${PROVIDER}" does not declare model "${MODEL_ID}"`)
+}
+
+function apiKeyFrom(value: string | undefined): string | (() => string) | undefined {
+  if (!value) return undefined
+  const file = /^\{file:(.+)\}$/.exec(value)
+  if (!file) return value
+  const path = file[1].startsWith("~/") ? join(homedir(), file[1].slice(2)) : file[1]
+  return () => readFileSync(path, "utf8").trim()
+}
+
+// Send these fields only when the profile turns reasoning on for this model.
+// A missing key and `enable_thinking: false` both leave the request unchanged.
+const enableThinking = provider?.body?.chat_template_kwargs?.enable_thinking === true
+
+const model = createOpenAICompatible({
+  name: PROVIDER,
+  baseURL,
+  apiKey: apiKeyFrom(process.env.E2E_MODEL_API_KEY ?? provider?.settings?.apiKey),
+  // Sends response_format json_schema with strict: true.
+  supportsStructuredOutputs: true,
+  // A screenshot inside a tool result becomes an image_url part instead of
+  // JSON text with the base64 image. An extension of the OpenAI-compatible
+  // protocol: keep it only when the endpoint accepts image parts there. On the
+  // measured endpoint a capture cost about 100x more tokens without it, enough
+  // to overflow the context window mid-run.
+  supportsMultiPartToolContent: true,
+  ...(enableThinking
+    ? {
+        transformRequestBody: (body: Record<string, unknown>) => ({
+          ...body,
+          chat_template_kwargs: {
+            ...((body.chat_template_kwargs as Record<string, unknown> | undefined) ?? {}),
+            enable_thinking: true,
+          },
+          // The runner sends max_tokens 8192; the reasoning must leave room
+          // for the answer. 2048 is the budget measured with this endpoint.
+          thinking_token_budget: 2048,
+        }),
+      }
+    : {}),
+})
+
+export default defineConfig({
+  projectId: "ux-flows",
+  targets: [
+    {
+      name: "web",
+      engine: web({ browser: "chromium", viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }),
+      app: { url: process.env.E2E_BASE_URL ?? "http://localhost:3000" },
+    },
+  ],
+  output: ".e2e",
+  reporters: ["list", "json"],
+  retries: 0,
+  workers: 1,
+  cache: "off",
+  agents: {
+    default: {
+      model: model.chatModel(MODEL_ID),
+      maxInputTokens: MAX_INPUT_TOKENS,
+      // Only the act loop reads `system`.
+      system:
+        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, sign in, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. A hypothesis written in a charter is not authorization.",
+      // `context` goes to every model call, including the planner, which runs
+      // as an agent.extract and must answer found=true. It also has to counter
+      // the runner's built-in exploration rules, which push the agent to submit
+      // forms and change records.
+      context:
+        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, sign in, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.',
+    },
+  },
+})

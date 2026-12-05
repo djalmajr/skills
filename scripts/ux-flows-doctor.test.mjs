@@ -273,5 +273,8 @@ test("the exploration install hint lists the runner, engine and AI SDK packages"
   assert.match(output(result), /pnpm add -D e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
 
   const npmRoot = fixture({ "e2e/flows/login.md": loginFlow })
-  assert.match(output(run(npmRoot, "/usr/bin:/bin")), /npm install --save-dev e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
+  const npm = run(npmRoot, "/usr/bin:/bin")
+  assert.equal(npm.status, 0)
+  assert.match(output(npm), /WARN\s+exploration: e2e is missing \(optional\)/)
+  assert.match(output(npm), /npm install --save-dev e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
 })

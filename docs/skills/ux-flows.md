@@ -30,7 +30,7 @@ The walkthrough asks whether someone can find the right button, understand its l
 
 ### Exploration with `e2e`
 
-Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question.
+Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question. Explorations are read-only by default: the agent does not submit a form, sign in, create or change data, pay or send a message unless the operator's written objective explicitly authorizes the action, the environment and the test data. A hypothesis the model writes is not authorization.
 
 - Claim a task and reload before opening the form. Does the task still belong to the same person?
 - Cancel an edit. Does the saved record still contain the original value?
