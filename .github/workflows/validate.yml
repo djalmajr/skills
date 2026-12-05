@@ -20,7 +20,12 @@ jobs:
       - name: create-audio smoke
         run: npm run test:create-audio
       - name: create-video smoke
-        run: npm run test:create-video
+        timeout-minutes: 15
+        run: |
+          # Watchdog: if the smoke is still running after 6 min, print the process tree
+          # so a hang shows which child is stuck, then let timeout end the step.
+          ( sleep 360; echo "::group::process tree after 6 min"; ps -eo pid,ppid,stat,etime,args --forest | cut -c1-240; echo "::endgroup::" ) &
+          timeout 600 npm run test:create-video </dev/null
       - name: excalidraw smoke (official CLI, runner Chrome)
         run: npm run test:excalidraw
         env:

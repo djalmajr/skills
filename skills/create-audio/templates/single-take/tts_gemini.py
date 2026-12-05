@@ -122,7 +122,7 @@ def write_audio_payload(payload: bytes, mime: str, out: str, ffmpeg: str = "ffmp
     rate = sample_rate_from_mime(mime)
     subprocess.run(
         [
-            ffmpeg, "-v", "error", "-y",
+            ffmpeg, "-nostdin", "-v", "error", "-y",
             "-f", "s16le", "-ar", str(rate), "-ac", "1",
             "-i", "pipe:0", out,
         ],

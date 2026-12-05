@@ -12,6 +12,11 @@ Always **ask how** the audio will be created (VoxCPM2, CosyVoice3, Grok Voice, O
 | Research / non-commercial weights in shippable audio | License problem after you already like the voice. | Apache-2.0 (VoxCPM2, Qwen3-TTS) for anything that might ship. |
 | Mixing torch stacks in one venv | Import/runtime hell. | Separate venvs per engine. |
 | Using macOS `say` as the brand voice | Sounds like a system prompt. | Timing / placeholder only. |
+| Per-line VoxCPM2 calls for a continuous video | Tone, energy and loudness drift between lines. | One take of the whole script (`tts_voxcpm2.py`), then split at real pauses. |
+| whisperX default `without_timestamps=True` | The last sentence is dropped on short clips (2/2 bench runs). | Always pass `asr_options={"without_timestamps": False}`; `align_whisperx.py` does. |
+| Using Kokoro for a cloned brand voice | Kokoro has preset speakers only; it cannot copy an approved ref. | VoxCPM2 clone for the brand; Kokoro only for drafts or a fixed preset. |
+| Shipping Piper without checking the engine license | The voice dataset is CC0/CC-BY, but the Piper engine is GPL-3.0-or-later. | Keep it out of shipped product, or run the voice through an Apache-2.0 runtime after legal review. |
+| Same voice on every video of a series | The channel sounds monotone. | Vary the voice across videos/presets (alternate female/male and tone); one identity within a single video. |
 
 ## Voice-selection method
 

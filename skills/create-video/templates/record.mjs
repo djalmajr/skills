@@ -30,6 +30,10 @@ const OUT_DIR = process.env.OUT_DIR ?? join(__dirname, cfg.outDir ?? "demo-recor
 const VO_DIR = join(__dirname, cfg.voDir ?? "default-vo")
 const VIEWPORT = cfg.viewport ?? { width: 1440, height: 900 }
 const SLOW_MO = Number(process.env.SLOW_MO ?? "40")
+// Branded Chrome clones its app on launch; killed Chrome leaves the clone under
+// X/com.google.Chrome.code_sign_clone. The flag stops the clone on macOS and is
+// ignored elsewhere (see references/gotchas.md).
+const CODE_SIGN_CLONE_FLAG = "--disable-features=MacAppCodeSignClone"
 const FORBIDDEN = new RegExp(cfg.forbiddenLabel || "notif|bell|account|profile|logout", "i")
 
 function wavDuration(path) {
@@ -274,7 +278,11 @@ async function main() {
     )
   }
 
-  const launchOpts = { headless: true, slowMo: SLOW_MO }
+  const launchOpts = {
+    headless: true,
+    slowMo: SLOW_MO,
+    args: [CODE_SIGN_CLONE_FLAG],
+  }
   if (process.env.PLAYWRIGHT_CHANNEL) {
     launchOpts.channel = process.env.PLAYWRIGHT_CHANNEL
   }

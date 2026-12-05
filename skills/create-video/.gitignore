@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 *.mp4
 *.webm
+templates/motion/hyperframes/node_modules/
+templates/motion/hyperframes/.hyperframes/
+templates/motion/hyperframes/out/

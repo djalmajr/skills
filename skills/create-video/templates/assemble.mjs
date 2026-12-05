@@ -48,6 +48,7 @@ function ensureDuration(path) {
   if (Number.isFinite(probeDuration(path))) return path
   const fixed = path.replace(/(\.[^.]+)$/, ".fixed$1")
   run("ffmpeg", [
+    "-nostdin",
     "-y",
     "-hide_banner",
     "-loglevel",
@@ -88,6 +89,7 @@ for (const beat of cfg.beats) {
   if (breath > 0.05) {
     const sil = join(silenceDir, `breath-${beat.id}.wav`)
     run("ffmpeg", [
+      "-nostdin",
       "-y",
       "-hide_banner",
       "-loglevel",
@@ -110,6 +112,7 @@ const voNorm = []
 for (let i = 0; i < voParts.length; i++) {
   const out = join(MUX, `vo-part-${String(i).padStart(2, "0")}.wav`)
   run("ffmpeg", [
+    "-nostdin",
     "-y",
     "-hide_banner",
     "-loglevel",
@@ -131,6 +134,7 @@ const voList = join(MUX, "vo-concat.txt")
 writeFileSync(voList, voNorm.map((p) => `file '${p}'`).join("\n") + "\n")
 const voFull = join(MUX, "vo-full.wav")
 run("ffmpeg", [
+  "-nostdin",
   "-y",
   "-hide_banner",
   "-loglevel",
@@ -169,6 +173,7 @@ const af =
 
 const voOnly = join(MUX, "concat-vo-only.mp4")
 run("ffmpeg", [
+  "-nostdin",
   "-y",
   "-hide_banner",
   "-loglevel",
@@ -217,6 +222,7 @@ const fadeOutStart = Math.max(0, dur - 2.0)
 console.log(`mixing BGM vol=${BGM_VOLUME} → ${outPath}`)
 
 run("ffmpeg", [
+  "-nostdin",
   "-y",
   "-hide_banner",
   "-loglevel",

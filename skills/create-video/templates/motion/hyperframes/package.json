@@ -1,0 +1,17 @@
+{
+  "name": "motion-hyperframes",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "npx hyperframes check .",
+    "render": "npx hyperframes render . -f 30 --format mp4 -o out/motion.mp4"
+  },
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.15"
+  }
+}

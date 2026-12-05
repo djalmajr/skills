@@ -59,6 +59,24 @@ const num = (name, fallback) => {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+// Branded Chrome clones its app on launch; killed Chrome leaves the clone under
+// X/com.google.Chrome.code_sign_clone. Merge into an existing
+// --disable-features argument: two of them do not combine.
+function mergeChromeArgs(args = []) {
+  const feature = "MacAppCodeSignClone"
+  const index = args.findIndex((arg) => arg.startsWith("--disable-features="))
+  if (index === -1) return [...args, `--disable-features=${feature}`]
+  const names = args[index]
+    .slice("--disable-features=".length)
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+  if (!names.includes(feature)) names.push(feature)
+  const merged = args.slice()
+  merged[index] = `--disable-features=${names.join(",")}`
+  return merged
+}
+
 function parseArgs(argv) {
   const flags = {}
   for (const arg of argv) {
@@ -123,7 +141,7 @@ mkdirSync(frameDir, { recursive: true })
 const browser = await chromium.launch({
   channel: cfg.channel,
   slowMo: cfg.slowMo,
-  args: cfg.launchArgs,
+  args: mergeChromeArgs(cfg.launchArgs),
 })
 const context = await browser.newContext({
   storageState: cfg.storageState,

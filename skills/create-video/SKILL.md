@@ -1,6 +1,6 @@
 ---
 name: create-video
-description: "Create a video: live UI screencast (browse or Playwright) or composed motion (Remotion). Use when the user asks to record a screencast, video-aula, promo, intro, motion graphics, Remotion composition, Playwright recordVideo, or runs /create-video. Types: --type=screencast|motion|promo|intro. Spoken audio from /create-audio."
+description: "Create a video: live UI screencast (browse or Playwright) or composed motion (Manim primary, HyperFrames HTML/JS). Use when the user asks to record a screencast, video-aula, promo, intro, motion graphics, Manim scene, HyperFrames composition, GSAP animation, Playwright recordVideo, or runs /create-video. Types: --type=screencast|motion|promo|intro. Spoken audio from /create-audio."
 ---
 
 # Create video
@@ -16,7 +16,7 @@ Parse `--type=` and the optional screencast argument `--recorder=browse|playwrig
 ## Project root
 
 - Screencast: `<project-root>/tmp/screencast/<module>/`
-- Remotion types: `<project-root>/tmp/video/<module>/`
+- Motion types: `<project-root>/tmp/video/<module>/`
 - Do not commit large webm/MP4 or passwords. Credentials via env only.
 
 ## Prompting
@@ -25,23 +25,24 @@ Ask **type** unless `$ARGUMENTS` already has `--type=`.
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
-| Type | Chooses the video workflow | `screencast` (real UI) · `motion` (Remotion graphics) · `promo` (Remotion) · `intro` (Remotion titles / sting) |
-| Preset (`screencast`, narrated) | Fixes tone, pacing and parameters for a known category | `narrated-demo-9x16` · none |
+| Type | Chooses the video workflow | `screencast` (real UI) · `motion` (composed graphics) · `promo` (designed recap) · `intro` (titles / sting) |
+| Motion engine (motion types) | Manim is the primary engine; HyperFrames covers HTML-native pieces | `Manim` (recommended) · `HyperFrames` (HTML/CSS/GSAP) |
+| Preset (`screencast`, narrated) | Fixes tone, pacing and parameters for a known category | `narrated-demo-9x16` · `promo-teaser-9x16` · none |
 | Work mode (`screencast`) | Branches the session | Full record+mux · Record only · Mux only · Review existing cut |
 | Take shape (`screencast`) | Organizes the footage | Continuous take (recommended) · Per-beat clips |
 | BGM (when requested) | Changes mix | Soft bed + duck · No BGM |
 | Audio source (narrated only) | When `default-vo/` is missing | Invoke `/create-audio` now · User-supplied WAVs |
-| Hybrid | When both are needed | Screencast first, then Remotion wraps the MP4 |
+| Hybrid | When both are needed | Screencast first, then Manim wraps the MP4 |
 
-Free-form: project root, `BASE_URL`, beat table, sign-in env **names** only, Remotion composition id.
+Free-form: project root, `BASE_URL`, beat table, sign-in env **names** only, Manim scene name, HyperFrames project entry.
 
-No-pause (also for delegated runs with nobody to ask): if the ask is “record the app”, `--type=screencast`. If it is “intro / promo / motion”, Remotion. Do not invent a Remotion app when a screencast was requested.
+No-pause (also for delegated runs with nobody to ask): if the ask is “record the app”, `--type=screencast`. If it is “intro / promo / motion”, Manim. Use HyperFrames when the piece is HTML-native (paper-cutout/collage, illustrated explainers, kinetic captions) or the native cairo/pango stack cannot be installed; never as an A/B. Do not invent a motion app when a screencast was requested.
 
 ## When to use
 
 - Product tutorial, onboarding, changelog walkthrough → `screencast`
-- Title card, sting, motion graphics, designed promo → Remotion types
-- Screencast **plus** titles → hybrid (see [references/remotion.md](references/remotion.md))
+- Title card, sting, kinetic text, diagrams, data piece, designed promo → motion types (Manim primary; HyperFrames for HTML-native illustrated/collage/caption styles)
+- Screencast **plus** titles → hybrid (see [references/manim.md](references/manim.md))
 
 ## When not to use
 
@@ -53,11 +54,11 @@ No-pause (also for delegated runs with nobody to ask): if the ask is “record t
 | `--type` | Engine | Use |
 |---|---|---|
 | `screencast` | [browse](references/browse-recording.md) or Playwright `recordVideo` + ffmpeg | Record a real UI as acceptance evidence or a tutorial. |
-| `motion` | [Remotion](https://www.remotion.dev/) | Composed motion graphics |
-| `promo` | Remotion | Designed recap / ad that is not a click-by-click lesson |
-| `intro` | Remotion | Open / close / sting |
+| `motion` | [Manim](references/manim.md) (primary) or [HyperFrames](references/hyperframes.md) (HTML/JS) | Composed motion graphics |
+| `promo` | Manim / HyperFrames | Designed recap / ad that is not a click-by-click lesson |
+| `intro` | Manim / HyperFrames | Open / close / sting |
 
-Remotion procedure: [references/remotion.md](references/remotion.md). Do not vendor a Remotion app in this skill — scaffold when that type is chosen (`npx create-video@latest`).
+Motion procedure: [references/manim.md](references/manim.md) is the default; use [references/hyperframes.md](references/hyperframes.md) for HTML-native illustrated/collage/caption pieces. Do not vendor an engine project in this skill — start from `templates/motion/` in `tmp/video/<module>/`.
 
 ## Hard rules (`screencast`)
 
@@ -69,6 +70,7 @@ Remotion procedure: [references/remotion.md](references/remotion.md). Do not ven
 6. **Continuous take** when there is BGM.
 7. **Keep actions in the planned sequence.** Match them to the narration when present.
 8. **Seed visible data. Sign in off-camera.**
+9. **Vary the voice across videos and presets** (alternate female/male and tone); keep **one identity within a single video**.
 
 Voice engines and clone method live in `/create-audio`. Do not re-open a TTS A/B here.
 
@@ -76,7 +78,7 @@ Details: [references/gotchas.md](references/gotchas.md), [references/recording.m
 
 ## Process (`--type=motion` / `promo` / `intro`)
 
-Follow [references/remotion.md](references/remotion.md). Scaffold Remotion in `tmp/video/<module>/`, import `/create-audio` (and optional screencast footage), render an MP4. Do not replace a product lesson with designed stills.
+Follow [references/manim.md](references/manim.md): copy `templates/motion/manim/` into `tmp/video/<module>/`, write the small plan JSON, render a silent MP4, and mux the `/create-audio` track (or optional screencast footage) with ffmpeg. For an HTML-native piece use [references/hyperframes.md](references/hyperframes.md) and `templates/motion/hyperframes/`: `node build.mjs`, `npx hyperframes check .`, `npx hyperframes render . -f 30 --format mp4`, then mux. Do not replace a product lesson with designed stills.
 
 ## Process (`--type=screencast`)
 
@@ -84,7 +86,11 @@ Follow [references/remotion.md](references/remotion.md). Scaffold Remotion in `t
 
 If the category is a **narrated 9:16 product demo**, use preset `narrated-demo-9x16`
 from [references/presets.md](references/presets.md): scenario + plan + renderer,
-with the tone, pacing, geometry and mix already fixed. Otherwise continue below.
+with the tone, pacing, geometry and mix already fixed.
+
+If the category is a **15–20 s promo teaser** (hook card, 3 short cuts of a real
+screencast, big captions, end card, single-take VO, upbeat bed), use preset
+`promo-teaser-9x16` from the same reference. Otherwise continue below.
 
 ### Choose the recorder
 
@@ -144,4 +150,4 @@ PLAYWRIGHT_REQUIRE=/path/to/app/package.json node skills/create-video/scripts/sm
 ## Chain
 
 `/create-audio --type=tutorial` → `/create-video --type=screencast`.  
-Optional wrap: `/create-video --type=intro` or `--type=promo` (Remotion) using that MP4 as footage.
+Optional wrap: `/create-video --type=intro` or `--type=promo` (Manim) using that MP4 as footage.
