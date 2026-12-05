@@ -197,6 +197,8 @@ Report deviations from the scripted steps, undocumented states, errors and messa
 
 An instruction written in the charter does not replace the config: the operator policy must also be in the config's `agents.default.system` and `agents.default.context`, whichever config the run loads ([Operator policy](#operator-policy), [Default agent prompts](#default-agent-prompts)).
 
+The charter is the run's goal, and the runner refuses a goal longer than 2,000 characters, before any model call: `INVALID_CONFIG: the goal must be at most 2000 characters` (`MAX_GOAL_CHARS`, `e2e/dist/explore/index.js:31,157-158`). The limit also applies after secret values are redacted (`index.js:171-172`). A flow with many steps or notes plus the persona's lens can pass it. When you assemble the charter, budget for that: keep the identity, the persona lens, the entry, the goal, the expected result and the closing instructions whole; shorten the steps and notes last, and mark the cut with `…`. Since the policy already lives in the config's prompts, the charter can name it in one line instead of repeating it.
+
 ### Session
 
 Pass `--session <persona>` with the session the flow's setup test saved under that persona name, when the run request names that session and the environment; `--session` is the preferred way to start signed in, because it saves steps and keeps credentials out of prompts ([Start signed in](#start-signed-in---session-name)). The charter never carries a credential: the setup test reads the password from the environment and saves the session under the persona's name, before the exploration starts. What the run may do after it starts signed in is the operator policy, carried in the config's prompts.
