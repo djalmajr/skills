@@ -1,0 +1,371 @@
+{
+  "note": "Product-neutral example for the screen-life-story-9x16 preset. Copy to plan.json, replace the story, the stage script and the card copy, then record the stage and render. Stage times are seconds from the start of the stage take; beat.at is a stage time and the renderer adds the opening sting. Every beat says whether its picture is staged (the outside world) or a real UI clip; a real beat needs a matching stage switch with show=clip and the same at.",
+  "brand": "#1d4ed8",
+  "accent": "#DCE6F2",
+  "font": "-apple-system, 'SF Pro Display', 'Inter', system-ui, sans-serif",
+  "voLead": 0.25,
+  "opening": {
+    "title": "Um sábado mais calmo",
+    "subtitle": "Uma história na tela",
+    "vo": "l01",
+    "hold": 0.9,
+    "caption": "Conheça a assistente que cuida da sua agenda."
+  },
+  "stage": {
+    "duration": 45.2,
+    "statusTime": "09:12",
+    "nowLabel": "agora",
+    "dayLabel": "Hoje 09:11",
+    "initialFace": "look",
+    "labels": {
+      "messages": "Mensagens",
+      "search": "Buscar",
+      "composer": "Mensagem"
+    },
+    "conversations": [
+      {
+        "id": "ana",
+        "name": "Ana Souza",
+        "initial": "A",
+        "color": "#E7A6A0",
+        "preview": "Até sábado!",
+        "time": "ontem",
+        "unread": false
+      },
+      {
+        "id": "bia",
+        "name": "Beatriz Lima",
+        "initial": "B",
+        "color": "#9DBBD6",
+        "preview": "Obrigada, Bia!",
+        "time": "ontem",
+        "unread": false
+      },
+      {
+        "id": "dani",
+        "name": "Daniela Dias",
+        "initial": "D",
+        "color": "#B9A7D6",
+        "preview": "Combinado!",
+        "time": "qua",
+        "unread": false
+      },
+      {
+        "id": "camila",
+        "name": "Camila Reis",
+        "initial": "C",
+        "color": "#A8C6A0",
+        "preview": "Até quinta!",
+        "time": "qua",
+        "unread": false
+      },
+      {
+        "id": "gabriela",
+        "name": "Gabriela Nunes",
+        "initial": "G",
+        "color": "#E3C58F",
+        "preview": "Obrigada!",
+        "time": "seg",
+        "unread": false
+      }
+    ],
+    "thread": {
+      "name": "Ana Souza",
+      "subtitle": "cliente",
+      "initial": "A",
+      "color": "#E7A6A0"
+    },
+    "notifications": [
+      {
+        "at": 1.3,
+        "who": "Ana",
+        "text": "Oi! Tem horário hoje à tarde?"
+      },
+      {
+        "at": 3.6,
+        "who": "Beatriz",
+        "text": "Posso remarcar pra 16h?"
+      },
+      {
+        "at": 5.6,
+        "who": "Daniela",
+        "text": "Quanto é a escova?"
+      },
+      {
+        "at": 11,
+        "who": "Ana",
+        "text": "Consegui marcar, obrigada!"
+      },
+      {
+        "at": 11.7,
+        "who": "Beatriz",
+        "text": "Remarquei, obrigada!"
+      },
+      {
+        "at": 12.3,
+        "who": "Daniela",
+        "text": "Já marquei, obrigada!"
+      }
+    ],
+    "messages": [
+      {
+        "at": 6.9,
+        "from": "them",
+        "text": "Oi! Tem horário hoje à tarde?",
+        "stamp": "09:11"
+      },
+      {
+        "at": 7.8,
+        "from": "owner",
+        "typing": true
+      },
+      {
+        "at": 9,
+        "from": "owner",
+        "text": "Oi, Ana! Marca aqui pelo link:",
+        "link": {
+          "title": "agenda.example/p/studio",
+          "subtitle": "Agendar online"
+        },
+        "stamp": "09:12"
+      }
+    ],
+    "updates": [
+      {
+        "at": 1.3,
+        "conversation": "ana",
+        "preview": "Oi! Tem horário hoje à tarde?",
+        "unread": true
+      },
+      {
+        "at": 3.6,
+        "conversation": "bia",
+        "preview": "Posso remarcar pra 16h?",
+        "unread": true
+      },
+      {
+        "at": 5.6,
+        "conversation": "dani",
+        "preview": "Quanto é a escova?",
+        "unread": true
+      },
+      {
+        "at": 11,
+        "conversation": "ana",
+        "preview": "Consegui marcar, obrigada!",
+        "unread": false
+      },
+      {
+        "at": 11.7,
+        "conversation": "bia",
+        "preview": "Remarquei, obrigada!",
+        "unread": false
+      },
+      {
+        "at": 12.3,
+        "conversation": "dani",
+        "preview": "Já marquei, obrigada!",
+        "unread": false
+      }
+    ],
+    "reactions": [
+      {
+        "at": 0.9,
+        "face": "look"
+      },
+      {
+        "at": 6.5,
+        "face": "think"
+      },
+      {
+        "at": 9,
+        "face": "hop"
+      },
+      {
+        "at": 9.5,
+        "face": "smile"
+      },
+      {
+        "at": 17.7,
+        "face": "blink"
+      },
+      {
+        "at": 18.4,
+        "face": "look"
+      },
+      {
+        "at": 24.1,
+        "face": "think"
+      },
+      {
+        "at": 29.4,
+        "face": "hop"
+      },
+      {
+        "at": 33.1,
+        "face": "smile"
+      },
+      {
+        "at": 33.9,
+        "face": "wink"
+      },
+      {
+        "at": 35.6,
+        "face": "smile"
+      }
+    ],
+    "switches": [
+      {
+        "at": 7,
+        "show": "thread"
+      },
+      {
+        "at": 10.4,
+        "show": "list"
+      },
+      {
+        "at": 12.6,
+        "show": "clip",
+        "src": "clips/panel.mp4"
+      },
+      {
+        "at": 17.7,
+        "show": "clip",
+        "src": "clips/answers.mp4"
+      },
+      {
+        "at": 24.1,
+        "show": "clip",
+        "src": "clips/booking.mp4"
+      },
+      {
+        "at": 33.9,
+        "show": "clip",
+        "src": "clips/agenda.mp4"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "id": "hook",
+      "source": "staged",
+      "at": 0.4,
+      "vo": "l02",
+      "caption": "Sábado, 9 da manhã. O salão já está cheio."
+    },
+    {
+      "id": "chaos",
+      "source": "staged",
+      "at": 4,
+      "vo": "l03",
+      "caption": "Enquanto você tinge um cabelo, 3 clientes escrevem ao mesmo tempo."
+    },
+    {
+      "id": "resolve",
+      "source": "staged",
+      "at": 8,
+      "vo": "l04",
+      "caption": "Você manda o link da agenda. Quem quiser marca sozinho."
+    },
+    {
+      "id": "product",
+      "source": "real",
+      "at": 12.6,
+      "vo": "l05",
+      "clip": "clips/panel.mp4",
+      "caption": "O painel organiza cada horário por você."
+    },
+    {
+      "id": "ask",
+      "source": "real",
+      "at": 17.7,
+      "vo": "l06",
+      "clip": "clips/answers.mp4",
+      "caption": "Na dúvida, pergunte: quais horários livres hoje à tarde?"
+    },
+    {
+      "id": "book",
+      "source": "real",
+      "at": 24.1,
+      "vo": "l07",
+      "clip": "clips/booking.mp4",
+      "caption": "Agende a Ana às 15h. A assistente confirma antes de marcar."
+    },
+    {
+      "id": "payoff",
+      "source": "real",
+      "at": 33.9,
+      "vo": "l08",
+      "clip": "clips/agenda.mp4",
+      "caption": "No fim do dia, a agenda está cheia. E você, tranquila."
+    },
+    {
+      "id": "closing",
+      "source": "staged",
+      "at": 40.9,
+      "vo": "l09",
+      "caption": "Comece grátis em agenda.example."
+    }
+  ],
+  "closing": {
+    "title": "Comece grátis",
+    "subtitle": "agenda.example",
+    "hold": 0.6
+  },
+  "sfx": [
+    {
+      "anchor": "opening",
+      "at": 0.2,
+      "name": "whoosh"
+    },
+    {
+      "at": 1.3,
+      "name": "pop-1"
+    },
+    {
+      "at": 3.6,
+      "name": "pop-2"
+    },
+    {
+      "at": 5.6,
+      "name": "pop-3"
+    },
+    {
+      "at": 9,
+      "name": "whoosh"
+    },
+    {
+      "at": 11,
+      "name": "pop-4"
+    },
+    {
+      "at": 11.7,
+      "name": "pop-5"
+    },
+    {
+      "at": 12.3,
+      "name": "pop-6"
+    },
+    {
+      "at": 12.6,
+      "name": "whoosh"
+    },
+    {
+      "at": 21.5,
+      "name": "ding"
+    },
+    {
+      "at": 32.1,
+      "name": "tick"
+    },
+    {
+      "at": 36.1,
+      "name": "chime"
+    },
+    {
+      "anchor": "closing",
+      "at": 0.4,
+      "name": "chime"
+    }
+  ]
+}

@@ -23,9 +23,29 @@ jobs:
         timeout-minutes: 15
         run: |
           # Watchdog: if the smoke is still running after 6 min, print the process tree
-          # so a hang shows which child is stuck, then let timeout end the step.
-          ( sleep 360; echo "::group::process tree after 6 min"; ps -eo pid,ppid,stat,etime,args --forest | cut -c1-240; echo "::endgroup::" ) &
+          # so a hang shows which child is stuck. It checks a stop flag every 5 s and is
+          # cancelled as soon as the smoke returns, so it cannot print a stale tree in a
+          # later step. Keep the step's exit status: the smoke's own code, or 124 on timeout.
+          set +e
+          stop="$(mktemp)"
+          rm -f "$stop"
+          (
+            for _ in $(seq 1 72); do
+              sleep 5
+              [ -e "$stop" ] && exit 0
+            done
+            echo "::group::process tree after 6 min"
+            ps -eo pid,ppid,stat,etime,args --forest | cut -c1-240
+            echo "::endgroup::"
+          ) &
+          watchdog=$!
           timeout 600 npm run test:create-video </dev/null
+          status=$?
+          touch "$stop"
+          kill "$watchdog" 2>/dev/null
+          wait "$watchdog" 2>/dev/null
+          rm -f "$stop"
+          exit "$status"
       - name: excalidraw smoke (official CLI, runner Chrome)
         run: npm run test:excalidraw
         env:

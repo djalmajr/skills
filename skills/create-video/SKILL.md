@@ -27,7 +27,7 @@ Ask **type** unless `$ARGUMENTS` already has `--type=`.
 |---|---|---|
 | Type | Chooses the video workflow | `screencast` (real UI) · `motion` (composed graphics) · `promo` (designed recap) · `intro` (titles / sting) |
 | Motion engine (motion types) | Manim is the primary engine; HyperFrames covers HTML-native pieces | `Manim` (recommended) · `HyperFrames` (HTML/CSS/GSAP) |
-| Preset (`screencast`, narrated) | Fixes tone, pacing and parameters for a known category | `narrated-demo-9x16` · `promo-teaser-9x16` · none |
+| Preset (`screencast`, narrated) | Fixes tone, pacing and parameters for a known category | `narrated-demo-9x16` · `promo-teaser-9x16` · `screen-life-story-9x16` · none |
 | Work mode (`screencast`) | Branches the session | Full record+mux · Record only · Mux only · Review existing cut |
 | Take shape (`screencast`) | Organizes the footage | Continuous take (recommended) · Per-beat clips |
 | BGM (when requested) | Changes mix | Soft bed + duck · No BGM |
@@ -49,6 +49,7 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/creat
 ## When to use
 
 - Product tutorial, onboarding, changelog walkthrough → `screencast`
+- Humorous 9:16 story of one business day, told inside a phone screen → `screencast` with the `screen-life-story-9x16` preset
 - Title card, sting, kinetic text, diagrams, data piece, designed promo → motion types (Manim primary; HyperFrames for HTML-native illustrated/collage/caption styles)
 - Screencast **plus** titles → hybrid (see [references/manim.md](references/manim.md))
 
@@ -98,7 +99,13 @@ with the tone, pacing, geometry and mix already fixed.
 
 If the category is a **15–20 s promo teaser** (hook card, 3 short cuts of a real
 screencast, big captions, end card, single-take VO, upbeat bed), use preset
-`promo-teaser-9x16` from the same reference. Otherwise continue below.
+`promo-teaser-9x16` from the same reference.
+
+If the category is a **40–60 s story that happens on a phone screen** (a small
+business owner's chaotic day, light humor, the product as the relief), use preset
+`screen-life-story-9x16` from the same reference: a staged phone composition with
+real UI clips inside it, one real-time take, a reaction bubble, and opening and
+closing stings. Otherwise continue below.
 
 ### Choose the recorder
 

@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen-life story stage</title>
+<style>
+  :root { --brand: #1d4ed8; --accent: #DCE6F2; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 1080px; height: 1920px; overflow: hidden;
+    background: var(--brand);
+    font-family: -apple-system, "SF Pro Display", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; }
+  .blob { position: absolute; border-radius: 50%; background: var(--accent); opacity: .07; }
+  #b1 { width: 900px; height: 900px; left: -380px; top: 980px; }
+  #b2 { width: 760px; height: 760px; right: -300px; top: 120px; }
+  #grain {
+    position: absolute; inset: 0; opacity: .05; mix-blend-mode: overlay;
+    background-image: radial-gradient(#fff 1px, transparent 1px);
+    background-size: 7px 7px;
+  }
+
+  /* ---------- phone ---------- */
+  #phoneWrap {
+    position: absolute; inset: 0; transform-origin: 50% 60%;
+    opacity: 0; transform: translateY(150px) scale(.94);
+    transition: opacity .7s ease, transform .85s cubic-bezier(.2,.8,.2,1);
+  }
+  #phoneWrap.in { opacity: 1; transform: none; }
+  #phone {
+    position: absolute; left: 150px; top: 300px; width: 780px; height: 1340px;
+    border-radius: 78px;
+    background: linear-gradient(155deg, #202a3d 0%, #0a0f19 45%, #05070c 100%);
+    box-shadow: 0 50px 110px rgba(0, 18, 54, .5), inset 0 0 0 3px rgba(255,255,255,.09);
+  }
+  #phone::after {
+    content: ""; position: absolute; left: 300px; top: 16px; width: 180px; height: 34px;
+    border-radius: 20px; background: #05070c;
+  }
+  #screen {
+    position: absolute; left: 30px; top: 30px; width: 720px; height: 1280px;
+    border-radius: 50px; overflow: hidden; background: #fff;
+  }
+  #chat { position: absolute; inset: 0; }
+  #chat.off { display: none; }
+  #real { position: absolute; inset: 0; width: 720px; height: 1280px; display: none; background: #0b1220; }
+  #real.on { display: block; }
+
+  /* ---------- status bar ---------- */
+  .statusbar {
+    height: 56px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 36px 0; color: #0b1220; font-size: 25px; font-weight: 600;
+  }
+  .sbright { display: flex; align-items: center; gap: 12px; }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 20px; }
+  .bars i { display: block; width: 5px; background: #0b1220; border-radius: 2px; }
+  .bars i:nth-child(1) { height: 8px; } .bars i:nth-child(2) { height: 12px; }
+  .bars i:nth-child(3) { height: 16px; } .bars i:nth-child(4) { height: 20px; }
+  .wifi { width: 24px; height: 18px; position: relative; }
+  .wifi::before { content: ""; position: absolute; inset: 0 0 5px; border: 4px solid #0b1220; border-bottom: 0; border-radius: 14px 14px 0 0; }
+  .wifi::after { content: ""; position: absolute; left: 6px; bottom: 0; width: 12px; height: 4px; background: #0b1220; border-radius: 2px; }
+  .batt { width: 38px; height: 19px; border: 2px solid #0b1220; border-radius: 5px; padding: 2px; }
+  .batt i { display: block; width: 74%; height: 100%; background: #0b1220; border-radius: 2px; }
+
+  /* ---------- conversation list ---------- */
+  .listhead { display: flex; align-items: center; justify-content: space-between; padding: 10px 30px 16px; }
+  .ltitle { font-size: 44px; font-weight: 800; color: #0b1220; letter-spacing: -.02em; }
+  .licon { width: 52px; height: 52px; border-radius: 50%; background: #eef2f7; display: flex; align-items: center; justify-content: center; color: var(--brand); }
+  .licon svg { width: 28px; height: 28px; }
+  .search {
+    margin: 0 30px 10px; height: 64px; border-radius: 32px; background: #f1f3f6;
+    display: flex; align-items: center; padding: 0 24px; gap: 12px; color: #8a94a6; font-size: 27px;
+  }
+  .search svg { width: 26px; height: 26px; }
+  .rows { padding-top: 4px; }
+  .row { display: flex; align-items: center; gap: 22px; padding: 18px 30px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; left: 140px; right: 0; top: 0; height: 1px; background: #edf0f4; }
+  .av {
+    flex: 0 0 88px; width: 88px; height: 88px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 36px; font-weight: 700; color: #fff;
+  }
+  .mid { flex: 1; min-width: 0; }
+  .rname { font-size: 32px; font-weight: 650; color: #0b1220; letter-spacing: -.01em; }
+  .rprev { font-size: 27px; color: #6b7585; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rprev.new { color: #0b1220; font-weight: 600; }
+  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .rtime { font-size: 23px; color: #8a94a6; }
+  .badge {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: #fff;
+    font-size: 22px; font-weight: 700; display: none; align-items: center; justify-content: center;
+  }
+  .badge.on { display: flex; }
+  .hidden { display: none !important; }
+
+  /* ---------- thread ---------- */
+  #thread { position: absolute; inset: 0; display: none; flex-direction: column; }
+  #thread.on { display: flex; }
+  .thead {
+    display: flex; align-items: center; gap: 18px; padding: 8px 26px 14px;
+    border-bottom: 1px solid #eef0f4; background: #f9fafc;
+  }
+  .back { width: 34px; height: 34px; border-top: 5px solid var(--brand); border-left: 5px solid var(--brand); transform: rotate(-45deg); margin-right: 4px; border-radius: 3px; }
+  .tav { width: 62px; height: 62px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 27px; display: flex; align-items: center; justify-content: center; }
+  .tname { font-size: 30px; font-weight: 650; color: #0b1220; }
+  .tsub { font-size: 23px; color: #7b8494; margin-top: 2px; }
+  .msgs { flex: 1; padding: 26px 24px 14px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; background: #fff; }
+  .day { align-self: center; font-size: 21px; color: #8a94a6; margin-bottom: 4px; }
+  .msg { max-width: 540px; padding: 18px 22px; border-radius: 30px; font-size: 29px; line-height: 1.32; color: #0b1220; background: #eef1f5; position: relative; }
+  .msg.in { align-self: flex-start; border-bottom-left-radius: 10px; }
+  .msg.out { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 10px; }
+  .msg .stamp { display: block; font-size: 19px; opacity: .6; margin-top: 6px; text-align: right; }
+  .msg.out .stamp { color: #dbe7fb; }
+  .linkcard {
+    margin-top: 14px; background: #fff; border-radius: 20px; padding: 18px 20px;
+    display: flex; align-items: center; gap: 16px; min-width: 440px;
+  }
+  .lk { width: 54px; height: 54px; border-radius: 14px; background: var(--brand); flex: 0 0 54px; display: flex; align-items: center; justify-content: center; }
+  .lk svg { width: 30px; height: 30px; }
+  .lkt { font-size: 27px; font-weight: 700; color: var(--brand); }
+  .lks { font-size: 21px; color: #7b8494; margin-top: 3px; }
+  .typing { display: flex; gap: 10px; align-items: center; padding: 22px 24px; }
+  .typing i { width: 14px; height: 14px; border-radius: 50%; background: #fff; opacity: .55; animation: dot 1.1s infinite ease-in-out; }
+  .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: .55; } 40% { transform: translateY(-7px); opacity: 1; } }
+  .composer { display: flex; align-items: center; gap: 16px; padding: 16px 22px 26px; background: #f9fafc; border-top: 1px solid #eef0f4; }
+  .field { flex: 1; height: 68px; border-radius: 34px; border: 2px solid #d5dbe4; display: flex; align-items: center; padding: 0 24px; color: #8a94a6; font-size: 25px; background: #fff; }
+  .send { width: 64px; height: 64px; border-radius: 50%; background: var(--brand); display: flex; align-items: center; justify-content: center; }
+  .send svg { width: 30px; height: 30px; }
+
+  /* ---------- notifications inside the screen ---------- */
+  #notifs { position: absolute; left: 16px; right: 16px; top: 0; z-index: 30; pointer-events: none; }
+  .notif {
+    position: absolute; left: 0; right: 0; top: -190px; height: 142px; border-radius: 30px;
+    background: rgba(255,255,255,.96); box-shadow: 0 16px 40px rgba(10,25,55,.22);
+    display: flex; align-items: center; gap: 18px; padding: 0 22px;
+    transition: top .45s cubic-bezier(.2,.9,.25,1), opacity .3s ease;
+    backdrop-filter: blur(12px); opacity: 0;
+  }
+  .notif.show { top: 64px; opacity: 1; }
+  .nicon { width: 62px; height: 62px; border-radius: 16px; background: var(--brand); flex: 0 0 62px; display: flex; align-items: center; justify-content: center; }
+  .nicon svg { width: 34px; height: 34px; }
+  .nbody { flex: 1; min-width: 0; }
+  .ntop { display: flex; justify-content: space-between; font-size: 21px; color: #7b8494; letter-spacing: .02em; text-transform: uppercase; }
+  .ntext { font-size: 26px; color: #0b1220; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ntext b { font-weight: 650; }
+
+  /* ---------- reaction bubble (the "webcam" slot) ---------- */
+  #bubble {
+    position: absolute; left: 800px; top: 176px; width: 216px; height: 216px; z-index: 20;
+    border-radius: 52px; filter: drop-shadow(0 18px 34px rgba(0,22,62,.35));
+    opacity: 0; transition: transform .35s cubic-bezier(.2,.9,.3,1.4), opacity .3s ease;
+    background: #fff; overflow: hidden;
+  }
+  #bubble.in { opacity: 1; }
+  #bubble.face-hop { transform: translateY(-10px) scale(1.03); }
+  #bubble svg { width: 216px; height: 216px; display: block; }
+  #bubble .head { fill: #ffe9b8; }
+  #bubble .eyes { transition: transform .25s ease; }
+  #bubble .eye { fill: #0b1220; transform-box: fill-box; transform-origin: center; transition: transform .12s ease; }
+  #bubble.face-look .eyes { transform: translate(8px, 2px); }
+  #bubble.face-think .eyes { transform: translate(7px, -6px); }
+  #bubble.face-blink .eye { transform: scaleY(.12); }
+  #bubble.face-wink .eye.right { transform: scaleY(.12); }
+  #bubble .mouth { fill: none; stroke: #0b1220; stroke-width: 9; stroke-linecap: round; transition: opacity .15s ease; }
+  #bubble .mouth-flat, #bubble .mouth-smile { opacity: 0; }
+  #bubble.face-smile .mouth-smile, #bubble.face-hop .mouth-smile,
+  #bubble.face-wink .mouth-smile { opacity: 1; }
+  #bubble.face-look .mouth-flat, #bubble.face-think .mouth-flat,
+  #bubble.face-blink .mouth-flat { opacity: 1; }
+  #bubble .ring { position: absolute; inset: 0; border-radius: 52px; box-shadow: inset 0 0 0 5px rgba(255,255,255,.85); }
+
+  /* A still (rehearsal screenshot) applies the timeline without transitions. */
+  body.still *, body.still *::before, body.still *::after {
+    transition: none !important; animation: none !important;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div class="blob" id="b1"></div>
+  <div class="blob" id="b2"></div>
+  <div id="grain"></div>
+
+  <div id="phoneWrap">
+    <div id="phone">
+      <div id="screen">
+        <div id="chat">
+          <div id="list" class="pane">
+            <div class="statusbar"><span data-time>09:12</span><span class="sbright"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><i></i></span></span></div>
+            <div class="listhead"><div class="ltitle" data-label="messages">Messages</div><div class="licon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div></div>
+            <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="#8a94a6" stroke-width="2.4"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21" stroke-linecap="round"/></svg><span data-label="search">Search</span></div>
+            <div class="rows" id="rows"></div>
+          </div>
+
+          <div id="thread">
+            <div class="statusbar"><span data-time>09:12</span><span class="sbright"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><i></i></span></span></div>
+            <div class="thead">
+              <div class="back"></div>
+              <div class="tav" id="tav">A</div>
+              <div class="mid"><div class="tname" id="tname">Contact</div><div class="tsub" id="tsub"></div></div>
+            </div>
+            <div class="msgs" id="msgs">
+              <div class="day" id="day">Today</div>
+              <div class="msg out hidden" id="typing"><div class="typing"><i></i><i></i><i></i></div></div>
+            </div>
+            <div class="composer"><div class="field" data-label="composer">Message</div><div class="send"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></div></div>
+          </div>
+        </div>
+
+        <video id="real" muted playsinline preload="auto"></video>
+        <div id="notifs"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bubble">
+    <svg viewBox="0 0 216 216" aria-hidden="true">
+      <circle class="head" cx="108" cy="108" r="92"/>
+      <g class="eyes">
+        <circle class="eye left" cx="82" cy="100" r="11"/>
+        <circle class="eye right" cx="134" cy="100" r="11"/>
+      </g>
+      <path class="mouth mouth-smile" d="M82 132 Q108 156 134 132"/>
+      <path class="mouth mouth-flat" d="M86 140 L130 140"/>
+    </svg>
+    <div class="ring"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const plan = window.__STAGE__ || {};
+  const stage = plan.stage || {};
+  const labels = stage.labels || {};
+  const brand = plan.brand || "#1d4ed8";
+  const accent = plan.accent || "#DCE6F2";
+  const font = plan.font || "-apple-system, 'SF Pro Display', 'Inter', system-ui, sans-serif";
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const stillMode = params.get("still") === "1";
+  let still = stillMode;
+  const marks = [];
+  // A failure here loses a beat of the take, so the recorder reads this list and
+  // stops instead of writing a video whose product capability is blank.
+  const errors = [];
+  let t0 = null;
+  const mark = (name, extra) => {
+    if (t0 !== null) marks.push({ name, t: (performance.now() - t0) / 1000, ...(extra || {}) });
+  };
+  const failClip = (message) => {
+    if (!errors.some((entry) => entry.message === message)) {
+      errors.push({ name: "clip-error", message });
+      mark("clip-error", { message });
+    }
+  };
+
+  const root = document.documentElement;
+  root.style.setProperty("--brand", brand);
+  root.style.setProperty("--accent", accent);
+  document.body.style.fontFamily = font;
+  $("bg").style.background =
+    "radial-gradient(130% 90% at 50% 6%, " + brand + " 0%, " + brand + " 52%, #06122b 160%)";
+  document.querySelectorAll("[data-time]").forEach((el) => {
+    el.textContent = stage.statusTime || "09:12";
+  });
+  for (const [key, value] of Object.entries(labels)) {
+    document.querySelectorAll('[data-label="' + key + '"]').forEach((el) => {
+      el.textContent = value;
+    });
+  }
+
+  // ---------- conversation list ----------
+  const rows = $("rows");
+  const rowOf = new Map();
+  for (const conversation of stage.conversations || []) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML =
+      '<div class="av"></div>' +
+      '<div class="mid"><div class="rname"></div><div class="rprev"></div></div>' +
+      '<div class="right"><div class="rtime"></div><div class="badge">1</div></div>';
+    const avatar = row.querySelector(".av");
+    avatar.style.background = conversation.color || accent;
+    avatar.textContent = conversation.initial || "?";
+    row.querySelector(".rname").textContent = conversation.name || "";
+    row.querySelector(".rprev").textContent = conversation.preview || "";
+    row.querySelector(".rtime").textContent = conversation.time || "";
+    row.querySelector(".badge").classList.toggle("on", Boolean(conversation.unread));
+    rows.appendChild(row);
+    rowOf.set(conversation.id, row);
+  }
+
+  // ---------- thread (pre-rendered, revealed on time) ----------
+  const thread = stage.thread || {};
+  $("tname").textContent = thread.name || "";
+  $("tsub").textContent = thread.subtitle || "";
+  const tav = $("tav");
+  tav.textContent = thread.initial || "?";
+  tav.style.background = thread.color || accent;
+  $("day").textContent = stage.dayLabel || "Today";
+  const msgs = $("msgs");
+  const messageOf = new Map();
+  for (const message of stage.messages || []) {
+    const el = document.createElement("div");
+    el.className = "msg " + (message.from === "owner" ? "out" : "in") + " hidden";
+    const text = document.createElement("span");
+    text.textContent = message.text || "";
+    el.appendChild(text);
+    if (message.link) {
+      const card = document.createElement("div");
+      card.className = "linkcard";
+      card.innerHTML =
+        '<div class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6.8"/><path d="M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg></div>' +
+        '<div><div class="lkt"></div><div class="lks"></div></div>';
+      card.querySelector(".lkt").textContent = message.link.title || "";
+      card.querySelector(".lks").textContent = message.link.subtitle || "";
+      el.appendChild(card);
+    }
+    if (message.stamp) {
+      const stamp = document.createElement("span");
+      stamp.className = "stamp";
+      stamp.textContent = message.stamp;
+      el.appendChild(stamp);
+    }
+    msgs.appendChild(el);
+    messageOf.set(message, el);
+  }
+
+  // ---------- reaction bubble ----------
+  function face(name) {
+    const bubble = $("bubble");
+    const visible = bubble.classList.contains("in");
+    bubble.className = (visible ? "in " : "") + "face-" + name;
+  }
+
+  // ---------- notifications ----------
+  let hideTimer = null;
+  function notify(item) {
+    const box = $("notifs");
+    box.innerHTML = "";
+    const el = document.createElement("div");
+    el.className = "notif";
+    el.innerHTML =
+      '<div class="nicon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.7L3 21l1.9-5.1A8.4 8.4 0 0 1 11.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg></div>' +
+      '<div class="nbody"><div class="ntop"><span></span><span></span></div>' +
+      '<div class="ntext"><b></b></div></div>';
+    const top = el.querySelectorAll(".ntop span");
+    top[0].textContent = labels.messages || "Messages";
+    top[1].textContent = stage.nowLabel || "now";
+    el.querySelector(".ntext b").textContent = (item.who || "") + ":";
+    el.querySelector(".ntext").append(" " + (item.text || ""));
+    box.appendChild(el);
+    el.classList.add("show");
+    mark("notif", { who: item.who || "" });
+    if (!still) {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => el.classList.remove("show"), 2800);
+    }
+  }
+  function hideNotifications() {
+    const el = document.querySelector(".notif.show");
+    if (el) el.classList.remove("show");
+  }
+
+  // ---------- list / thread / clip ----------
+  function updateRow(item) {
+    const row = rowOf.get(item.conversation);
+    if (!row) return;
+    row.querySelector(".rprev").textContent = item.preview || "";
+    row.querySelector(".rprev").classList.add("new");
+    row.querySelector(".rtime").textContent = stage.nowLabel || "now";
+    row.querySelector(".badge").classList.toggle("on", Boolean(item.unread));
+  }
+  function clearClip() {
+    const video = $("real");
+    video.pause();
+    video.onerror = null;
+    video.onloadeddata = null;
+    video.classList.remove("on");
+  }
+  function showList() {
+    hideNotifications();
+    clearClip();
+    $("thread").classList.remove("on");
+    $("chat").classList.remove("off");
+    $("list").classList.remove("hidden");
+  }
+  function showThread() {
+    hideNotifications();
+    clearClip();
+    $("chat").classList.remove("off");
+    $("list").classList.add("hidden");
+    $("thread").classList.add("on");
+    mark("thread-open");
+  }
+  function showClip(item) {
+    hideNotifications();
+    $("chat").classList.add("off");
+    $("thread").classList.remove("on");
+    const video = $("real");
+    video.classList.add("on");
+    video.src = new URL(item.src, location.href).href;
+    if (!still) {
+      // A missing, corrupt or stalled clip must fail the take, not hide the
+      // beat: a load error, a rejected play() and a clip that never loads all
+      // reach the recorder through __getStageErrors.
+      const loadTimer = setTimeout(() => {
+        if (video.readyState < 2) failClip("clip did not load: " + item.src);
+      }, 2000);
+      video.onloadeddata = () => clearTimeout(loadTimer);
+      video.onerror = () => {
+        clearTimeout(loadTimer);
+        const code = video.error ? " (media error " + video.error.code + ")" : "";
+        failClip("clip failed to load: " + item.src + code);
+      };
+      video.play().catch((error) => {
+        clearTimeout(loadTimer);
+        failClip("clip failed to play: " + item.src + " (" + (error?.message || error) + ")");
+      });
+    }
+    mark("clip", { src: item.src });
+  }
+
+  // ---------- timeline ----------
+  const steps = [];
+  const add = (at, fn) => steps.push({ at: Number(at) || 0, fn });
+  add(0.6, () => { $("phoneWrap").classList.add("in"); mark("phone-in"); });
+  add(0.9, () => { $("bubble").classList.add("in"); face(stage.initialFace || "look"); mark("bubble-in"); });
+  for (const item of stage.notifications || []) add(item.at, () => notify(item));
+  for (const item of stage.messages || []) {
+    add(item.at, () => {
+      if (item.typing) {
+        $("typing").classList.remove("hidden");
+        mark("typing");
+        return;
+      }
+      $("typing").classList.add("hidden");
+      messageOf.get(item)?.classList.remove("hidden");
+      mark(item.from === "owner" ? "message-out" : "message-in");
+    });
+  }
+  for (const item of stage.updates || []) add(item.at, () => updateRow(item));
+  for (const item of stage.reactions || []) add(item.at, () => { face(item.face); mark("reaction", { face: item.face }); });
+  for (const item of stage.switches || []) {
+    add(item.at, () => {
+      if (item.show === "thread") showThread();
+      else if (item.show === "list") showList();
+      else if (item.show === "clip") showClip(item);
+    });
+  }
+  steps.sort((a, b) => a.at - b.at);
+
+  window.startStage = () => {
+    t0 = performance.now();
+    for (const step of steps) setTimeout(step.fn, step.at * 1000);
+    return performance.timeOrigin + t0;
+  };
+  window.setStageTime = (seconds) => {
+    still = true;
+    document.body.classList.add("still");
+    for (const step of steps) if (step.at <= seconds) step.fn();
+  };
+  window.__getMarks = () => marks;
+  window.__getStageErrors = () => errors;
+  window.__stageReady = true;
+
+  face(stage.initialFace || "look");
+  if (stillMode) window.setStageTime(Number(params.get("at") || 0));
+})();
+</script>
+</body>
+</html>

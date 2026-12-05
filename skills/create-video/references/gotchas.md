@@ -63,6 +63,22 @@ a browser runs, and never clean up automatically from the smoke.
 `chromium.launch` or `spawnSync(CHROME, …)` and fails when a launcher lacks the
 flag; it runs on every `npm run test:create-video`.
 
+## Iterating on the smoke
+
+`SMOKE_ONLY=<name>[,<name>…]` runs only the named checks plus the cheap static
+checks (`package`, `chrome`, `privacy`, `syntax`, `nostdin`). Names are the
+short labels in the `ok`/`FAIL` lines: `assemble`, `preset`, `preset-render`,
+`teaser`/`teaser-render`, `screen-life`, `screen-life-render`,
+`screen-life-offset`, `screen-life-clip`, `motion`, `record`. A filtered run
+prints `SMOKE_ONLY: … — partial run, not a gate`; an unknown name exits 2 with
+the list of valid names. Iterate with the filter, then run the full smoke once
+before delivering:
+
+```bash
+SMOKE_ONLY=screen-life-offset node skills/create-video/scripts/smoke.mjs
+node skills/create-video/scripts/smoke.mjs
+```
+
 ## Review rejects
 
 - VO names a screen that is not visible for the whole line
