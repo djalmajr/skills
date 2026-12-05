@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Motion</title>
+    <style>
+      
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #111827;
+        font-family: Inter, Helvetica, Arial, sans-serif;
+      }
+      #stage {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #111827;
+      }
+      .layer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 0 140px;
+        box-sizing: border-box;
+      }
+      .title {
+        color: #F9FAFB;
+        font-size: 88px;
+        line-height: 1.08;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      .title-line {
+        display: inline-block;
+        will-change: transform;
+      }
+      .beat {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 0 140px;
+        box-sizing: border-box;
+        text-align: center;
+        color: #F9FAFB;
+        font-size: 60px;
+        line-height: 1.15;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        will-change: transform;
+      }
+      .beat-text {
+        display: inline-block;
+      }
+      .beat-rule {
+        width: 320px;
+        height: 8px;
+        margin: 34px auto 0;
+        border-radius: 4px;
+        background: #2563EB;
+      }
+      .end {
+        color: #F9FAFB;
+      }
+      .end-logo {
+        width: 260px;
+        max-height: 260px;
+        object-fit: contain;
+        margin-bottom: 40px;
+      }
+      .end-title {
+        display: inline-block;
+        font-size: 84px;
+        line-height: 1.1;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      .end-sub {
+        display: inline-block;
+        margin-top: 28px;
+        color: #B9C0CC;
+        font-size: 46px;
+        line-height: 1.25;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="stage"
+      data-composition-id="main"
+      data-width="1080"
+      data-height="1920"
+      data-fps="30"
+      data-start="0"
+      data-duration="13.1"
+    >
+      <div class="layer title" id="title"><div class="title-line">Say it in one line</div><div class="title-line">and one more</div></div>
+      <div class="layer" id="kinetic">
+      <div class="beat" id="beat-0">
+        <div class="beat-text">First beat</div>
+        <div class="beat-rule"></div>
+      </div>
+      <div class="beat" id="beat-1">
+        <div class="beat-text">Second beat</div>
+        <div class="beat-rule"></div>
+      </div>
+      <div class="beat" id="beat-2">
+        <div class="beat-text">Third beat</div>
+        <div class="beat-rule"></div>
+      </div></div>
+      <div class="layer end" id="end"><div class="end-title">Start here</div><div class="end-sub">app.example</div></div>
+    </div>
+
+    <script src="vendor/gsap.min.js"></script>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      gsap.set("#title", { scale: 0.98 });
+      gsap.set(".title-line", { y: 30 });
+      tl.to("#title", { scale: 1, duration: 0.6, ease: "power3.out" }, 0);
+      tl.to(".title-line", { y: 0, duration: 0.6, stagger: 0.1, ease: "power3.out" }, 0);
+      tl.to("#title", { opacity: 0, y: -24, duration: 0.4, ease: "power2.in" }, 3.1);
+      gsap.set("#beat-0", { opacity: 0, y: 40 });
+      tl.to("#beat-0", { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 3.5);
+      tl.to("#beat-0", { opacity: 0, y: -24, duration: 0.25, ease: "power2.in" }, 5.45);
+      gsap.set("#beat-1", { opacity: 0, y: 40 });
+      tl.to("#beat-1", { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 5.7);
+      tl.to("#beat-1", { opacity: 0, y: -24, duration: 0.25, ease: "power2.in" }, 7.65);
+      gsap.set("#beat-2", { opacity: 0, y: 40 });
+      tl.to("#beat-2", { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 7.9);
+      tl.to("#beat-2", { opacity: 0, y: -24, duration: 0.25, ease: "power2.in" }, 9.85);
+      gsap.set("#end", { opacity: 0, y: 40 });
+      tl.to("#end", { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 10.10);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

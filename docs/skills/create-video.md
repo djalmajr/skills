@@ -9,22 +9,29 @@ Spoken audio is **`/create-audio`**. This skill does not invent a voice.
 | `--type` | Engine |
 |---|---|
 | `screencast` | browse or Playwright — live UI |
-| `motion` / `promo` / `intro` | [Manim](https://www.manim.community/) (primary) or Revideo (fallback) — composed frames |
+| `motion` / `promo` / `intro` | [Manim](https://www.manim.community/) (primary) or [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML/JS) — composed frames |
 
-A product lesson stays a screencast. Manim is titles, motion, promo, or a wrap around a real take — not Ken Burns on screenshots. Remotion was dropped: its license is free only up to 3 employees, and it was the slowest engine in the bench (11 s per 10 s piece vs Revideo 7.5 s and Manim 6.9 s).
+A product lesson stays a screencast. Manim is titles, motion, promo, or a wrap around a real take — not Ken Burns on screenshots. Remotion was dropped: its license is free only up to 3 employees, and it was the slowest engine in the bench (11 s per 10 s piece vs Manim 6.9 s).
 
 - **`--recorder=browse`** uses [anomalyco/browse](https://github.com/anomalyco/browse) to drive and record a dedicated test tab. Use it by default for short acceptance evidence. The [browse workflow](../../skills/create-video/references/browse-recording.md) covers the animated cursor, typing highlights, responsive viewports and MP4 export.
 - **`--recorder=playwright`** uses Playwright to drive and record an automated browser. Use it for repeatable capture in a dedicated browser and for the narrated tutorial templates.
 
-## Motion (Manim, Revideo fallback)
+## Motion (Manim, HyperFrames)
 
 - **Manim Community Edition (MIT):** the default for intro, promo, kinetic text, counters and diagrams. Copy `skills/create-video/templates/motion/manim/` into `tmp/video/<module>/`, install Manim in a local venv, edit `plan.json`, render silent, then mux the voice. Install, vertical geometry, fonts and timing: [references/manim.md](../../skills/create-video/references/manim.md).
-- **Revideo (MIT):** fallback when the piece needs DOM-like layout or the native cairo/pango stack cannot be installed. Copy `skills/create-video/templates/motion/revideo/`, `npm install`, edit `plan.json`, `npm run render`, then mux. Install and renderer quirks: [references/revideo.md](../../skills/create-video/references/revideo.md).
+- **HyperFrames (Apache-2.0):** HTML/CSS + GSAP for paper-cutout/collage, illustrated explainers and kinetic captions. Requires Node >= 22.19. Copy `skills/create-video/templates/motion/hyperframes/`, `npm install`, edit `plan.json`, `node build.mjs`, then `npx hyperframes check .` and `npx hyperframes render . -f 30 --format mp4`; mux afterwards. GSAP is vendored locally (no CDN). Details: [references/hyperframes.md](../../skills/create-video/references/hyperframes.md).
 
 ```bash
 cd tmp/video/demo
 MOTION_PLAN=plan.json .venv/bin/manim -v WARNING --format mp4 \
   --resolution 1080,1920 --frame_rate 30 --media_dir media -o motion scene.py Motion
+```
+
+```bash
+cd tmp/video/demo
+node build.mjs
+npx hyperframes check .
+npx hyperframes render . -f 30 --format mp4 -o out/motion.mp4
 ```
 
 The motion templates render picture only. Keep one voice and mux the `/create-audio` track with ffmpeg.
@@ -66,7 +73,7 @@ Both beds are optional: drop `--bgm` (or pass `--no-bgm`) to render without musi
 node skills/create-video/scripts/smoke.mjs
 ```
 
-The smoke parses the plans and Python scene, checks the renderer invariants, and renders both presets with synthetic media. It renders the Manim scene when Manim is on `PATH` (or `MANIM_BIN`) and skips that render otherwise; the Revideo template is checked structurally, without installing its dependencies.
+The smoke parses the plans and Python scene, checks the HyperFrames composition and build, and renders both presets with synthetic media. It renders the Manim scene when Manim is on `PATH` (or `MANIM_BIN`) and skips that render otherwise; the HyperFrames template is checked structurally and can be rendered with `HYPERFRAMES_RENDER=1` plus `HYPERFRAMES_BIN`.
 
 ## Install
 

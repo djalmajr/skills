@@ -106,7 +106,7 @@ A few patterns recur across real sessions:
 | Prototype screens and states in a design tool (Paper, Figma, Pen.dev, Penpot…) | `/agile-design` |
 | Production UI under the root DESIGN.md contract (contract/audit/bootstrap) | `/design-workflow` |
 | Generate spoken audio (podcast / tutorial / VO) | `/create-audio` |
-| Record a live UI tutorial or compose a Manim/Revideo video | `/create-video` |
+| Record a live UI tutorial or compose a Manim/HyperFrames video | `/create-video` |
 | Onboard a new team member | `/agile-onboarding` |
 
 The detailed end-to-end flows live in [`agile/guides/`](agile/).

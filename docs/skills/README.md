@@ -41,7 +41,7 @@ Human-facing notes moved out of individual skill folders.
 | Skill | One-liner |
 |---|---|
 | [create-audio](create-audio.md) | Spoken audio (podcast / tutorial / VO); asks which engine |
-| [create-video](create-video.md) | Screencast (Playwright) or composed video (Manim primary, Revideo fallback) |
+| [create-video](create-video.md) | Screencast (Playwright) or composed video (Manim primary, HyperFrames HTML/JS) |
 
 ## Orchestration
 

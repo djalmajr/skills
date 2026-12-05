@@ -6,7 +6,11 @@ counters, diagrams and end cards. It is the default for `--type=motion`,
 
 Remotion was dropped on 04/12/2026: its license is free only for companies of up
 to 3 people, and it was the slowest engine in the bench (11 s per 10 s piece vs
-Revideo 7.5 s and Manim 6.9 s).
+Manim 6.9 s).
+
+For HTML-native pieces (paper-cutout/collage, illustrated explainers, kinetic
+captions), use [HyperFrames](hyperframes.md) instead; Manim remains the default
+for typography, diagrams and data.
 
 ## Install (no global tools)
 

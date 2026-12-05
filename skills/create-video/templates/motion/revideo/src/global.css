@@ -1,3 +1,0 @@
-/* The template uses a system font stack from plan.json. For an exact face,
-   ship the file under public/fonts and declare it here with @font-face; await
-   document.fonts.load() in src/project.ts before the first frame. */

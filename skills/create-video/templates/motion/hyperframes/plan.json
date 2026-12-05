@@ -2,7 +2,9 @@
   "brand": "#111827",
   "ink": "#F9FAFB",
   "accent": "#2563EB",
+  "muted": "#B9C0CC",
   "font": "Inter, Helvetica, Arial, sans-serif",
+  "fontFile": "",
   "title": ["Say it in one line", "and one more"],
   "kinetic": ["First beat", "Second beat", "Third beat"],
   "endCard": {

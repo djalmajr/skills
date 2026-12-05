@@ -109,11 +109,11 @@ function checkPackage() {
     "templates/beats.json",
     "templates/motion/manim/scene.py",
     "templates/motion/manim/plan.example.json",
-    "templates/motion/revideo/package.json",
-    "templates/motion/revideo/plan.json",
-    "templates/motion/revideo/src/project.ts",
-    "templates/motion/revideo/src/scene.tsx",
-    "templates/motion/revideo/src/render.ts",
+    "templates/motion/hyperframes/build.mjs",
+    "templates/motion/hyperframes/index.html",
+    "templates/motion/hyperframes/package.json",
+    "templates/motion/hyperframes/plan.json",
+    "templates/motion/hyperframes/vendor/gsap.min.js",
     "templates/presets/narrated-demo-9x16/record.mjs",
     "templates/presets/narrated-demo-9x16/render.mjs",
     "templates/presets/narrated-demo-9x16/scenario.example.mjs",
@@ -124,7 +124,7 @@ function checkPackage() {
     "references/assembly.md",
     "references/gotchas.md",
     "references/manim.md",
-    "references/revideo.md",
+    "references/hyperframes.md",
     "references/presets.md",
   ]
   for (const rel of required) {
@@ -132,16 +132,26 @@ function checkPackage() {
   }
   ok("package: templates + references")
 
-  if (/remotion/i.test(skillMd)) {
-    throw new Error("SKILL.md still routes to Remotion")
+  if (/remotion|revideo/i.test(skillMd)) {
+    throw new Error("SKILL.md still routes to a dropped engine")
   }
-  for (const rel of ["references/manim.md", "references/revideo.md"]) {
-    const text = readFileSync(join(SKILL, rel), "utf8")
-    if (!/Remotion was dropped/.test(text)) {
-      throw new Error(`${rel} does not say why Remotion was dropped`)
+  const hyperframes = readFileSync(join(SKILL, "references/hyperframes.md"), "utf8")
+  if (!/Revideo and Remotion were dropped/.test(hyperframes)) {
+    throw new Error("hyperframes.md does not explain why Revideo and Remotion were dropped")
+  }
+  for (const rel of [
+    "references/manim.md",
+    "references/gotchas.md",
+    "references/presets.md",
+  ]) {
+    if (/revideo/i.test(readFileSync(join(SKILL, rel), "utf8"))) {
+      throw new Error(`${rel} still mentions Revideo`)
     }
   }
-  ok("package: Remotion route removed")
+  if (!/Remotion was dropped/.test(readFileSync(join(SKILL, "references/manim.md"), "utf8"))) {
+    throw new Error("manim.md does not say why Remotion was dropped")
+  }
+  ok("package: dropped engines explained")
 }
 
 const PRESET = join(SKILL, "templates/presets/narrated-demo-9x16")
@@ -230,62 +240,165 @@ function checkMotion() {
   if (!Array.isArray(plan.title) || !plan.title.length) throw new Error("manim plan title")
   ok("motion: manim scene + plan")
 
-  const project = readFileSync(join(MOTION, "revideo/src/project.ts"), "utf8")
-  const revideoScene = readFileSync(join(MOTION, "revideo/src/scene.tsx"), "utf8")
-  const renderer = readFileSync(join(MOTION, "revideo/src/render.ts"), "utf8")
-  const revideoInvariants = [
-    [project, /size: \{x: 1080, y: 1920\}/, "vertical size"],
-    [project, /fps: 30/, "30 fps"],
-    [project, /@revideo\/core\/wasm/, "wasm exporter"],
-    [revideoScene, /makeScene2D/, "scene entry"],
-    [revideoScene, /plan\.title/, "plan-driven title"],
-    [revideoScene, /waitFor\(TITLE_HOLD\)/, "title hold"],
-    [revideoScene, /waitFor\(END_HOLD\)/, "end-card hold"],
-    [renderer, /outFile: 'motion\.mp4'/, "bare outFile"],
-    [renderer, /size: \{x: 1080, y: 1920\}/, "render size"],
+  const HF = join(MOTION, "hyperframes")
+  const hfPkg = JSON.parse(readFileSync(join(HF, "package.json"), "utf8"))
+  if (hfPkg.dependencies?.hyperframes !== "0.10.15") {
+    throw new Error("hyperframes package must pin 0.10.15")
+  }
+  if (hfPkg.dependencies?.gsap !== "3.15.1") {
+    throw new Error("gsap package must pin 3.15.1")
+  }
+  const hfPlan = JSON.parse(readFileSync(join(HF, "plan.json"), "utf8"))
+  for (const key of ["brand", "ink", "accent", "font", "title", "kinetic", "endCard"]) {
+    if (hfPlan[key] === undefined) throw new Error(`hyperframes plan lacks ${key}`)
+  }
+  if (!Array.isArray(hfPlan.title) || !hfPlan.title.length) {
+    throw new Error("hyperframes plan title")
+  }
+
+  const hfHtml = readFileSync(join(HF, "index.html"), "utf8")
+  const hfInvariants = [
+    [/data-composition-id="main"/, "composition id"],
+    [/data-width="1080"/, "vertical width"],
+    [/data-height="1920"/, "vertical height"],
+    [/data-fps="30"/, "30 fps"],
+    [/data-duration="[\d.]+"/, "duration"],
+    [/gsap\.timeline\(\{ paused: true \}\)/, "paused timeline"],
+    [/window\.__timelines\["main"\]/, "main timeline"],
+    [/<script src="vendor\/gsap\.min\.js"><\/script>/, "local GSAP"],
   ]
-  for (const [text, re, label] of revideoInvariants) {
-    if (!re.test(text)) throw new Error(`revideo template lost ${label}`)
+  for (const [re, label] of hfInvariants) {
+    if (!re.test(hfHtml)) throw new Error(`hyperframes composition lost ${label}`)
   }
-  if (/outFile:\s*['"][^'"]*\/\.\.\//.test(renderer)) {
-    throw new Error("revideo outFile must not contain ../")
+  if (/https?:\/\//.test(hfHtml)) {
+    throw new Error("hyperframes composition references a remote URL")
   }
-  JSON.parse(readFileSync(join(MOTION, "revideo/plan.json"), "utf8"))
-  ok("motion: revideo template")
+  if (/@keyframes/.test(hfHtml)) {
+    throw new Error("hyperframes composition has an independent CSS animation")
+  }
+  // Cheap well-formedness: every container opened is closed once. The real
+  // parser runs in `npx hyperframes check`, which is part of the documented
+  // gate; this keeps a broken template from passing the offline smoke.
+  const tags = [
+    ["<html", "</html>"],
+    ["<body", "</body>"],
+    ["<style", "</style>"],
+    ["<script", "</script>"],
+    ["<div", "</div>"],
+  ]
+  for (const [open, close] of tags) {
+    const opens = hfHtml.split(open).length - 1
+    const closes = hfHtml.split(close).length - 1
+    if (opens === 0 || opens !== closes) {
+      throw new Error(`hyperframes composition has unbalanced ${open}/${close}`)
+    }
+  }
+  const gsap = readFileSync(join(HF, "vendor/gsap.min.js"), "utf8")
+  if (!gsap.slice(0, 300).includes("GSAP 3.15.1")) {
+    throw new Error("vendor/gsap.min.js is not GSAP 3.15.1")
+  }
+  ok("motion: hyperframes composition + plan")
+
+  // Rebuild from plan.json in a temp dir and prove the committed index.html is
+  // in sync. The build copies GSAP only when vendor/ is empty; vendor is copied
+  // here so the check needs no node_modules and no network.
+  const buildWork = mkdtempSync(join(tmpdir(), "create-video-hf-build-"))
+  try {
+    copyFileSync(join(HF, "build.mjs"), join(buildWork, "build.mjs"))
+    copyFileSync(join(HF, "plan.json"), join(buildWork, "plan.json"))
+    mkdirSync(join(buildWork, "vendor"))
+    copyFileSync(join(HF, "vendor/gsap.min.js"), join(buildWork, "vendor/gsap.min.js"))
+    run("node", ["build.mjs"], { cwd: buildWork, stdio: "inherit" })
+    const generated = readFileSync(join(buildWork, "index.html"), "utf8")
+    if (generated !== hfHtml) {
+      throw new Error("index.html is stale; run node build.mjs in the template")
+    }
+    ok("motion: hyperframes build matches plan")
+  } finally {
+    rmSync(buildWork, { recursive: true, force: true })
+  }
 
   const manim = process.env.MANIM_BIN ?? "manim"
   const version = spawnSync(manim, ["--version"], { encoding: "utf8" })
   if (version.status !== 0) {
     console.log("skip  motion-render: Manim not on PATH (set MANIM_BIN to render the sample)")
-    return
+  } else {
+    const work = mkdtempSync(join(tmpdir(), "create-video-manim-"))
+    try {
+      copyFileSync(join(MOTION, "manim/scene.py"), join(work, "scene.py"))
+      const short = JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
+      short.kinetic = short.kinetic.slice(0, 1)
+      short.duration = { title: 0.3, kinetic: 0.2, endCard: 0.3 }
+      writeFileSync(join(work, "plan.json"), JSON.stringify(short))
+      run(
+        manim,
+        [
+          "-v", "WARNING", "--format", "mp4", "--resolution", "1080,1920",
+          "--frame_rate", "30", "--disable_caching", "--media_dir", join(work, "media"),
+          "-o", "smoke", join(work, "scene.py"), "Motion",
+        ],
+        { cwd: work, stdio: "inherit" }
+      )
+      const mp4 = join(work, "media/videos/scene/1920p30/smoke.mp4")
+      const size = probe(mp4, "stream=width,height")
+      if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
+        throw new Error(`unexpected Manim canvas: ${size.replace(/\n/g, " ")}`)
+      }
+      const seconds = Number.parseFloat(probe(mp4, "format=duration").replace(/^duration=/, ""))
+      if (!(seconds >= 1.5 && seconds <= 8)) throw new Error(`Manim sample ${seconds}s`)
+      ok(`motion: Manim rendered vertical sample (${seconds.toFixed(1)}s)`)
+    } finally {
+      rmSync(work, { recursive: true, force: true })
+    }
   }
 
-  const work = mkdtempSync(join(tmpdir(), "create-video-manim-"))
+  // Optional HyperFrames render: set HYPERFRAMES_RENDER=1 and HYPERFRAMES_BIN
+  // to the CLI's bin/hyperframes.mjs. It uses the machine's cached
+  // chrome-headless-shell; skip rather than fail when the CLI is absent.
+  if (process.env.HYPERFRAMES_RENDER !== "1") {
+    console.log("skip  motion-render: HyperFrames (set HYPERFRAMES_RENDER=1 and HYPERFRAMES_BIN)")
+    return
+  }
+  const hfBin = process.env.HYPERFRAMES_BIN
+  if (!hfBin || !existsSync(hfBin)) {
+    console.log("skip  motion-render: HYPERFRAMES_BIN not set or missing")
+    return
+  }
+  const [major, minor] = process.versions.node.split(".").map(Number)
+  if (major < 22 || (major === 22 && minor < 19)) {
+    console.log(`skip  motion-render: HyperFrames needs Node >= 22.19 (have ${process.versions.node})`)
+    return
+  }
+  const hfWork = mkdtempSync(join(tmpdir(), "create-video-hyperframes-"))
   try {
-    copyFileSync(join(MOTION, "manim/scene.py"), join(work, "scene.py"))
-    const short = JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
+    copyFileSync(join(HF, "build.mjs"), join(hfWork, "build.mjs"))
+    copyFileSync(join(HF, "package.json"), join(hfWork, "package.json"))
+    mkdirSync(join(hfWork, "vendor"))
+    copyFileSync(join(HF, "vendor/gsap.min.js"), join(hfWork, "vendor/gsap.min.js"))
+    const short = JSON.parse(JSON.stringify(hfPlan))
     short.kinetic = short.kinetic.slice(0, 1)
-    short.duration = { title: 0.3, kinetic: 0.2, endCard: 0.3 }
-    writeFileSync(join(work, "plan.json"), JSON.stringify(short))
-    run(
-      manim,
-      [
-        "-v", "WARNING", "--format", "mp4", "--resolution", "1080,1920",
-        "--frame_rate", "30", "--disable_caching", "--media_dir", join(work, "media"),
-        "-o", "smoke", join(work, "scene.py"), "Motion",
-      ],
-      { cwd: work, stdio: "inherit" }
+    short.duration = { title: 0.5, kinetic: 0.4, endCard: 0.5 }
+    writeFileSync(join(hfWork, "plan.json"), JSON.stringify(short))
+    run("node", ["build.mjs"], { cwd: hfWork, stdio: "inherit" })
+    const out = join(hfWork, "out", "motion.mp4")
+    const render = spawnSync(
+      process.execPath,
+      [hfBin, "render", hfWork, "-f", "30", "--format", "mp4", "-o", out],
+      { cwd: hfWork, stdio: "inherit", timeout: 300_000 }
     )
-    const mp4 = join(work, "media/videos/scene/1920p30/smoke.mp4")
-    const size = probe(mp4, "stream=width,height")
+    if (render.status !== 0) throw new Error(`hyperframes render exited ${render.status}`)
+    if (!existsSync(out)) throw new Error(`missing ${out}`)
+    const streams = probe(out, "stream=codec_type")
+    if (!streams.includes("codec_type=video")) throw new Error("HyperFrames MP4 has no video")
+    const seconds = Number.parseFloat(probe(out, "format=duration").replace(/^duration=/, ""))
+    if (!(seconds >= 2 && seconds <= 8)) throw new Error(`HyperFrames sample ${seconds}s`)
+    const size = probe(out, "stream=width,height")
     if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
-      throw new Error(`unexpected Manim canvas: ${size.replace(/\n/g, " ")}`)
+      throw new Error(`unexpected HyperFrames canvas: ${size.replace(/\n/g, " ")}`)
     }
-    const seconds = Number.parseFloat(probe(mp4, "format=duration").replace(/^duration=/, ""))
-    if (!(seconds >= 1.5 && seconds <= 8)) throw new Error(`Manim sample ${seconds}s`)
-    ok(`motion: Manim rendered vertical sample (${seconds.toFixed(1)}s)`)
+    ok(`motion: HyperFrames rendered vertical sample (${seconds.toFixed(1)}s)`)
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(hfWork, { recursive: true, force: true })
   }
 }
 
@@ -336,7 +449,12 @@ function checkChromeLaunches() {
 }
 
 function checkPrivacy() {
-  const skip = new Set(["scripts/smoke.mjs"])
+  // The vendored GSAP file carries its upstream license email; it is not a
+  // project secret and must stay byte-identical to the published package.
+  const skip = new Set([
+    "scripts/smoke.mjs",
+    "templates/motion/hyperframes/vendor/gsap.min.js",
+  ])
   const hits = []
   const re =
     /\/Users\/|\/home\/|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|Aurora@|marina\.duarte|studio-aurora/i
@@ -378,13 +496,15 @@ function checkSyntax() {
   run("node", ["--check", join(PRESET, "render.mjs")])
   run("node", ["--check", join(PRESET, "scenario.example.mjs")])
   run("node", ["--check", join(TEASER, "render.mjs")])
+  run("node", ["--check", join(MOTION, "hyperframes/build.mjs")])
   ok("syntax: node templates + presets")
 
   JSON.parse(readFileSync(join(SKILL, "templates/beats.json"), "utf8"))
   JSON.parse(readFileSync(join(PRESET, "plan.example.json"), "utf8"))
   JSON.parse(readFileSync(join(TEASER, "plan.example.json"), "utf8"))
   JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
-  JSON.parse(readFileSync(join(MOTION, "revideo/plan.json"), "utf8"))
+  JSON.parse(readFileSync(join(MOTION, "hyperframes/plan.json"), "utf8"))
+  JSON.parse(readFileSync(join(MOTION, "hyperframes/package.json"), "utf8"))
   ok("syntax: beats.json + plan JSON")
 
   const cache = mkdtempSync(join(tmpdir(), "create-video-pyc-"))

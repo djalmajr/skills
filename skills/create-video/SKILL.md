@@ -1,6 +1,6 @@
 ---
 name: create-video
-description: "Create a video: live UI screencast (browse or Playwright) or composed motion (Manim primary, Revideo fallback). Use when the user asks to record a screencast, video-aula, promo, intro, motion graphics, Manim scene, Revideo composition, Playwright recordVideo, or runs /create-video. Types: --type=screencast|motion|promo|intro. Spoken audio from /create-audio."
+description: "Create a video: live UI screencast (browse or Playwright) or composed motion (Manim primary, HyperFrames HTML/JS). Use when the user asks to record a screencast, video-aula, promo, intro, motion graphics, Manim scene, HyperFrames composition, GSAP animation, Playwright recordVideo, or runs /create-video. Types: --type=screencast|motion|promo|intro. Spoken audio from /create-audio."
 ---
 
 # Create video
@@ -26,7 +26,7 @@ Ask **type** unless `$ARGUMENTS` already has `--type=`.
 | Decision point | Why structured | Suggested options |
 |---|---|---|
 | Type | Chooses the video workflow | `screencast` (real UI) · `motion` (composed graphics) · `promo` (designed recap) · `intro` (titles / sting) |
-| Motion engine (motion types) | Manim is the primary engine; Revideo is the fallback | `Manim` (recommended) · `Revideo` (fallback) |
+| Motion engine (motion types) | Manim is the primary engine; HyperFrames covers HTML-native pieces | `Manim` (recommended) · `HyperFrames` (HTML/CSS/GSAP) |
 | Preset (`screencast`, narrated) | Fixes tone, pacing and parameters for a known category | `narrated-demo-9x16` · `promo-teaser-9x16` · none |
 | Work mode (`screencast`) | Branches the session | Full record+mux · Record only · Mux only · Review existing cut |
 | Take shape (`screencast`) | Organizes the footage | Continuous take (recommended) · Per-beat clips |
@@ -34,14 +34,14 @@ Ask **type** unless `$ARGUMENTS` already has `--type=`.
 | Audio source (narrated only) | When `default-vo/` is missing | Invoke `/create-audio` now · User-supplied WAVs |
 | Hybrid | When both are needed | Screencast first, then Manim wraps the MP4 |
 
-Free-form: project root, `BASE_URL`, beat table, sign-in env **names** only, Manim scene name, Revideo project entry.
+Free-form: project root, `BASE_URL`, beat table, sign-in env **names** only, Manim scene name, HyperFrames project entry.
 
-No-pause (also for delegated runs with nobody to ask): if the ask is “record the app”, `--type=screencast`. If it is “intro / promo / motion”, Manim. Use Revideo only when Manim cannot render the piece (a DOM-like layout, or native cairo/pango cannot be installed); never as an A/B. Do not invent a motion app when a screencast was requested.
+No-pause (also for delegated runs with nobody to ask): if the ask is “record the app”, `--type=screencast`. If it is “intro / promo / motion”, Manim. Use HyperFrames when the piece is HTML-native (paper-cutout/collage, illustrated explainers, kinetic captions) or the native cairo/pango stack cannot be installed; never as an A/B. Do not invent a motion app when a screencast was requested.
 
 ## When to use
 
 - Product tutorial, onboarding, changelog walkthrough → `screencast`
-- Title card, sting, kinetic text, motion graphics, data piece, designed promo → motion types (Manim; Revideo fallback)
+- Title card, sting, kinetic text, diagrams, data piece, designed promo → motion types (Manim primary; HyperFrames for HTML-native illustrated/collage/caption styles)
 - Screencast **plus** titles → hybrid (see [references/manim.md](references/manim.md))
 
 ## When not to use
@@ -54,11 +54,11 @@ No-pause (also for delegated runs with nobody to ask): if the ask is “record t
 | `--type` | Engine | Use |
 |---|---|---|
 | `screencast` | [browse](references/browse-recording.md) or Playwright `recordVideo` + ffmpeg | Record a real UI as acceptance evidence or a tutorial. |
-| `motion` | [Manim](references/manim.md) (primary) or [Revideo](references/revideo.md) (fallback) | Composed motion graphics |
-| `promo` | Manim / Revideo | Designed recap / ad that is not a click-by-click lesson |
-| `intro` | Manim / Revideo | Open / close / sting |
+| `motion` | [Manim](references/manim.md) (primary) or [HyperFrames](references/hyperframes.md) (HTML/JS) | Composed motion graphics |
+| `promo` | Manim / HyperFrames | Designed recap / ad that is not a click-by-click lesson |
+| `intro` | Manim / HyperFrames | Open / close / sting |
 
-Motion procedure: [references/manim.md](references/manim.md) is the default; use [references/revideo.md](references/revideo.md) only for the fallback. Do not vendor an engine project in this skill — start from `templates/motion/` in `tmp/video/<module>/`.
+Motion procedure: [references/manim.md](references/manim.md) is the default; use [references/hyperframes.md](references/hyperframes.md) for HTML-native illustrated/collage/caption pieces. Do not vendor an engine project in this skill — start from `templates/motion/` in `tmp/video/<module>/`.
 
 ## Hard rules (`screencast`)
 
@@ -78,7 +78,7 @@ Details: [references/gotchas.md](references/gotchas.md), [references/recording.m
 
 ## Process (`--type=motion` / `promo` / `intro`)
 
-Follow [references/manim.md](references/manim.md): copy `templates/motion/manim/` into `tmp/video/<module>/`, write the small plan JSON, render a silent MP4, and mux the `/create-audio` track (or optional screencast footage) with ffmpeg. Revideo is the fallback from `templates/motion/revideo/`. Do not replace a product lesson with designed stills.
+Follow [references/manim.md](references/manim.md): copy `templates/motion/manim/` into `tmp/video/<module>/`, write the small plan JSON, render a silent MP4, and mux the `/create-audio` track (or optional screencast footage) with ffmpeg. For an HTML-native piece use [references/hyperframes.md](references/hyperframes.md) and `templates/motion/hyperframes/`: `node build.mjs`, `npx hyperframes check .`, `npx hyperframes render . -f 30 --format mp4`, then mux. Do not replace a product lesson with designed stills.
 
 ## Process (`--type=screencast`)
 

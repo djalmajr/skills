@@ -5,7 +5,7 @@ Voice pitfalls live in `/create-audio`. This page is picture + mux only.
 | Mistake | What happens | Do this instead |
 |---|---|---|
 | Stills + Ken Burns / zoom-pan (ffmpeg **or** a motion engine) | Slide deck. Does not teach the product. | `--type=screencast`. Manim may wrap that take, not replace it. |
-| Rendering motion with Remotion | License is free only up to 3 employees, and it was the slowest engine. | Manim (primary) or Revideo (fallback); see [manim.md](manim.md). |
+| Rendering motion with Remotion | License is free only up to 3 employees, and it was the slowest engine. | Manim (primary) or HyperFrames (HTML/JS); see [manim.md](manim.md) and [hyperframes.md](hyperframes.md). |
 | Per-scene clips + BGM | Bed clicks at every cut. | One continuous `recordVideo` take. |
 | Speeding up video (`setpts < 1`) | Actions become unreadable. | Freeze last frame or recut. |
 | VO names a screen that is not on camera | Viewer thinks the app jumped. | 1 beat = 1 route for the whole line. |
