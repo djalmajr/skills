@@ -178,7 +178,7 @@ test("an unclosed fence swallows the rest of the file", () => {
 test("a fence closes only on a fence of at least the same length and character", () => {
   write(
     "skills/plan-goal/SKILL.md",
-    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n````md\n```\n## Improving this skill\n```\n~~~~\n````\n",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n````md\n```\n~~~~\n## Improving this skill\n\nMaintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\n````\n",
   )
   assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
 })
@@ -206,6 +206,36 @@ test("the repository URL must be an exact token", () => {
       `suffix ${JSON.stringify(suffix)} must be rejected`,
     )
   }
+})
+
+test("the URL host dots are literal, not any character", () => {
+  for (const host of ["https://github-com/djalmajr/skills", "https://githubXcom/djalmajr/skills"]) {
+    write(
+      "skills/plan-goal/SKILL.md",
+      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained at ${host}, in \`skills/plan-goal/\`.\n`,
+    )
+    assert.deepEqual(
+      validate(root),
+      ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"],
+      `host ${JSON.stringify(host)} must be rejected`,
+    )
+  }
+})
+
+test("a URL only inside a fence does not satisfy the Improving section", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nPropose the change in `skills/plan-goal/`; the repository is shown below.\n\n```md\nMaintained at https://github.com/djalmajr/skills.\n```\n",
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"])
+})
+
+test("a folder name only inside a fence does not satisfy the Improving section", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nThis skill is maintained at https://github.com/djalmajr/skills.\n\n```md\nPropose the change in `skills/plan-goal/`.\n```\n",
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not name skills/plan-goal/"])
 })
 
 test("the repository URL passes before a comma, a sentence period, a space or the end of the line", () => {

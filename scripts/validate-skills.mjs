@@ -92,10 +92,10 @@ function fencedLines(text) {
   return { lines, fenced }
 }
 
-// Body of a `## <heading>` section: from its heading to the next real `## `
-// heading, keeping fenced content inside it. Returns null when the heading is
-// absent or exists only inside a fence.
-export function sectionText(text, heading) {
+// Range of a `## <heading>` section: its heading line to the next real `## `
+// heading (or the end of the file). Returns null when the heading is absent or
+// exists only inside a fence.
+function sectionRange(text, heading) {
   const { lines, fenced } = fencedLines(text)
   const target = `## ${heading}`
   const start = lines.findIndex((line, i) => !fenced[i] && line === target)
@@ -107,12 +107,34 @@ export function sectionText(text, heading) {
       break
     }
   }
-  return lines.slice(start + 1, end).join("\n")
+  return { lines, fenced, start, end }
+}
+
+// Body of a `## <heading>` section, fenced content included.
+export function sectionText(text, heading) {
+  const range = sectionRange(text, heading)
+  return range === null ? null : range.lines.slice(range.start + 1, range.end).join("\n")
+}
+
+// Same body with fenced lines removed: a URL or path shown only inside a code
+// example must not satisfy a check.
+export function sectionProse(text, heading) {
+  const range = sectionRange(text, heading)
+  if (range === null) return null
+  return range.lines
+    .slice(range.start + 1, range.end)
+    .filter((_, i) => !range.fenced[range.start + 1 + i])
+    .join("\n")
+}
+
+// Escapes every regex metacharacter of a literal such as a URL or a folder name.
+export function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
 // The repository URL as a whole token: a longer name or path suffix
 // (skills-evil, skills2, skills.md, skills/../other) must not pass.
-const REPO_URL_TOKEN = new RegExp(`${REPO_URL}(?![\\w-])(?!\\.\\w)(?!\\/.)`)
+const REPO_URL_TOKEN = new RegExp(`${escapeRegExp(REPO_URL)}(?![\\w-])(?!\\.\\w)(?!\\/.)`)
 
 export function validate(root) {
   const errors = []
@@ -144,12 +166,12 @@ export function validate(root) {
     if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")
 
-    const improving = sectionText(text, "Improving this skill")
+    const improving = sectionProse(text, "Improving this skill")
     if (improving === null) err(where, "missing ## Improving this skill section")
     else {
       if (!REPO_URL_TOKEN.test(improving))
         err(where, `Improving this skill section does not point at ${REPO_URL}`)
-      if (!improving.includes(`\`skills/${name}/\``))
+      if (!new RegExp(`\`skills/${escapeRegExp(name)}/\``).test(improving))
         err(where, `Improving this skill section does not name skills/${name}/`)
     }
 
@@ -190,7 +212,7 @@ export function validate(root) {
   if (existsSync(routerPath)) {
     const router = readFileSync(routerPath, "utf8")
     for (const s of agile) {
-      if (s !== "agile-router" && !new RegExp(`/${s}(?![\\w-])`).test(router))
+      if (s !== "agile-router" && !new RegExp(`/${escapeRegExp(s)}(?![\\w-])`).test(router))
         err("skills/agile-router/SKILL.md", `does not route to /${s}`)
     }
     for (const [, cmd] of router.matchAll(/`\/([a-z]+-[a-z][\w-]*)`/g)) {
@@ -203,7 +225,7 @@ export function validate(root) {
   if (existsSync(readme)) {
     const text = readFileSync(readme, "utf8")
     for (const s of skills)
-      if (!new RegExp(`^\\|\\s*${s}\\s*\\|`, "m").test(text)) err("README.md", `skill table lacks ${s}`)
+      if (!new RegExp(`^\\|\\s*${escapeRegExp(s)}\\s*\\|`, "m").test(text)) err("README.md", `skill table lacks ${s}`)
     const total = text.match(/^## Skills \((\d+)\)/m)
     if (total && Number(total[1]) !== skills.length)
       err("README.md", `heading says ${total[1]} skills, found ${skills.length}`)
