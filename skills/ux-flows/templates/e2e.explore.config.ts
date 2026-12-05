@@ -15,6 +15,12 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { web } from "@e2e-dev/web"
 import { defineConfig } from "e2e"
 
+// Evidence rule: report only what is quoted from the current screen.
+const EVIDENCE_RULE =
+  'Evidence rule for report_finding: report a finding only when you can quote, between double quotes, the exact text that is visible in the current semantic tree or screenshot, together with the page URL. Numbers, prices, document numbers (CNPJ, CPF), credit amounts, dates and deadlines may appear in a finding only if they are written on the screen; never infer, complete or recall them. A finding that compares two pages must quote the text of both pages, and both pages must have been visited in this run. Take a screenshot immediately before each report_finding, in the same state (theme, viewport, scroll position) the finding describes; if you cannot capture that state, do not report the finding. If you are not sure the text is on the screen, do not report it.'
+const RESIDUAL_FABRICATION_RULE =
+  'Links, menu items, article titles and search results follow the same rule: name one in a finding only if you quote it from the current semantic tree; never describe a link, title or result you did not see on this screen. If a destination page returns 404 or does not load, report the 404 with its URL and do not name the page that should be there. The expected and actual fields follow the rule too: expected describes the behaviour, and never quotes a label, title or value that is not on the screen. Before reporting a visual defect (contrast, theme, overlap, layout), wait for the page to settle, take a second screenshot in the same state, and report only if both screenshots show it.'
+
 // Provider key and model id as declared in the OpenCode profile's `providers`.
 // MODEL_ID must equal the profile's model key: that key is the id sent to the API.
 const PROVIDER = process.env.E2E_MODEL_PROVIDER ?? "your-provider"
@@ -109,13 +115,21 @@ export default defineConfig({
       // they are the read-only limit, not decoration.
       // Only the act loop reads `system`.
       system:
-        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration. A hypothesis written in a charter is not authorization.",
+        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. Sign in only when the operator's written objective authorizes it for a local or test environment and names the project's test account; otherwise start signed in only through the session a setup test saved before the exploration, or stay signed out. Signing in is never allowed in production. A hypothesis written in a charter is not authorization." +
+        " " +
+        EVIDENCE_RULE +
+        " " +
+        RESIDUAL_FABRICATION_RULE,
       // `context` goes to every model call, including the planner, which runs
       // as an agent.extract and must answer found=true. It also has to counter
       // the runner's built-in exploration rules, which push the agent to submit
       // forms and change records.
       context:
-        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration, outside your prompts. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.',
+        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. Sign in only when the operator\'s written objective authorizes it for a local or test environment and names the project\'s test account; otherwise the operator starts the run signed in only through the session a setup test saved before the exploration, outside your prompts, or the run stays signed out. Signing in is never allowed in production. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.' +
+        " " +
+        EVIDENCE_RULE +
+        " " +
+        RESIDUAL_FABRICATION_RULE,
     },
   },
 })
