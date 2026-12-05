@@ -104,7 +104,7 @@ Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration,
 
 If the project already declares dependencies, restore them with the existing package manager and lockfile. To adopt the framework in an npm project, the assistant can suggest `npx e2e init`. This command prepares configuration files, an example, and agent instructions. Choose the web engine, configure the address and model for exploration, and install dependencies in the indicated directory. Once the CLI is installed, `e2e doctor` checks the framework-specific configuration. [Official installation](https://e2e.com/docs/quickstart)
 
-Diagnose the same config file that `e2e explore` will load. When the exploration template is kept separate, pass `--config e2e.explore.config.ts` to both commands; when its options are merged into the default `e2e.config.ts`, run both without the flag, or both with `--config e2e.config.ts`. That file must also carry the read-only and operator-authorization limits in `agents.default.system` and `agents.default.context`; an instruction written in the conversation does not change it. The [measured exploration recipe](../../skills/ux-flows/references/e2e-exploration.md) has the prompt texts and the selection rules.
+Diagnose the same config file that `e2e explore` will load. When the exploration template is kept separate, pass `--config e2e.explore.config.ts` to both commands; when its options are merged into the default `e2e.config.ts`, run both without the flag, or both with `--config e2e.config.ts`. That file must also carry the read-only and operator-authorization limits in `agents.default.system` and `agents.default.context`; an instruction written in the conversation does not change it. The [exploration recipe](../../skills/ux-flows/references/e2e-exploration.md) has the prompt texts and the selection rules.
 
 For OpenCode Go models, start from the [Go config template](../../skills/ux-flows/templates/e2e.explore.go.config.ts) and its [adapter](../../skills/ux-flows/templates/go-model.mjs). Explore an area with `--max-steps 20 --timeout 3600000`; the 600000 default stops a long charter early. Start signed in only when the operator's written request names the session: `--session <name>` restores the session a project setup test saved, and without a named session the exploration runs signed out.
 
@@ -145,7 +145,7 @@ Webwright is no longer part of this flow. Old scripts and artifacts can remain a
 ## References
 
 - [The `ux-flows` skill](../../skills/ux-flows/SKILL.md)
-- [The measured `e2e` exploration recipe](../../skills/ux-flows/references/e2e-exploration.md)
+- [The `e2e` exploration recipe](../../skills/ux-flows/references/e2e-exploration.md)
 - [`e2e` for coding agents](https://e2e.com/docs/coding-agents)
 - [`e2e` exploration](https://e2e.com/docs/explore)
 - [`e2e` cache and replay](https://e2e.com/docs/cache)

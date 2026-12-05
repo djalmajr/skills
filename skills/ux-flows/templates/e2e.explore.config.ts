@@ -67,9 +67,9 @@ const model = createOpenAICompatible({
   supportsStructuredOutputs: true,
   // A screenshot inside a tool result becomes an image_url part instead of
   // JSON text with the base64 image. An extension of the OpenAI-compatible
-  // protocol: keep it only when the endpoint accepts image parts there. On the
-  // measured endpoint a capture cost about 100x more tokens without it, enough
-  // to overflow the context window mid-run.
+  // protocol: keep it only when the endpoint accepts image parts there.
+  // Without it each capture is tokenized as text, enough to overflow the
+  // context window mid-run.
   supportsMultiPartToolContent: true,
   ...(enableThinking
     ? {
@@ -80,7 +80,7 @@ const model = createOpenAICompatible({
             enable_thinking: true,
           },
           // The runner sends max_tokens 8192; the reasoning must leave room
-          // for the answer. 2048 is the budget measured with this endpoint.
+          // for the answer.
           thinking_token_budget: 2048,
         }),
       }
