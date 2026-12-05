@@ -107,23 +107,46 @@ function checkPackage() {
     "templates/record.mjs",
     "templates/assemble.mjs",
     "templates/beats.json",
+    "templates/motion/manim/scene.py",
+    "templates/motion/manim/plan.example.json",
+    "templates/motion/revideo/package.json",
+    "templates/motion/revideo/plan.json",
+    "templates/motion/revideo/src/project.ts",
+    "templates/motion/revideo/src/scene.tsx",
+    "templates/motion/revideo/src/render.ts",
     "templates/presets/narrated-demo-9x16/record.mjs",
     "templates/presets/narrated-demo-9x16/render.mjs",
     "templates/presets/narrated-demo-9x16/scenario.example.mjs",
     "templates/presets/narrated-demo-9x16/plan.example.json",
+    "templates/presets/promo-teaser-9x16/render.mjs",
+    "templates/presets/promo-teaser-9x16/plan.example.json",
     "references/recording.md",
     "references/assembly.md",
     "references/gotchas.md",
-    "references/remotion.md",
+    "references/manim.md",
+    "references/revideo.md",
     "references/presets.md",
   ]
   for (const rel of required) {
     if (!existsSync(join(SKILL, rel))) throw new Error(`missing ${rel}`)
   }
   ok("package: templates + references")
+
+  if (/remotion/i.test(skillMd)) {
+    throw new Error("SKILL.md still routes to Remotion")
+  }
+  for (const rel of ["references/manim.md", "references/revideo.md"]) {
+    const text = readFileSync(join(SKILL, rel), "utf8")
+    if (!/Remotion was dropped/.test(text)) {
+      throw new Error(`${rel} does not say why Remotion was dropped`)
+    }
+  }
+  ok("package: Remotion route removed")
 }
 
 const PRESET = join(SKILL, "templates/presets/narrated-demo-9x16")
+const TEASER = join(SKILL, "templates/presets/promo-teaser-9x16")
+const MOTION = join(SKILL, "templates/motion")
 
 async function checkPreset() {
   const scenario = (await import(pathToFileURL(join(PRESET, "scenario.example.mjs")).href))
@@ -178,6 +201,140 @@ async function checkPreset() {
   ok("preset: renderer invariants")
 }
 
+function checkMotion() {
+  const scene = readFileSync(join(MOTION, "manim/scene.py"), "utf8")
+  const manimInvariants = [
+    [/config\.pixel_width = 1080/, "vertical width"],
+    [/config\.pixel_height = 1920/, "vertical height"],
+    [/config\.frame_rate = 30/, "30 fps"],
+    [/config\.frame_width = 9/, "9-unit frame"],
+    [/MOTION_PLAN/, "plan env"],
+    [/register_font/, "font registration"],
+    [/Text\(/, "Text (no LaTeX)"],
+    [/ImageMobject/, "optional logo"],
+    [/TITLE_HOLD/, "title hold"],
+    [/KINETIC_HOLD/, "kinetic hold"],
+    [/END_HOLD/, "end-card hold"],
+  ]
+  for (const [re, label] of manimInvariants) {
+    if (!re.test(scene)) throw new Error(`manim scene lost ${label}`)
+  }
+  if (/MathTex|(?<!import )\bTex\(/.test(scene)) {
+    throw new Error("manim scene must not require LaTeX")
+  }
+
+  const plan = JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
+  for (const key of ["brand", "ink", "accent", "font", "title", "kinetic", "endCard"]) {
+    if (plan[key] === undefined) throw new Error(`manim plan lacks ${key}`)
+  }
+  if (!Array.isArray(plan.title) || !plan.title.length) throw new Error("manim plan title")
+  ok("motion: manim scene + plan")
+
+  const project = readFileSync(join(MOTION, "revideo/src/project.ts"), "utf8")
+  const revideoScene = readFileSync(join(MOTION, "revideo/src/scene.tsx"), "utf8")
+  const renderer = readFileSync(join(MOTION, "revideo/src/render.ts"), "utf8")
+  const revideoInvariants = [
+    [project, /size: \{x: 1080, y: 1920\}/, "vertical size"],
+    [project, /fps: 30/, "30 fps"],
+    [project, /@revideo\/core\/wasm/, "wasm exporter"],
+    [revideoScene, /makeScene2D/, "scene entry"],
+    [revideoScene, /plan\.title/, "plan-driven title"],
+    [revideoScene, /waitFor\(TITLE_HOLD\)/, "title hold"],
+    [revideoScene, /waitFor\(END_HOLD\)/, "end-card hold"],
+    [renderer, /outFile: 'motion\.mp4'/, "bare outFile"],
+    [renderer, /size: \{x: 1080, y: 1920\}/, "render size"],
+  ]
+  for (const [text, re, label] of revideoInvariants) {
+    if (!re.test(text)) throw new Error(`revideo template lost ${label}`)
+  }
+  if (/outFile:\s*['"][^'"]*\/\.\.\//.test(renderer)) {
+    throw new Error("revideo outFile must not contain ../")
+  }
+  JSON.parse(readFileSync(join(MOTION, "revideo/plan.json"), "utf8"))
+  ok("motion: revideo template")
+
+  const manim = process.env.MANIM_BIN ?? "manim"
+  const version = spawnSync(manim, ["--version"], { encoding: "utf8" })
+  if (version.status !== 0) {
+    console.log("skip  motion-render: Manim not on PATH (set MANIM_BIN to render the sample)")
+    return
+  }
+
+  const work = mkdtempSync(join(tmpdir(), "create-video-manim-"))
+  try {
+    copyFileSync(join(MOTION, "manim/scene.py"), join(work, "scene.py"))
+    const short = JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
+    short.kinetic = short.kinetic.slice(0, 1)
+    short.duration = { title: 0.3, kinetic: 0.2, endCard: 0.3 }
+    writeFileSync(join(work, "plan.json"), JSON.stringify(short))
+    run(
+      manim,
+      [
+        "-v", "WARNING", "--format", "mp4", "--resolution", "1080,1920",
+        "--frame_rate", "30", "--disable_caching", "--media_dir", join(work, "media"),
+        "-o", "smoke", join(work, "scene.py"), "Motion",
+      ],
+      { cwd: work, stdio: "inherit" }
+    )
+    const mp4 = join(work, "media/videos/scene/1920p30/smoke.mp4")
+    const size = probe(mp4, "stream=width,height")
+    if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
+      throw new Error(`unexpected Manim canvas: ${size.replace(/\n/g, " ")}`)
+    }
+    const seconds = Number.parseFloat(probe(mp4, "format=duration").replace(/^duration=/, ""))
+    if (!(seconds >= 1.5 && seconds <= 8)) throw new Error(`Manim sample ${seconds}s`)
+    ok(`motion: Manim rendered vertical sample (${seconds.toFixed(1)}s)`)
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+function collectCodeFiles(dir, prefix = "") {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      return entry.name === "node_modules" ? [] : collectCodeFiles(join(dir, entry.name), rel)
+    }
+    return /\.(mjs|js|ts)$/.test(entry.name) ? [{ rel, path: join(dir, entry.name) }] : []
+  })
+}
+
+// Branded Chrome leaves X/com.google.Chrome.code_sign_clone on a kill unless
+// every automated launch passes --disable-features=MacAppCodeSignClone.
+function checkChromeLaunches() {
+  const expected = [
+    "templates/record.mjs",
+    "templates/presets/narrated-demo-9x16/record.mjs",
+    "templates/presets/narrated-demo-9x16/render.mjs",
+    "templates/presets/promo-teaser-9x16/render.mjs",
+  ]
+  const launches = []
+  for (const { rel, path } of collectCodeFiles(SKILL)) {
+    const text = readFileSync(path, "utf8")
+    const playwright = /chromium\.launch\s*\(/.test(text)
+    const spawned = /spawn(?:Sync)?\s*\(\s*CHROME\b/.test(text)
+    if (!playwright && !spawned) continue
+    launches.push(rel)
+    if (!/MacAppCodeSignClone/.test(text)) {
+      throw new Error(`${rel} launches Chrome without --disable-features=MacAppCodeSignClone`)
+    }
+  }
+  for (const rel of expected) {
+    if (!launches.includes(rel)) throw new Error(`Chrome launch scan missed ${rel}`)
+  }
+  const presetRecord = readFileSync(
+    join(SKILL, "templates/presets/narrated-demo-9x16/record.mjs"),
+    "utf8"
+  )
+  if (!/args:\s*mergeChromeArgs\(cfg\.launchArgs\)/.test(presetRecord)) {
+    throw new Error("narrated record.mjs does not merge the flag into cfg.launchArgs")
+  }
+  if (!/--disable-features=\$\{names\.join\(","\)\}/.test(presetRecord)) {
+    throw new Error("narrated record.mjs lost the comma merge for --disable-features")
+  }
+  ok(`chrome: ${launches.length} launchers carry MacAppCodeSignClone`)
+}
+
 function checkPrivacy() {
   const skip = new Set(["scripts/smoke.mjs"])
   const hits = []
@@ -220,11 +377,25 @@ function checkSyntax() {
   run("node", ["--check", join(PRESET, "record.mjs")])
   run("node", ["--check", join(PRESET, "render.mjs")])
   run("node", ["--check", join(PRESET, "scenario.example.mjs")])
-  ok("syntax: node templates + preset")
+  run("node", ["--check", join(TEASER, "render.mjs")])
+  ok("syntax: node templates + presets")
 
   JSON.parse(readFileSync(join(SKILL, "templates/beats.json"), "utf8"))
   JSON.parse(readFileSync(join(PRESET, "plan.example.json"), "utf8"))
-  ok("syntax: beats.json + plan.example.json")
+  JSON.parse(readFileSync(join(TEASER, "plan.example.json"), "utf8"))
+  JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
+  JSON.parse(readFileSync(join(MOTION, "revideo/plan.json"), "utf8"))
+  ok("syntax: beats.json + plan JSON")
+
+  const cache = mkdtempSync(join(tmpdir(), "create-video-pyc-"))
+  try {
+    run("python3", ["-m", "py_compile", join(MOTION, "manim/scene.py")], {
+      env: { ...process.env, PYTHONPYCACHEPREFIX: cache },
+    })
+  } finally {
+    rmSync(cache, { recursive: true, force: true })
+  }
+  ok("syntax: manim scene.py")
 
   const assemble = readFileSync(join(SKILL, "templates/assemble.mjs"), "utf8")
   if (/setpts\s*=\s*0?\.\d+|setpts=PTS\//.test(assemble)) {
@@ -477,7 +648,137 @@ function checkPresetRender() {
   }
 }
 
-// ── 4. Record (optional) ────────────────────────────────────────────────
+// ── 4. Promo teaser (synthetic raw frames + sine voice + sine bed) ───────
+function writeTeaserFixture(work) {
+  const raw = join(work, "raw")
+  const frames = join(raw, "01-demo-frames")
+  mkdirSync(frames, { recursive: true })
+  const count = 8
+  for (let i = 0; i < count; i++) {
+    ffmpeg(
+      "-f", "lavfi", "-i", "color=c=0x1e293b:s=810x1440",
+      "-frames:v", "1", join(frames, `0000${i}.png`)
+    )
+  }
+  const concat = ["ffconcat version 1.0"]
+  for (let i = 0; i < count; i++) {
+    concat.push(`file '01-demo-frames/0000${i}.png'`, "duration 0.2000")
+  }
+  concat.push(`file '01-demo-frames/0000${count - 1}.png'`)
+  writeFileSync(join(raw, "01-demo.ffconcat"), concat.join("\n") + "\n")
+
+  const vo = join(work, "vo")
+  mkdirSync(vo)
+  for (const name of ["hook", "cut-1", "cut-2", "cut-3", "cta"]) {
+    ffmpeg(
+      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.2",
+      "-ac", "1", join(vo, `${name}.t.wav`)
+    )
+  }
+  ffmpeg(
+    "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=8",
+    "-ac", "2", join(work, "music.wav")
+  )
+  writeFileSync(
+    join(work, "plan.json"),
+    JSON.stringify({
+      brand: "#1e293b",
+      hook: { text: "Still doing this by hand?", vo: "hook", hold: 0.8 },
+      cuts: [
+        { clip: "01-demo", from: 0.1, to: 0.6, vo: "cut-1", caption: "One request" },
+        { clip: "01-demo", from: 0.5, to: 1.0, vo: "cut-2", caption: "One answer" },
+        { clip: "01-demo", from: 0.9, to: 1.4, vo: "cut-3", caption: "No tab hopping" },
+      ],
+      cta: { title: "Start free", subtitle: "app.example", vo: "cta", hold: 1.3 },
+    })
+  )
+}
+
+function checkTeaserRender() {
+  const work = mkdtempSync(join(tmpdir(), "create-video-teaser-"))
+  try {
+    const render = readFileSync(join(TEASER, "render.mjs"), "utf8")
+    const invariants = [
+      [/const APP_W = 900/, "app width"],
+      [/const CAP_Y = 1680/, "caption band"],
+      [/font:800 104px/, "104 px hook"],
+      [/font:800 64px/, "64 px caption"],
+      [/sidechaincompress=threshold=0\.03:ratio=3:attack=15:release=300/, "ducking"],
+      [/loudnorm=I=-14:TP=-1\.5:LRA=11/, "loudness"],
+      [/"192k"/, "AAC 192k"],
+      [/"-crf", "18"/, "CRF 18"],
+    ]
+    for (const [re, label] of invariants) {
+      if (!re.test(render)) throw new Error(`teaser render.mjs lost ${label}`)
+    }
+    if (/-vsync/.test(render)) throw new Error("teaser render.mjs uses -vsync")
+    if (/setpts\s*=\s*0?\.\d+|setpts=PTS\//.test(render)) {
+      throw new Error("teaser render.mjs looks like it speeds up video")
+    }
+    const example = JSON.parse(readFileSync(join(TEASER, "plan.example.json"), "utf8"))
+    if (example.cuts?.length !== 3) throw new Error("teaser plan.example.json needs 3 cuts")
+    ok("teaser: renderer invariants")
+
+    const chrome =
+      process.env.CHROME_BIN ??
+      [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      ].find((p) => existsSync(p))
+    if (!chrome) {
+      throw new Error("Chrome/Chromium not found; set CHROME_BIN to rasterize cards and captions")
+    }
+    writeTeaserFixture(work)
+    const env = { ...process.env, X264_PRESET: "veryfast" }
+    const base = [
+      `--plan=${join(work, "plan.json")}`,
+      `--raw=${join(work, "raw")}`,
+      `--vo=${join(work, "vo")}`,
+      "--brand=#1e293b",
+      `--chrome=${chrome}`,
+    ]
+
+    const missing = spawnSync(
+      "node",
+      [join(TEASER, "render.mjs"), ...base, `--out=${join(work, "out-missing")}`,
+        `--bgm=${join(work, "missing.wav")}`],
+      { encoding: "utf8", env }
+    )
+    if (missing.status === 0 || !/missing BGM/.test(missing.stderr ?? "")) {
+      throw new Error(`render.mjs accepted a missing BGM: ${missing.stderr?.slice(-300)}`)
+    }
+    ok("teaser: missing BGM throws")
+
+    run("node", [join(TEASER, "render.mjs"), ...base, `--out=${join(work, "out")}`, `--bgm=${join(work, "music.wav")}`], {
+      stdio: "inherit",
+      env,
+    })
+    const mp4 = join(work, "out/teaser.mp4")
+    const seconds = assertMp4(mp4, { minSec: 4, maxSec: 12 })
+    const size = probe(mp4, "stream=width,height")
+    if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
+      throw new Error(`unexpected canvas: ${size.replace(/\n/g, " ")}`)
+    }
+    if (!/r_frame_rate=30\/1/.test(probe(mp4, "stream=r_frame_rate"))) {
+      throw new Error("unexpected frame rate")
+    }
+    if (!existsSync(join(work, "out/cards/cap-1.png"))) {
+      throw new Error("caption PNG was not rendered")
+    }
+    ok(`teaser: rendered (${seconds.toFixed(1)}s) with bed`)
+
+    run("node", [join(TEASER, "render.mjs"), ...base, `--out=${join(work, "out-nobgm")}`, "--no-bgm"], {
+      stdio: "inherit",
+      env,
+    })
+    const noBed = assertMp4(join(work, "out-nobgm/teaser.mp4"), { minSec: 4, maxSec: 12 })
+    ok(`teaser: rendered without bed (${noBed.toFixed(1)}s)`)
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+// ── 5. Record (optional) ────────────────────────────────────────────────
 function resolvePlaywright() {
   if (process.env.PLAYWRIGHT_REQUIRE && existsSync(process.env.PLAYWRIGHT_REQUIRE)) {
     return process.env.PLAYWRIGHT_REQUIRE
@@ -604,6 +905,7 @@ async function checkRecord() {
 async function main() {
   for (const [name, fn] of [
     ["package", checkPackage],
+    ["chrome", checkChromeLaunches],
     ["privacy", checkPrivacy],
     ["syntax", checkSyntax],
     ["assemble", checkAssemble],
@@ -625,6 +927,18 @@ async function main() {
     checkPresetRender()
   } catch (err) {
     fail("preset-render", err)
+  }
+
+  try {
+    checkTeaserRender()
+  } catch (err) {
+    fail("teaser-render", err)
+  }
+
+  try {
+    checkMotion()
+  } catch (err) {
+    fail("motion", err)
   }
 
   try {

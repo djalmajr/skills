@@ -1,6 +1,6 @@
 # create-audio
 
-Create spoken audio: podcast, tutorial, or voiceover. The skill **asks how** the voice is made (local clone, Grok Voice, OpenAI, …).
+Create spoken audio: podcast, tutorial, or voiceover. The skill **asks how** the voice is made (local clone, VoxCPM2 single take, Grok Voice, OpenAI, …).
 
 ## When to use
 
@@ -13,16 +13,29 @@ Create spoken audio: podcast, tutorial, or voiceover. The skill **asks how** the
 ```text
 /create-audio
 /create-audio --type=podcast
-/create-audio --type=tutorial local clone
+/create-audio --type=tutorial
 ```
 
 `--type`: `tutorial` · `voiceover` · `podcast`
 
-Need a picture? `/create-video --type=screencast` after `default-vo/` exists.
+Need a picture? `/create-video --type=screencast` (or `--type=promo`) after `default-vo/` exists.
 
-## Gemini single take
+## Voice engines
 
-`skills/create-audio/templates/single-take/` is the hosted path used by the `narrated-demo-9x16` preset:
+- **VoxCPM2 (recommended local engine, Apache-2.0):** one call for the whole script from an approved `ref.wav` + its transcript, then split at real pauses. Use `templates/single-take/tts_voxcpm2.py`, then `align_whisperx.py` for the sentence starts, then `single_take.py --starts`. About 4.3 GB of weights; 0.76× real time on an M2 Max, so offline render only.
+- **VoxCPM2 / CosyVoice3 per-line clone:** `templates/generate-vo.py` (VoxCPM2) or CosyVoice3. Same identity rules; a bad ref produces a bad set.
+- **Kokoro** is Apache-2.0/MIT and fast but has no clone; **Piper** is fast but its engine is GPL-3.0.
+- **Hosted (Gemini TTS, Grok/xAI, OpenAI):** one voice id, key only in env.
+
+Vary the voice across videos and presets (alternate female/male and tone); keep one identity within a single video.
+
+## Word timings
+
+`templates/single-take/align_whisperx.py` transcribes and aligns in one run and writes `{"wordTimings":[{word,start,end}], "starts":[...]}`. whisperX is ~3× faster than mlx-whisper; pass `without_timestamps=False` or it drops the last sentence — the template always does. Feed `starts` to `single_take.py --starts`.
+
+## Gemini single take (hosted)
+
+`skills/create-audio/templates/single-take/` also holds the hosted path used by the `narrated-demo-9x16` preset:
 
 - `tts_gemini.py` — one request for the whole script; the key comes from `--key-env` (default `GEMINI_API_KEY`) and is never printed.
 - `single_take.py` — one take, split at real pauses using the sentence start times and a monotonic nearest-pause assignment.
@@ -37,6 +50,8 @@ Never call TTS per line: tone, energy and loudness drift. Gotchas, including WAV
 ```bash
 node skills/create-audio/scripts/smoke.mjs
 ```
+
+The smoke compiles and imports the templates without weights, checks the VoxCPM2 and whisperX helpers, and runs the split/mix probes.
 
 ## Install
 

@@ -67,6 +67,8 @@ function checkPackage() {
     "templates/lines.json",
     "templates/DEFAULT.md",
     "templates/single-take/tts_gemini.py",
+    "templates/single-take/tts_voxcpm2.py",
+    "templates/single-take/align_whisperx.py",
     "templates/single-take/single_take.py",
     "templates/single-take/check_segments.py",
     "templates/single-take/music_lyria.py",
@@ -114,6 +116,8 @@ work = sys.argv[2]
 
 import single_take as st
 import tts_gemini as tg
+import tts_voxcpm2 as vx
+import align_whisperx as wx
 import music_lyria as ml
 import replace_line as rl
 
@@ -265,8 +269,64 @@ short = rl.regenerate_line(
 )
 assert short["ratio"] > 1.6 and short["warning"], short
 
+# VoxCPM2 whole-script take: one call, blank line between lines.
+assert vx.join_script([" First line. ", "", "Second line. "]) == "First line.\n\nSecond line."
+try:
+    vx.join_script(["", "  "])
+    raise AssertionError("empty script was accepted")
+except SystemExit:
+    pass
+
+# whisperX payload: wordTimings is exactly {word,start,end}; starts feed --starts.
+aligned = [
+    {"text": " Hello there. ", "start": 0.0, "end": 0.5, "words": [
+        {"word": " Hello", "start": 0.0, "end": 0.2},
+        {"word": "there.", "start": 0.2, "end": 0.5},
+        {"word": "lost"},
+    ]},
+    {"text": "Second.", "start": 0.6, "end": 1.0, "words": [
+        {"word": " Second", "start": 0.601, "end": 0.8},
+        {"word": "  ", "start": 0.8, "end": 0.9},
+    ]},
+]
+payload_w = wx.build_payload("take.wav", "large-v3-turbo", "en", 1.234, aligned)
+assert payload_w["wordTimings"] == [
+    {"word": "Hello", "start": 0.0, "end": 0.2},
+    {"word": "there.", "start": 0.2, "end": 0.5},
+    {"word": "Second", "start": 0.601, "end": 0.8},
+], payload_w["wordTimings"]
+assert payload_w["sentences"] == [
+    {"text": "Hello there.", "start": 0.0, "end": 0.5},
+    {"text": "Second.", "start": 0.6, "end": 1.0},
+], payload_w["sentences"]
+assert payload_w["starts"] == [0.0, 0.6], payload_w["starts"]
+assert payload_w["audioSeconds"] == 1.234, payload_w
+assert payload_w["text"] == "Hello there. Second."
+
 print("PROBE OK")
 `
+
+function checkContracts() {
+  const align = readFileSync(join(SKILL, "templates/single-take/align_whisperx.py"), "utf8")
+  if (!/"without_timestamps": False/.test(align)) {
+    throw new Error("align_whisperx.py must pass without_timestamps=False")
+  }
+  if (/whisperx|torch/.test(align.split("\n").filter((line) => /^import |^from /.test(line)).join("\n"))) {
+    throw new Error("align_whisperx.py must import whisperX lazily")
+  }
+  const vox = readFileSync(join(SKILL, "templates/single-take/tts_voxcpm2.py"), "utf8")
+  if (!/reference_wav_path=ref/.test(vox)) {
+    throw new Error("tts_voxcpm2.py must clone from the approved reference")
+  }
+  const engines = readFileSync(join(SKILL, "references/engines.md"), "utf8")
+  if (!/VoxCPM2 is the recommended local engine/.test(engines)) {
+    throw new Error("engines.md must recommend VoxCPM2 locally")
+  }
+  if (!/without_timestamps=False/.test(engines) || !/3× faster/.test(engines)) {
+    throw new Error("engines.md must document the whisperX flag and speed")
+  }
+  ok("contracts: VoxCPM2 + whisperX flags")
+}
 
 function checkSyntax() {
   const cache = mkdtempSync(join(tmpdir(), "create-audio-pyc-"))
@@ -274,6 +334,8 @@ function checkSyntax() {
     const python = [
       "templates/generate-vo.py",
       "templates/single-take/tts_gemini.py",
+      "templates/single-take/tts_voxcpm2.py",
+      "templates/single-take/align_whisperx.py",
       "templates/single-take/single_take.py",
       "templates/single-take/check_segments.py",
       "templates/single-take/music_lyria.py",
@@ -341,6 +403,7 @@ function checkAssemble() {
 
 for (const [name, fn] of [
   ["package", checkPackage],
+  ["contracts", checkContracts],
   ["privacy", checkPrivacy],
   ["syntax", checkSyntax],
   ["single-take", checkSingleTakeLogic],

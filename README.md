@@ -82,7 +82,7 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | Skill | Purpose |
 |-------|---------|
 | create-audio | Spoken audio (podcast / tutorial / voiceover); asks which engine to use |
-| create-video | Video: Playwright screencast or Remotion motion/promo/intro |
+| create-video | Video: Playwright screencast or Manim (primary) / Revideo (fallback) motion/promo/intro |
 
 ### Documentation (1)
 

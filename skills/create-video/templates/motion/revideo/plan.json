@@ -1,0 +1,18 @@
+{
+  "brand": "#111827",
+  "ink": "#F9FAFB",
+  "accent": "#2563EB",
+  "font": "Inter, Helvetica, Arial, sans-serif",
+  "title": ["Say it in one line", "and one more"],
+  "kinetic": ["First beat", "Second beat", "Third beat"],
+  "endCard": {
+    "title": "Start here",
+    "subtitle": "app.example",
+    "logo": ""
+  },
+  "duration": {
+    "title": 2.5,
+    "kinetic": 1.6,
+    "endCard": 2.5
+  }
+}

@@ -11,6 +11,7 @@ stays generic; a preset adds files, not rules that contradict the skill.
 | Preset | Type | Shape |
 |---|---|---|
 | `narrated-demo-9x16` | screencast, narrated | One continuous UI take, continuous second-person guide, captions, music bed |
+| `promo-teaser-9x16` | screencast cuts, narrated | 15–20 s: hook card, 3 short cuts with big captions, end card, single-take VO, upbeat bed |
 
 ## What a preset defines
 
@@ -161,3 +162,90 @@ node skills/create-video/scripts/smoke.mjs
 The smoke checks the preset files, the scenario loads, no `-vsync`, and renders
 a synthetic clip (generated frames, sine voice, sine bed) through `render.mjs`,
 then probes the short and long MP4s for video and audio streams.
+
+---
+
+## Preset 2 — `promo-teaser-9x16`
+
+A 15–20 s promo cut assembled from a real screencast: hook card, three short
+cuts with big captions, end card, one voice and an upbeat bed. Built from the
+approved teaser of 04/12/2026, then made product-neutral.
+
+### Files
+
+| File | Role |
+|---|---|
+| `render.mjs` | Hook/end cards, captions, the three cuts, concat and mix |
+| `plan.example.json` | Hook, cuts (clip + in/out + VO + caption), end card, bed |
+
+The cuts read the raw recordings produced by preset 1's recorder
+(`raw/<clip>.ffconcat` + `raw/<clip>.json`), so record first, then cut. The
+renderer never captures the UI itself.
+
+### Tone and style
+
+- The hook is a question the viewer recognizes (≤ 8 words), not a slogan.
+- Each cut states one benefit in the second person; the caption is the spoken
+  text.
+- One voice, one take; never per-line calls (tone drifts).
+- 15–20 s total. If it does not fit, cut a line — do not speed the picture.
+
+### Pacing and structure
+
+1. Hook card: 104 px, weight 800, centered; optional logo; the hook VO starts
+   0.3 s in.
+2. Three cuts of ~4 s each, in `plan.cuts` order, starting 0.25 s after their
+   cue; one caption band under the app per cut.
+3. End card: title plus optional subtitle; the CTA VO starts 0.3 s in.
+4. Bed enters with a 0.3 s fade and leaves with a 1.2 s fade.
+
+### Fixed parameters
+
+| Parameter | Value |
+|---|---|
+| Canvas | 1080×1920, 30 fps |
+| App window | 900×1600 at (90, 50) |
+| Hook type | 104 px / 1.08, weight 800, −0.025 em |
+| Caption type | 64 px / 1.15, weight 800, band y 1680, h 220 |
+| Cut length | ~4 s (3–5 s allowed) |
+| Freeze / speed | `tpad=stop_mode=clone`; never speed up |
+| Bed | −8 dB |
+| Duck | `sidechaincompress=threshold=0.03:ratio=3:attack=15:release=300` |
+| Loudness | `loudnorm=I=-14:TP=-1.5:LRA=11` |
+| Encode | H.264 CRF 18, 30 fps, AAC 192k, 48 kHz, `+faststart` |
+
+### Plan interface
+
+`render.mjs --plan=plan.json --raw=raw --vo=vo --out=out` reads:
+
+| Field | Meaning |
+|---|---|
+| `brand` | Background color (`--brand` / `BRAND_COLOR` overrides) |
+| `hook` | `{ text, vo, logo?, hold? }` — hook card copy and its VO file (`<vo>.t.wav`) |
+| `cuts` | `[{ clip, from, to, vo, caption }]` — raw clip id, in/out seconds, VO id, caption |
+| `cta` | `{ title, subtitle?, vo, hold? }` — end card copy and its VO file |
+| `bgm` | Optional bed path, relative to the plan file (`--bgm` / `BGM` overrides) |
+| `bed` | Optional volume expression, default `-8dB` (`--bed` / `BED_DB` overrides) |
+
+The same values are read from `PLAN`, `RAW_DIR`, `VO_DIR`, `OUT_DIR`, `BGM`,
+`BED_DB`, `BRAND_COLOR`, `LOGO`, `CHROME_BIN`. A `--bgm`/`BGM` path that does
+not exist throws instead of silently rendering without music.
+
+### Owner preferences (settled)
+
+- One identity per video; **vary the voice between videos** (alternate
+  female/male and tone).
+- Never speed up the video; freeze the last frame.
+- Synthetic data only. Show the new version before publishing.
+- Music: upbeat instrumental, no vocals, no builds. Ambient pads were rejected.
+- Pronunciation: do not respell product names; spell the TLD the way it sounds.
+
+### Verification
+
+```bash
+node skills/create-video/scripts/smoke.mjs
+```
+
+The smoke checks the plan shape and the renderer invariants, proves a missing
+BGM throws, and renders a synthetic teaser (generated app frames, sine voice,
+sine bed) with a 1080×1920 H.264 + AAC probe.

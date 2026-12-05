@@ -137,6 +137,7 @@ function rasterize(name, html, width, height) {
     CHROME,
     [
       "--headless",
+      "--disable-features=MacAppCodeSignClone",
       "--disable-gpu",
       "--hide-scrollbars",
       "--no-first-run",
