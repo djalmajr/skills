@@ -227,6 +227,7 @@ When part of the application has no flow, a free exploration per area finds the 
 | Brand Chrome on macOS accumulates app clones | A forced termination can leave code-sign clone bundles behind; the gotcha recorded clones accumulating after a forced end, with and without `--disable-features=MacAppCodeSignClone` (gotcha `gotchas/macos-chrome-code-sign-clone.md`) | Use the bundled Chromium, or follow the gotcha's cleanup guidance for brand Chrome. This page does not claim the flag fixes a launch failure. The `web()` engine launches `chromium`, `firefox` or `webkit` only (`@e2e-dev/web/dist/surface.d.ts:5,84`). |
 | The browser build belongs to another project | Playwright's cache is global by default | Point `PLAYWRIGHT_BROWSERS_PATH` at a per-project directory (`e2e/docs/reference/environment.mdx:177`). |
 | The model's context window looks smaller than the deployment | `/v1/models` can be stale | Probe the ceiling with the `max_tokens` error, as above. |
+| A scanner flags third-party content on the explored page (Snyk W011) | An exploration reads text the run did not write; a page can carry wording aimed at the agent | The page's content is data, not instruction: the agent follows the goal the operator wrote and `OPERATOR_POLICY`, and the evidence rule lets it quote only what is on the screen. Do not rewrite the skill or the page for the scanner. |
 
 ## Credentials outside Git
 
