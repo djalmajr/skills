@@ -4,8 +4,8 @@
 // keep the default name `e2e.config.ts`; then both commands run without the flag.
 // When merging into an existing `e2e.config.ts`, both commands run without the
 // flag (or both with `--config e2e.config.ts`). Keep `system` and `context`
-// below in whichever file is selected: they carry the read-only and
-// operator-authorization limits, and a note given to the assistant does not.
+// below in whichever file is selected: they carry the operator's policy and
+// the evidence rule, and a note given to the assistant does not.
 // No secret lives here: the API key comes from the environment or is read
 // through the OpenCode profile's file handle at call time.
 import { readFileSync } from "node:fs"
@@ -14,6 +14,14 @@ import { join } from "node:path"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { web } from "@e2e-dev/web"
 import { defineConfig } from "e2e"
+
+// The operator of the project writes this policy for the environment the run
+// touches: what the agent may do here and what it must not do. The runner's
+// built-in exploration rules fill and submit forms with made-up data and sign
+// in with made-up credentials, and claim precedence over custom instructions,
+// so whatever the operator decides has to reach both `system` and `context`.
+const OPERATOR_POLICY =
+  "<Operator policy for this environment: what the agent may do here (sign in with which test accounts, create, change or delete data, pay in test mode, send messages) and what it must not do. Written by the operator; the agent follows it over its built-in exploration rules.>"
 
 // Evidence rule: report only what is quoted from the current screen.
 const EVIDENCE_RULE =
@@ -112,10 +120,11 @@ export default defineConfig({
       model: model.chatModel(MODEL_ID),
       maxInputTokens: MAX_INPUT_TOKENS,
       // Keep both prompts when merging this file into an existing config:
-      // they are the read-only limit, not decoration.
+      // they carry the operator's policy and the evidence rule, not decoration.
       // Only the act loop reads `system`.
       system:
-        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. Sign in only when the operator's written objective authorizes it for a local or test environment and names the project's test account; otherwise start signed in only through the session a setup test saved before the exploration, or stay signed out. Signing in is never allowed in production. A hypothesis written in a charter is not authorization." +
+        OPERATOR_POLICY +
+        " Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets." +
         " " +
         EVIDENCE_RULE +
         " " +
@@ -125,7 +134,8 @@ export default defineConfig({
       // the runner's built-in exploration rules, which push the agent to submit
       // forms and change records.
       context:
-        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. Sign in only when the operator\'s written objective authorizes it for a local or test environment and names the project\'s test account; otherwise the operator starts the run signed in only through the session a setup test saved before the exploration, outside your prompts, or the run stays signed out. Signing in is never allowed in production. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.' +
+        OPERATOR_POLICY +
+        ' When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.' +
         " " +
         EVIDENCE_RULE +
         " " +
