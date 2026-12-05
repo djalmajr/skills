@@ -13,8 +13,16 @@ function write(rel, text) {
   writeFileSync(p, text)
 }
 
+function improving(name) {
+  return `## Improving this skill
+
+This skill is maintained at https://github.com/djalmajr/skills, in \`skills/${name}/\`. Propose the change upstream.
+
+- Keep the proposal generic.`
+}
+
 function skill(name, body = "", description = `Does ${name}. Use when testing.`) {
-  const sections = "\n## Project root\n\n## Prompting\n"
+  const sections = `\n## Project root\n\n## Prompting\n\n${improving(name)}\n`
   write(`skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n${sections}${body}\n`)
 }
 
@@ -46,12 +54,12 @@ test("manifest must match the skill directories", () => {
 })
 
 test("frontmatter name must match the directory", () => {
-  write("skills/plan-goal/SKILL.md", "---\nname: plan\ndescription: x\n---\n## Project root\n## Prompting\n")
+  write("skills/plan-goal/SKILL.md", `---\nname: plan\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
   assert.deepEqual(validate(root), ['skills/plan-goal/SKILL.md: frontmatter name "plan" differs from directory'])
 })
 
 test("folded multi-line descriptions are read", () => {
-  write("skills/plan-goal/SKILL.md", "---\nname: plan-goal\ndescription: >\n  Line one\n  line two.\n---\n## Project root\n## Prompting\n")
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: >\n  Line one\n  line two.\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
   assert.deepEqual(validate(root), [])
 })
 
@@ -91,18 +99,39 @@ test("README table and count must match", () => {
 
 test("convention sections are required, project root only where artifacts are written", () => {
   write("skills/plan-goal/SKILL.md", "---\nname: plan-goal\ndescription: x\n---\n")
-  write("skills/agile-router/SKILL.md", "---\nname: agile-router\ndescription: x\n---\n## Prompting\nUse `/agile-story`.\n")
+  write("skills/agile-router/SKILL.md", `---\nname: agile-router\ndescription: x\n---\n## Prompting\nUse \`/agile-story\`.\n\n${improving("agile-router")}\n`)
   assert.deepEqual(validate(root).sort(), [
+    "skills/plan-goal/SKILL.md: missing ## Improving this skill section",
     "skills/plan-goal/SKILL.md: missing ## Project root section",
     "skills/plan-goal/SKILL.md: missing ## Prompting section",
   ])
 })
 
+test("the Improving this skill section is required", () => {
+  write("skills/plan-goal/SKILL.md", "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n")
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+})
+
+test("the Improving this skill section must name the skill's own folder", () => {
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("agile-story")}\n`)
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not name skills/plan-goal/"])
+})
+
+test("the Improving this skill section must point at the repository", () => {
+  write("skills/plan-goal/SKILL.md", "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained in `skills/plan-goal/`.\n")
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"])
+})
+
+test("a correct Improving this skill section passes", () => {
+  skill("plan-goal")
+  assert.deepEqual(validate(root), [])
+})
+
 test("CRLF files parse, the line budget is exact, and plain paths are not commands", () => {
-  write("skills/plan-goal/SKILL.md", "---\r\nname: plan-goal\r\ndescription: x\r\n---\r\n## Project root\r\n## Prompting\r\n")
+  write("skills/plan-goal/SKILL.md", "---\r\nname: plan-goal\r\ndescription: x\r\n---\r\n## Project root\r\n## Prompting\r\n\r\n## Improving this skill\r\n\r\nThis skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\r\n")
   skill("agile-router", "Use `/agile-story`; scratch files go to `/tmp`.")
   assert.deepEqual(validate(root), [])
-  const header = "---\nname: agile-story\ndescription: x\n---\n## Project root\n## Prompting\n"
+  const header = `---\nname: agile-story\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("agile-story")}\n`
   const pad = MAX_SKILL_LINES - header.split("\n").length + 1
   write("skills/agile-story/SKILL.md", header + "x\n".repeat(pad))
   assert.deepEqual(validate(root), [])

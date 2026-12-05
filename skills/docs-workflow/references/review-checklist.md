@@ -101,6 +101,21 @@ correction it wants.
    Expect two or three rounds: a first review of a real system always
    finds P1s.
 
+## Verification before done
+
+Run the lint (Mode: lint in SKILL.md). Then, before calling the docs done:
+
+- Open a sample of footnotes and read the code: prove the line sustains the
+  sentence, not just that it exists.
+- Cross-chapter consistency: each shared number, status list, and permission
+  table appears once and elsewhere links to it.
+- The index matches the files on disk; pending chapters are marked pending
+  (check-lint.mjs proves both mechanically).
+- A run over the whole tree reports zero problems and zero skip warnings that
+  hide a typo (`../misspelled-sibling/...` skips, so check sibling paths by
+  hand when the warning fires).
+- An independent review round has closed its P1s (Mode: write, step 5).
+
 ## Mutation discipline for the checkers
 
 Each checker rule gets a test that fails without it. When you change a checker,

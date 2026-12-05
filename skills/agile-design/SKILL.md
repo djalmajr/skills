@@ -28,6 +28,14 @@ Infer the tool without asking when the project already has a design file, a tool
 
 If the user has explicitly requested uninterrupted execution, or the skill runs as a delegated agent with nobody to ask, record unresolved choices under *Open questions* in the prototype index and proceed with the safest reversible assumption.
 
+## Improving this skill
+
+This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile-design/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's `AGENTS.md`: English, `npm test` before the pull request.
+
 ## Inputs
 
 Read before drawing anything:

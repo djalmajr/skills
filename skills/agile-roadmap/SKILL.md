@@ -44,6 +44,14 @@ Free-form prompts (no structured tool):
 
 No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Open questions* (or equivalent), and proceed without blocking.
 
+## Improving this skill
+
+This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile-roadmap/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's `AGENTS.md`: English, `npm test` before the pull request.
+
 ## When to use
 
 Roadmap is defined by **trajectory complexity**, not by duration. Use this skill when 2+ apply:

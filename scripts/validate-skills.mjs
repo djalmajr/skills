@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url"
 
 export const MAX_SKILL_LINES = 500
 export const MAX_DESCRIPTION = 1024
+export const REPO_URL = "https://github.com/djalmajr/skills"
 
 // Skills that write no artifacts and so declare no project root.
 const NO_PROJECT_ROOT = new Set(["agile-onboarding", "agile-router"])
@@ -94,6 +95,17 @@ export function validate(root) {
     if (!/^## Prompting$/m.test(text)) err(where, "missing ## Prompting section")
     if (!NO_PROJECT_ROOT.has(name) && !/^## Project root$/m.test(text))
       err(where, "missing ## Project root section")
+
+    const improving = /^## Improving this skill$/m.test(text)
+      ? text.replace(/\r\n/g, "\n").split(/^## Improving this skill$/m)[1].split(/^## /m)[0]
+      : null
+    if (improving === null) err(where, "missing ## Improving this skill section")
+    else {
+      if (!improving.includes(REPO_URL))
+        err(where, `Improving this skill section does not point at ${REPO_URL}`)
+      if (!improving.includes(`\`skills/${name}/\``))
+        err(where, `Improving this skill section does not name skills/${name}/`)
+    }
 
     const lines = text.replace(/\n$/, "").split("\n").length
     if (lines > MAX_SKILL_LINES)
