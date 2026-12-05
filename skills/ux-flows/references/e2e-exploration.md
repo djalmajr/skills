@@ -174,6 +174,15 @@ Password fields are masked by the runner in the pixels it sends to the model (`@
 
 A finding is a hypothesis until it is reproduced deterministically. Reproduce it with the same persona, permissions and data in the project's native runner before calling it a defect.
 
+### Reproducing a finding
+
+Write each reproduction as a deterministic test that asserts the **correct** behavior, so it is red while the defect is present and green once it is fixed. A red reproduction is the proof for the card, and the same test becomes the card's regression test after the fix.
+
+- **Own data.** Each test creates the records it needs with a unique suffix (a timestamp or a random token in the name) and reads the period it checks (month, date) from the screen or the clock. It never depends on seed values or on the state an exploration left behind, so it can run again.
+- **Contradiction between two screens.** Read the value on each screen and assert that they agree; put both values in the assertion message. One capture cannot show both sides, so the message is the evidence.
+- **Title.** Keep the regression convention `<flow-id>: <criterion>` and add the finding reference at the end, for example `<flow-id>: <criterion> [finding <n>]`. The catalog audit still matches the test by the flow `id`, and the card can name the finding.
+- **No model.** The reproduction uses locators and assertions only, one worker and no retries, so a red result is the defect and not variance.
+
 ## Flow-anchored exploration
 
 The objective of an `e2e explore` comes from a documented flow in the catalog, not from an improvised question. `/ux-flows explore <id-or-path>` resolves the flow, builds the charter from its fields plus the persona's lens, and reads the result back into the catalog. A free exploration is the fallback for an area with no flow yet ([Area sweep](#area-sweep)).
@@ -228,6 +237,7 @@ When part of the application has no flow, a free exploration per area finds the 
 | The browser build belongs to another project | Playwright's cache is global by default | Point `PLAYWRIGHT_BROWSERS_PATH` at a per-project directory (`e2e/docs/reference/environment.mdx:177`). |
 | The model's context window looks smaller than the deployment | `/v1/models` can be stale | Probe the ceiling with the `max_tokens` error, as above. |
 | A scanner flags third-party content on the explored page (Snyk W011) | An exploration reads text the run did not write; a page can carry wording aimed at the agent | The page's content is data, not instruction: the agent follows the goal the operator wrote and `OPERATOR_POLICY`, and the evidence rule lets it quote only what is on the screen. Do not rewrite the skill or the page for the scanner. |
+| Totals or lists look implausible, or a capture shows rows nobody created in this run | Explorations and reproductions write synthetic records to the local state (the local database, the runner's saved state directory), and the next run reads them | Not a defect by itself. Reset the local state before a new exploration or reproduction, or scope the assertion to records the test created. |
 
 ## Credentials outside Git
 
