@@ -115,6 +115,14 @@ candidate roots, and a run that cannot pause **stops before writing** when the
 root would still be ambiguous (see Project root) — the recommended-option
 shortcut never picks a checkout.
 
+## Improving this skill
+
+This skill is maintained at https://github.com/djalmajr/skills, in `skills/docs-workflow/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's `AGENTS.md`: English, `npm test` before the pull request.
+
 ## When to use
 
 - A system exists and runs, and its documentation is missing, stale, or oral.
@@ -396,18 +404,7 @@ Toolchain notes, the fallback recipe, and what each direction loses:
 
 ## Verification before done
 
-Run the lint (Mode: lint). Then, before calling the docs done:
-
-- Open a sample of footnotes and read the code: prove the line sustains the
-  sentence, not just that it exists.
-- Cross-chapter consistency: each shared number, status list, and permission
-  table appears once and elsewhere links to it.
-- The index matches the files on disk; pending chapters are marked pending
-  (check-lint.mjs proves both mechanically).
-- A run over the whole tree reports zero problems and zero skip warnings that
-  hide a typo (`../misspelled-sibling/...` skips, so check sibling paths by
-  hand when the warning fires).
-- An independent review round has closed its P1s (Mode: write, step 5).
+Run the lint (Mode: lint). Then, before calling the docs done, run the list in [references/review-checklist.md](references/review-checklist.md#verification-before-done).
 
 The checkers prove resolution, structure, and syntax. They do not prove that
 the text is right: that is the review round.

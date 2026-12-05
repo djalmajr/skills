@@ -11,6 +11,7 @@ Run `npm test` before every PR; CI runs the same command plus the media and exca
 - every `skills/<name>/SKILL.md` has frontmatter whose `name` matches the folder and a description up to 1024 characters;
 - `SKILL.md` stays within 500 lines (move detail to `references/`);
 - every `SKILL.md` has `## Prompting`, and `## Project root` unless it writes no artifacts (`agile-onboarding`, `agile-router`);
+- every `SKILL.md` has `## Improving this skill`, naming this repository and the skill's own folder;
 - bundled paths cited in `SKILL.md` (`templates/`, `references/`, `scripts/`, `assets/`) exist;
 - every `agile-*` or `ux-*` name mentioned is a real skill;
 - `skills.json`, `README.md`, and `docs/skills/README.md` list exactly the skills in `skills/`;
@@ -50,6 +51,7 @@ Skills are expected to improve from real project usage.
 - Check for overlap before adding a new skill. Prefer improving or merging existing skills when that keeps routing clearer.
 - Keep `SKILL.md` concise; move reusable detail into local `templates/`, `references/`, or `scripts/` only when it directly supports the skill.
 - Validate changed skills against at least one realistic artifact before treating the change as ready.
+- Installed skills point their users here through `## Improving this skill`; proposals from other projects arrive as draft pull requests or issues and still go through the same review.
 - Human approval is required before applying AI-generated process changes that affect team workflow.
 
 ## Skill Prompting Conventions

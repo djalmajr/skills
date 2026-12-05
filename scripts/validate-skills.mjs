@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url"
 
 export const MAX_SKILL_LINES = 500
 export const MAX_DESCRIPTION = 1024
+export const REPO_URL = "https://github.com/djalmajr/skills"
 
 // Skills that write no artifacts and so declare no project root.
 const NO_PROJECT_ROOT = new Set(["agile-onboarding", "agile-router"])
@@ -65,6 +66,168 @@ function shippedPathExists(skillDir, rel) {
   return [clean, `${clean}.tmpl`].some((p) => existsSync(join(skillDir, p)))
 }
 
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/
+
+// An HTML comment block opens, per CommonMark "HTML blocks" start condition 2,
+// with `<!--` at the start of a line after at most three spaces of indentation.
+// It ends on the first line that contains `-->`, that line included.
+const COMMENT_OPEN = /^ {0,3}<!--/
+const COMMENT_CLOSE = /-->/
+
+// An ATX heading line, level 1 (`# `) or level 2 (`## `), or null when the line
+// is not one. Up to three spaces may precede the marker, a marker without a
+// following space is a paragraph, and CommonMark drops a closing `#` sequence
+// preceded by a space.
+function atxHeading(line) {
+  const m = line.match(/^ {0,3}(#{1,2})(?:[ \t]+(.*))?$/)
+  if (!m) return null
+  return { level: m[1].length, text: (m[2] ?? "").replace(/(?:^|[ \t])#+$/, "").trim(), style: "atx" }
+}
+
+// The level of a setext underline (`===` is 1, `---` is 2), or null.
+const SETEXT_UNDERLINE = /^ {0,3}(=+|-+)[ \t]*$/
+
+function setextUnderline(line) {
+  const m = line.match(SETEXT_UNDERLINE)
+  if (!m) return null
+  return m[1][0] === "=" ? 1 : 2
+}
+
+// Every real heading -- ATX level 1/2 or setext level 1/2 -- indexed by the line
+// where it starts. A setext heading starts on its text line, with its underline
+// on the next line; a `---` after a blank line is a thematic break, not an
+// underline. A heading inside a fenced code block or an HTML comment block is
+// not real.
+function realHeadings(lines, masked) {
+  const headings = new Array(lines.length).fill(null)
+  for (let i = 0; i < lines.length; i++) {
+    if (masked[i]) continue
+    const atx = atxHeading(lines[i])
+    if (atx) {
+      headings[i] = atx
+      continue
+    }
+    if (i === 0) continue
+    const level = setextUnderline(lines[i])
+    if (level === null) continue
+    const text = lines[i - 1]
+    if (masked[i - 1] || text.trim() === "" || atxHeading(text) || setextUnderline(text) !== null) continue
+    headings[i - 1] = { level, text: text.trim(), style: "setext" }
+  }
+  return headings
+}
+
+// Marks the lines that belong to a fenced code block or an HTML comment block:
+// a `## ` on one of them is not a rendered heading. Both blocks open only at
+// the start of a line, so a marker inside a fence is literal code and a `<!--`
+// after other text on a line is inline HTML, not a block. Delimiter lines count
+// as masked, like the fence delimiters. An unclosed block runs to the end of
+// the file.
+function maskedLines(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n")
+  const masked = new Array(lines.length).fill(false)
+  let fence = null
+  let comment = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (fence !== null) {
+      masked[i] = true
+      const m = line.match(FENCE_CLOSE)
+      if (m && m[1][0] === fence.char && m[1].length >= fence.length) fence = null
+      continue
+    }
+    if (comment) {
+      masked[i] = true
+      if (COMMENT_CLOSE.test(line)) comment = false
+      continue
+    }
+    const m = line.match(FENCE_OPEN)
+    // A backtick fence's info string cannot contain a backtick, so such a line
+    // is a paragraph, not a fence.
+    if (m && !(m[1][0] === "`" && m[2].includes("`"))) {
+      fence = { char: m[1][0], length: m[1].length }
+      masked[i] = true
+      continue
+    }
+    if (COMMENT_OPEN.test(line)) {
+      masked[i] = true
+      if (!COMMENT_CLOSE.test(line)) comment = true
+    }
+  }
+  return { lines, masked }
+}
+
+// Ranges of the real ATX `## <heading>` sections, from a heading to the next
+// real level-1 or level-2 heading (ATX or setext), or the end of the file. A
+// heading inside a fenced code block or an HTML comment block is not real.
+function sectionRanges(text, heading) {
+  const { lines, masked } = maskedLines(text)
+  const headings = realHeadings(lines, masked)
+  const ranges = []
+  for (let i = 0; i < lines.length; i++) {
+    const h = headings[i]
+    if (!h || h.style !== "atx" || h.level !== 2 || h.text !== heading) continue
+    let end = lines.length
+    for (let j = i + 1; j < lines.length; j++) {
+      if (headings[j]) {
+        end = j
+        break
+      }
+    }
+    ranges.push({ start: i, end })
+  }
+  return { lines, ranges, headings }
+}
+
+// Body of the first `## <heading>` section, fenced content included. Null when
+// the heading is absent or appears only inside a fence or an HTML comment.
+export function sectionText(text, heading) {
+  const { lines, ranges } = sectionRanges(text, heading)
+  return ranges.length === 0 ? null : lines.slice(ranges[0].start + 1, ranges[0].end).join("\n")
+}
+
+// Escapes every regex metacharacter of a literal such as a folder name.
+export function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+// The exact body every `## Improving this skill` section carries, with the
+// skill's own folder in place of `<name>`. The section is compared literally:
+// any other wording, URL or folder is an error.
+const IMPROVING_BODY = `
+This skill is maintained at ${REPO_URL}, in \`skills/<name>/\`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's \`AGENTS.md\`: English, \`npm test\` before the pull request.
+`
+
+function canonicalImproving(name) {
+  return IMPROVING_BODY.replace("<name>", () => name)
+}
+
+// A section body compares after normalizing line endings and trailing
+// whitespace at its end; every other difference is a mismatch.
+function normalizeSection(body) {
+  return body.replace(/\r\n/g, "\n").replace(/\s+$/, "")
+}
+
+// First line where the actual body leaves the canonical one, or null. A line
+// one text has and the other does not is shown as the end of the section; a
+// trailing newline alone is not a difference.
+function firstDifferentLine(expected, actual) {
+  const canonical = expected.split("\n")
+  const found = actual.split("\n")
+  for (let i = 0; i < Math.max(canonical.length, found.length); i++) {
+    if ((canonical[i] ?? "") === (found[i] ?? "")) continue
+    const want = canonical[i] === undefined ? "end of section" : JSON.stringify(canonical[i])
+    const got = found[i] === undefined ? "end of section" : JSON.stringify(found[i])
+    return `line ${i + 1}: expected ${want}, found ${got}`
+  }
+  return null
+}
+
 export function validate(root) {
   const errors = []
   const err = (where, msg) => errors.push(`${where}: ${msg}`)
@@ -91,9 +254,19 @@ export function validate(root) {
     else if (fm.description.length > MAX_DESCRIPTION)
       err(where, `description has ${fm.description.length} chars (max ${MAX_DESCRIPTION})`)
 
-    if (!/^## Prompting$/m.test(text)) err(where, "missing ## Prompting section")
-    if (!NO_PROJECT_ROOT.has(name) && !/^## Project root$/m.test(text))
+    if (sectionText(text, "Prompting") === null) err(where, "missing ## Prompting section")
+    if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")
+
+    const { lines: skillLines, ranges: improvingRanges, headings } = sectionRanges(text, "Improving this skill")
+    const improvingHeadings = headings.filter((h) => h !== null && h.text === "Improving this skill")
+    if (improvingRanges.length === 0) err(where, "missing ## Improving this skill section")
+    else if (improvingHeadings.length > 1) err(where, "Improving this skill section appears more than once")
+    else {
+      const improving = skillLines.slice(improvingRanges[0].start + 1, improvingRanges[0].end).join("\n")
+      const diff = firstDifferentLine(normalizeSection(canonicalImproving(name)), normalizeSection(improving))
+      if (diff !== null) err(where, `Improving this skill section differs from the canonical text (${diff})`)
+    }
 
     const lines = text.replace(/\n$/, "").split("\n").length
     if (lines > MAX_SKILL_LINES)
@@ -132,7 +305,7 @@ export function validate(root) {
   if (existsSync(routerPath)) {
     const router = readFileSync(routerPath, "utf8")
     for (const s of agile) {
-      if (s !== "agile-router" && !new RegExp(`/${s}(?![\\w-])`).test(router))
+      if (s !== "agile-router" && !new RegExp(`/${escapeRegExp(s)}(?![\\w-])`).test(router))
         err("skills/agile-router/SKILL.md", `does not route to /${s}`)
     }
     for (const [, cmd] of router.matchAll(/`\/([a-z]+-[a-z][\w-]*)`/g)) {
@@ -145,7 +318,7 @@ export function validate(root) {
   if (existsSync(readme)) {
     const text = readFileSync(readme, "utf8")
     for (const s of skills)
-      if (!new RegExp(`^\\|\\s*${s}\\s*\\|`, "m").test(text)) err("README.md", `skill table lacks ${s}`)
+      if (!new RegExp(`^\\|\\s*${escapeRegExp(s)}\\s*\\|`, "m").test(text)) err("README.md", `skill table lacks ${s}`)
     const total = text.match(/^## Skills \((\d+)\)/m)
     if (total && Number(total[1]) !== skills.length)
       err("README.md", `heading says ${total[1]} skills, found ${skills.length}`)

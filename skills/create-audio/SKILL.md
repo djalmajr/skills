@@ -31,6 +31,14 @@ Free-form: language, tone, script, proof sentence, module name.
 
 No-pause defaults (also for delegated runs with nobody to ask): `--type=tutorial`, **ask is skipped only if the user already named an engine**; otherwise do not invent a hosted key or start a multi-GB download.
 
+## Improving this skill
+
+This skill is maintained at https://github.com/djalmajr/skills, in `skills/create-audio/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's `AGENTS.md`: English, `npm test` before the pull request.
+
 ## When to use
 
 - Voiceover lines for `/create-video --type=screencast`
