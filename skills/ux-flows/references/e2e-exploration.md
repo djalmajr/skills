@@ -74,7 +74,7 @@ The adapter's effect is visible in the request: image parts leave the tool strin
 
 ### Context ceiling
 
-Use the gateway catalog (`GET https://opencode.ai/inference/go/openai/v1/models`): `deepseek-v4.1-flash` reports context 1,000,000 and `hy4-flash` input 983,040 (context 1,048,576, output 65,536). The `max_tokens` error does **not** expose the ceiling on this route: an oversized value is rejected by an internal MaaS component instead of naming the limit. Do not probe the ceiling here with an oversized `max_tokens` and read a `max_model_len`; set `maxInputTokens` from the catalog.
+Use the gateway catalog (`GET https://opencode.ai/inference/go/openai/v1/models`): `deepseek-v4.1-flash` reports context 1,000,000 and `hy4-flash` input 983,040 (context 1,048,576, output 65,536). The `max_tokens` error does **not** expose the ceiling on this route: an oversized value may be rejected with a generic error from an internal MaaS component, or accepted, without naming the limit. Do not probe the ceiling here with an oversized `max_tokens` and read a `max_model_len`; set `maxInputTokens` from the catalog.
 
 ## Select the config file
 
@@ -95,7 +95,7 @@ Start from [the config template](../templates/e2e.explore.config.ts). Then confi
 
 ### `supportsMultiPartToolContent: true`
 
-A screenshot arrives inside a tool result. This is an extension to the OpenAI-compatible protocol — image parts inside a tool result — so set it only when the endpoint supports it. Without it the SDK serializes the base64 image as JSON text (`@ai-sdk/openai-compatible/dist/index.js:317`), each capture is tokenized as text, and the request can overflow the context window before the run finishes. With it the capture arrives as an `image_url` part, which keeps a multi-step run inside the context window.
+A screenshot arrives inside a tool result. This is an extension to the OpenAI-compatible protocol — image parts inside a tool result — so set it only when the endpoint supports it. Without it the SDK serializes the base64 image as JSON text (`@ai-sdk/openai-compatible/dist/index.js:317`), each capture is tokenized as text, and the request can overflow the context window before the run finishes. With it the capture arrives as an `image_url` part, which costs far fewer tokens and reduces context pressure; it does not guarantee that a long run fits the window.
 
 ### `supportsStructuredOutputs: true`
 
