@@ -127,6 +127,97 @@ test("a correct Improving this skill section passes", () => {
   assert.deepEqual(validate(root), [])
 })
 
+test("a section heading inside a fence does not count", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n```md\n## Improving this skill\n\nMaintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\n```\n",
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+})
+
+test("a fenced ## heading inside the Improving section does not end it", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\n```md\n## Example\nSample.\n```\n\nThis skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\n",
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("a fenced ## Prompting does not satisfy the requirement", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n\n\`\`\`\n## Prompting\n\`\`\`\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Prompting section"])
+})
+
+test("a fenced ## Project root does not satisfy the requirement", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Prompting\n\n~~~\n## Project root\n~~~\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Project root section"])
+})
+
+test("tilde fences are fences too", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n~~~md\n## Improving this skill\n\nMaintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\n~~~\n",
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+})
+
+test("an unclosed fence swallows the rest of the file", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n```md\n## Improving this skill\n\nMaintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\n",
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+})
+
+test("a fence closes only on a fence of at least the same length and character", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n````md\n```\n## Improving this skill\n```\n~~~~\n````\n",
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+})
+
+test("a heading on the last line does not crash", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill",
+  )
+  assert.deepEqual(validate(root).sort(), [
+    "skills/plan-goal/SKILL.md: Improving this skill section does not name skills/plan-goal/",
+    "skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills",
+  ])
+})
+
+test("the repository URL must be an exact token", () => {
+  for (const suffix of ["-evil", "2", ".md", "/../other", "/_x", ".extra"]) {
+    write(
+      "skills/plan-goal/SKILL.md",
+      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained at https://github.com/djalmajr/skills${suffix}, in \`skills/plan-goal/\`.\n`,
+    )
+    assert.deepEqual(
+      validate(root),
+      ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"],
+      `suffix ${JSON.stringify(suffix)} must be rejected`,
+    )
+  }
+})
+
+test("the repository URL passes before a comma, a sentence period, a space or the end of the line", () => {
+  for (const tail of [", in `skills/plan-goal/`.", ".", " and `skills/plan-goal/`.", ""]) {
+    write(
+      "skills/plan-goal/SKILL.md",
+      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nSee \`skills/plan-goal/\`, maintained at https://github.com/djalmajr/skills${tail}\n`,
+    )
+    assert.deepEqual(validate(root), [], `tail ${JSON.stringify(tail)} must be accepted`)
+  }
+})
+
 test("CRLF files parse, the line budget is exact, and plain paths are not commands", () => {
   write("skills/plan-goal/SKILL.md", "---\r\nname: plan-goal\r\ndescription: x\r\n---\r\n## Project root\r\n## Prompting\r\n\r\n## Improving this skill\r\n\r\nThis skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\r\n")
   skill("agile-router", "Use `/agile-story`; scratch files go to `/tmp`.")

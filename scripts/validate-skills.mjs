@@ -66,6 +66,54 @@ function shippedPathExists(skillDir, rel) {
   return [clean, `${clean}.tmpl`].some((p) => existsSync(join(skillDir, p)))
 }
 
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/
+
+// Marks the lines that belong to a fenced code block, delimiters included.
+// A closing fence repeats the opening character at least as many times; an
+// unclosed fence keeps the rest of the file fenced.
+function fencedLines(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n")
+  const fenced = new Array(lines.length).fill(false)
+  let open = null
+  for (let i = 0; i < lines.length; i++) {
+    if (open) {
+      fenced[i] = true
+      const m = lines[i].match(FENCE_CLOSE)
+      if (m && m[1][0] === open.char && m[1].length >= open.length) open = null
+      continue
+    }
+    const m = lines[i].match(FENCE_OPEN)
+    if (m) {
+      fenced[i] = true
+      open = { char: m[1][0], length: m[1].length }
+    }
+  }
+  return { lines, fenced }
+}
+
+// Body of a `## <heading>` section: from its heading to the next real `## `
+// heading, keeping fenced content inside it. Returns null when the heading is
+// absent or exists only inside a fence.
+export function sectionText(text, heading) {
+  const { lines, fenced } = fencedLines(text)
+  const target = `## ${heading}`
+  const start = lines.findIndex((line, i) => !fenced[i] && line === target)
+  if (start === -1) return null
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i++) {
+    if (!fenced[i] && lines[i].startsWith("## ")) {
+      end = i
+      break
+    }
+  }
+  return lines.slice(start + 1, end).join("\n")
+}
+
+// The repository URL as a whole token: a longer name or path suffix
+// (skills-evil, skills2, skills.md, skills/../other) must not pass.
+const REPO_URL_TOKEN = new RegExp(`${REPO_URL}(?![\\w-])(?!\\.\\w)(?!\\/.)`)
+
 export function validate(root) {
   const errors = []
   const err = (where, msg) => errors.push(`${where}: ${msg}`)
@@ -92,16 +140,14 @@ export function validate(root) {
     else if (fm.description.length > MAX_DESCRIPTION)
       err(where, `description has ${fm.description.length} chars (max ${MAX_DESCRIPTION})`)
 
-    if (!/^## Prompting$/m.test(text)) err(where, "missing ## Prompting section")
-    if (!NO_PROJECT_ROOT.has(name) && !/^## Project root$/m.test(text))
+    if (sectionText(text, "Prompting") === null) err(where, "missing ## Prompting section")
+    if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")
 
-    const improving = /^## Improving this skill$/m.test(text)
-      ? text.replace(/\r\n/g, "\n").split(/^## Improving this skill$/m)[1].split(/^## /m)[0]
-      : null
+    const improving = sectionText(text, "Improving this skill")
     if (improving === null) err(where, "missing ## Improving this skill section")
     else {
-      if (!improving.includes(REPO_URL))
+      if (!REPO_URL_TOKEN.test(improving))
         err(where, `Improving this skill section does not point at ${REPO_URL}`)
       if (!improving.includes(`\`skills/${name}/\``))
         err(where, `Improving this skill section does not name skills/${name}/`)
