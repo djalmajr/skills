@@ -21,6 +21,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { createRequire } from "node:module"
@@ -142,6 +143,31 @@ function probe(path, entries) {
   ]).trim()
 }
 
+// CHROME_BIN first, then the macOS app bundles, then the PATH names Linux
+// runners install. The preset renderers use the same order.
+function findChromeForSmoke() {
+  const candidates = [
+    process.env.CHROME_BIN,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+    "chrome",
+  ].filter(Boolean)
+  for (const candidate of candidates) {
+    if (candidate.includes("/")) {
+      if (existsSync(candidate)) return candidate
+      continue
+    }
+    if (spawnSync(candidate, ["--version"], { encoding: "utf8", timeout: 30_000 }).status === 0) {
+      return candidate
+    }
+  }
+  throw new Error("Chrome/Chromium not found; set CHROME_BIN to rasterize cards and captions")
+}
+
 // ── 1. Package ──────────────────────────────────────────────────────────
 function checkPackage() {
   const skillMd = readFileSync(join(SKILL, "SKILL.md"), "utf8")
@@ -190,6 +216,10 @@ function checkPackage() {
     "templates/presets/narrated-demo-9x16/plan.example.json",
     "templates/presets/promo-teaser-9x16/render.mjs",
     "templates/presets/promo-teaser-9x16/plan.example.json",
+    "templates/presets/screen-life-story-9x16/record-stage.mjs",
+    "templates/presets/screen-life-story-9x16/render.mjs",
+    "templates/presets/screen-life-story-9x16/plan.example.json",
+    "templates/presets/screen-life-story-9x16/stage/index.html",
     "references/recording.md",
     "references/assembly.md",
     "references/gotchas.md",
@@ -226,6 +256,7 @@ function checkPackage() {
 
 const PRESET = join(SKILL, "templates/presets/narrated-demo-9x16")
 const TEASER = join(SKILL, "templates/presets/promo-teaser-9x16")
+const SCREEN = join(SKILL, "templates/presets/screen-life-story-9x16")
 const MOTION = join(SKILL, "templates/motion")
 
 async function checkPreset() {
@@ -543,6 +574,8 @@ function checkChromeLaunches() {
     "templates/presets/narrated-demo-9x16/record.mjs",
     "templates/presets/narrated-demo-9x16/render.mjs",
     "templates/presets/promo-teaser-9x16/render.mjs",
+    "templates/presets/screen-life-story-9x16/record-stage.mjs",
+    "templates/presets/screen-life-story-9x16/render.mjs",
   ]
   const launches = []
   for (const { rel, path } of collectCodeFiles(SKILL)) {
@@ -619,12 +652,15 @@ function checkSyntax() {
   run("node", ["--check", join(PRESET, "render.mjs")])
   run("node", ["--check", join(PRESET, "scenario.example.mjs")])
   run("node", ["--check", join(TEASER, "render.mjs")])
+  run("node", ["--check", join(SCREEN, "render.mjs")])
+  run("node", ["--check", join(SCREEN, "record-stage.mjs")])
   run("node", ["--check", join(MOTION, "hyperframes/build.mjs")])
   ok("syntax: node templates + presets")
 
   JSON.parse(readFileSync(join(SKILL, "templates/beats.json"), "utf8"))
   JSON.parse(readFileSync(join(PRESET, "plan.example.json"), "utf8"))
   JSON.parse(readFileSync(join(TEASER, "plan.example.json"), "utf8"))
+  JSON.parse(readFileSync(join(SCREEN, "plan.example.json"), "utf8"))
   JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
   JSON.parse(readFileSync(join(MOTION, "hyperframes/plan.json"), "utf8"))
   JSON.parse(readFileSync(join(MOTION, "hyperframes/package.json"), "utf8"))
@@ -1286,15 +1322,7 @@ function writePresetFixture(work) {
 function checkPresetRender() {
   const work = mkdtempSync(join(tmpdir(), "create-video-preset-"))
   try {
-    const chrome =
-      process.env.CHROME_BIN ??
-      [
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      ].find((p) => existsSync(p))
-    if (!chrome) {
-      throw new Error("Chrome/Chromium not found; set CHROME_BIN to rasterize cards and captions")
-    }
+    const chrome = findChromeForSmoke()
     writePresetFixture(work)
     const env = { ...process.env, X264_PRESET: "veryfast" }
     const baseArgs = [
@@ -1487,15 +1515,7 @@ function checkTeaserRender() {
     if (example.cuts?.length !== 3) throw new Error("teaser plan.example.json needs 3 cuts")
     ok("teaser: renderer invariants")
 
-    const chrome =
-      process.env.CHROME_BIN ??
-      [
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      ].find((p) => existsSync(p))
-    if (!chrome) {
-      throw new Error("Chrome/Chromium not found; set CHROME_BIN to rasterize cards and captions")
-    }
+    const chrome = findChromeForSmoke()
     writeTeaserFixture(work)
     const env = { ...process.env, X264_PRESET: "veryfast" }
     const base = [
@@ -1593,7 +1613,273 @@ function checkTeaserRender() {
   }
 }
 
-// ── 5. Record (optional) ────────────────────────────────────────────────
+// ── 5. Screen-life story (staged phone story + real UI clips) ────────────
+function checkScreenLifePreset() {
+  const plan = JSON.parse(readFileSync(join(SCREEN, "plan.example.json"), "utf8"))
+  if (!plan.stage) throw new Error("plan.example.json lacks the stage script")
+  if (!plan.opening?.vo || !plan.opening?.caption) {
+    throw new Error("plan.example.json needs opening.vo and opening.caption")
+  }
+  const byId = new Map(plan.beats.map((beat) => [beat.id, beat]))
+  for (const id of ["hook", "chaos", "resolve", "payoff", "closing"]) {
+    if (!byId.has(id)) throw new Error("plan.example.json lacks the " + id + " beat")
+  }
+  let staged = 0
+  let real = 0
+  for (const beat of plan.beats) {
+    if (beat.source === "staged") staged++
+    else if (beat.source === "real") real++
+    else throw new Error("beat " + beat.id + ': source must be "staged" or "real"')
+    if (!beat.caption || !beat.vo) throw new Error("beat " + beat.id + " needs caption and vo")
+    if (beat.source === "real") {
+      if (!beat.clip) throw new Error("real beat " + beat.id + " needs clip")
+      const switchAt = plan.stage.switches.find(
+        (item) => item.show === "clip" && Math.abs(Number(item.at) - Number(beat.at)) < 0.01
+      )
+      if (!switchAt || switchAt.src !== beat.clip) {
+        throw new Error("real beat " + beat.id + " has no matching clip switch in the stage script")
+      }
+    }
+  }
+  if (!staged || !real) throw new Error("the example needs both staged and real beats")
+  const closing = byId.get("closing")
+  if (closing.source !== "staged") throw new Error("the closing card beat must be staged")
+  if (!(Number(closing.at) <= Number(plan.stage.duration))) {
+    throw new Error("the closing beat at must not pass stage.duration")
+  }
+  if ((plan.stage.conversations ?? []).length < 5) {
+    throw new Error("the list needs five conversations so it does not look empty")
+  }
+  for (const key of ["messages", "notifications", "reactions", "switches"]) {
+    if (!plan.stage[key]?.length) throw new Error("the stage script lacks " + key)
+  }
+  for (const item of plan.stage.switches) {
+    if (item.show === "clip" && !/^clips\//.test(item.src)) {
+      throw new Error("stage clips live under stage/clips/, got " + item.src)
+    }
+  }
+
+  const stage = readFileSync(join(SCREEN, "stage/index.html"), "utf8")
+  const stageInvariants = [
+    [/width: 1080px; height: 1920px/, "1080x1920 stage"],
+    [/id="bubble"/, "reaction bubble slot"],
+    [/id="notifs"/, "notification toasts"],
+    [/face-smile/, "generic reactions"],
+    [/__STAGE__/, "plan injection"],
+    [/__stageReady/, "ready flag"],
+    [/setStageTime/, "still mode"],
+    [/stage\.messages/, "plan-driven messages"],
+  ]
+  for (const [re, label] of stageInvariants) {
+    if (!re.test(stage)) throw new Error("stage/index.html lost " + label)
+  }
+  if (/https?:\/\//.test(stage) || /@import/.test(stage) || /<script[^>]+src=/i.test(stage)) {
+    throw new Error("stage/index.html must load no remote or external resource")
+  }
+
+  const record = readFileSync(join(SCREEN, "record-stage.mjs"), "utf8")
+  const recorderInvariants = [
+    [/Page\.startScreencast/, "CDP screencast"],
+    [/quality: 95/, "screencast quality 95"],
+    [/maxWidth: 1080/, "screencast max 1080"],
+    [/maxHeight: 1920/, "screencast max 1920"],
+    [/firstFrameOffset/, "firstFrameOffset"],
+    [/setStageTime/, "still rehearsal frame"],
+    [/MacAppCodeSignClone/, "Chrome clone flag"],
+  ]
+  for (const [re, label] of recorderInvariants) {
+    if (!re.test(record)) throw new Error("record-stage.mjs lost " + label)
+  }
+  if (/playbackRate|setpts/.test(record)) throw new Error("record-stage.mjs speeds up the stage")
+
+  const render = readFileSync(join(SCREEN, "render.mjs"), "utf8")
+  const rendererInvariants = [
+    [/sidechaincompress=threshold=0\.02:ratio=4:attack=20:release=450/, "preset 1 ducking"],
+    [/loudnorm=I=-14:TP=-1\.5:LRA=11/, "loudness"],
+    [/"-crf", "18"/, "CRF 18"],
+    [/"192k"/, "AAC 192k"],
+    [/"48000"/, "48 kHz"],
+    [/atrim=0:/, "bounded audio trim"],
+    [/apad=whole_dur=/, "bounded audio pad"],
+    [/tpad=stop_mode=clone/, "freeze, never speed up"],
+  ]
+  for (const [re, label] of rendererInvariants) {
+    if (!re.test(render)) throw new Error("render.mjs lost " + label)
+  }
+  if (/-vsync/.test(render)) throw new Error("render.mjs uses -vsync")
+  if (/setpts\s*=\s*0?\.\d+|setpts=PTS\//.test(render)) {
+    throw new Error("render.mjs looks like it speeds up the picture")
+  }
+  ok("screen-life: plan, stage, recorder and renderer invariants")
+}
+
+function writeScreenLifeFixture(work) {
+  const frames = join(work, "frames")
+  mkdirSync(frames, { recursive: true })
+  const count = 7
+  for (let i = 0; i < count; i++) {
+    ffmpeg(
+      "-f", "lavfi", "-i", "color=c=0x1e293b:s=1080x1920",
+      "-frames:v", "1", join(frames, "f" + i + ".png")
+    )
+  }
+  const concat = ["ffconcat version 1.0"]
+  for (let i = 0; i < count; i++) {
+    concat.push("file 'frames/f" + i + ".png'", "duration 1.0000")
+  }
+  concat.push("file 'frames/f" + (count - 1) + ".png'")
+  writeFileSync(join(work, "stage.ffconcat"), concat.join("\n") + "\n")
+
+  const vo = join(work, "vo")
+  mkdirSync(vo)
+  for (const name of ["intro", "b1", "b2", "b3", "b4", "b5"]) {
+    ffmpeg(
+      "-f", "lavfi", "-i", "sine=frequency=" + VOICE_HZ + ":sample_rate=48000:duration=1",
+      "-ac", "1", join(vo, name + ".t.wav")
+    )
+  }
+  ffmpeg(
+    "-f", "lavfi", "-i", "sine=frequency=" + BED_HZ + ":sample_rate=48000:duration=12",
+    "-ac", "2", join(work, "music.wav")
+  )
+  writeFileSync(join(work, "plan.json"), JSON.stringify({
+    brand: "#1d4ed8",
+    opening: { title: "A calmer day", subtitle: "Preset test", vo: "intro", hold: 0.4, caption: "Opening line." },
+    stage: {
+      duration: 7.5,
+      switches: [
+        { at: 2.6, show: "clip", src: "clips/panel.mp4" },
+        { at: 4.2, show: "clip", src: "clips/agenda.mp4" },
+      ],
+    },
+    beats: [
+      { id: "hook", source: "staged", at: 0.2, vo: "b1", caption: "Hook line." },
+      { id: "chaos", source: "staged", at: 1.4, vo: "b2", caption: "Chaos line." },
+      { id: "resolve", source: "real", at: 2.6, vo: "b3", clip: "clips/panel.mp4", caption: "The product resolves this." },
+      { id: "payoff", source: "real", at: 4.2, vo: "b4", clip: "clips/agenda.mp4", caption: "Payoff line." },
+      { id: "closing", source: "staged", at: 7.0, vo: "b5", caption: "Closing line." },
+    ],
+    closing: { title: "Start free", subtitle: "example.test", hold: 0.6 },
+    sfx: [
+      { anchor: "opening", at: 0.2, name: "whoosh" },
+      { at: 1.3, name: "pop-1" },
+      { anchor: "closing", at: 0.4, name: "chime" },
+    ],
+  }))
+}
+
+// Render one rehearsal still of the stage at a plan time. The plan is injected
+// before the stage script; setStageTime applies the timeline without transitions.
+function screenLifeStill(work, name, at, chrome) {
+  const stage = readFileSync(join(SCREEN, "stage/index.html"), "utf8")
+  const plan = readFileSync(join(SCREEN, "plan.example.json"), "utf8")
+  const html = stage
+    .replace("<body>", "<body><script>window.__STAGE__ = " + plan + ";</script>")
+    .replace("</body>", "<script>window.setStageTime(" + at + ")</script></body>")
+  const htmlFile = join(work, name + ".html")
+  const png = join(work, name + ".png")
+  writeFileSync(htmlFile, html)
+  const shot = spawnSync(
+    chrome,
+    [
+      "--headless",
+      "--disable-features=MacAppCodeSignClone",
+      "--disable-gpu",
+      "--hide-scrollbars",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--force-device-scale-factor=1",
+      "--window-size=1080,1920",
+      "--virtual-time-budget=3000",
+      "--user-data-dir=" + join(work, "chrome-profile"),
+      "--screenshot=" + png,
+      pathToFileURL(htmlFile).href,
+    ],
+    { encoding: "utf8", timeout: 120_000 }
+  )
+  if (!existsSync(png) || statSync(png).size < 20_000) {
+    throw new Error("Chrome could not render the stage still " + name + " (exit " + shot.status + ")")
+  }
+  return png
+}
+
+function checkScreenLifeRender() {
+  const work = mkdtempSync(join(tmpdir(), "create-video-screen-life-"))
+  try {
+    const chrome = findChromeForSmoke()
+    const early = screenLifeStill(work, "stage-2", 2, chrome)
+    const late = screenLifeStill(work, "stage-9", 9, chrome)
+    for (const png of [early, late]) {
+      const size = probe(png, "stream=width,height")
+      if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
+        throw new Error("stage still is not 1080x1920: " + size.replace(/\n/g, " "))
+      }
+    }
+    if (readFileSync(early).equals(readFileSync(late))) {
+      throw new Error("stage stills at 2 s and 9 s are identical; the timeline did not apply")
+    }
+    ok("screen-life: stage stills render and change over time")
+
+    writeScreenLifeFixture(work)
+    const env = { ...process.env, X264_PRESET: "veryfast" }
+    const base = [
+      "--plan=" + join(work, "plan.json"),
+      "--stage=" + join(work, "stage.ffconcat"),
+      "--vo=" + join(work, "vo"),
+      "--brand=#1d4ed8",
+      "--chrome=" + chrome,
+    ]
+    const missing = spawnSync(
+      "node",
+      [join(SCREEN, "render.mjs"), ...base, "--out=" + join(work, "out-missing"), "--bgm=" + join(work, "missing.wav")],
+      { encoding: "utf8", env }
+    )
+    if (missing.status === 0 || !/missing BGM/.test(missing.stderr ?? "")) {
+      throw new Error("render.mjs accepted a missing BGM: " + (missing.stderr ?? "").slice(-300))
+    }
+    ok("screen-life: missing BGM throws")
+
+    run("node", [join(SCREEN, "render.mjs"), ...base, "--out=" + join(work, "out"), "--bgm=" + join(work, "music.wav")], {
+      stdio: "inherit",
+      env,
+    })
+    const story = join(work, "out/story.mp4")
+    const seconds = assertMp4(story, {
+      minSec: 8,
+      maxSec: 16,
+      label: "screen-life story (bed)",
+      lastCueFromEnd: 2.2,
+    })
+    const size = probe(story, "stream=width,height")
+    if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
+      throw new Error("unexpected canvas: " + size.replace(/\n/g, " "))
+    }
+    if (!/r_frame_rate=30\/1/.test(probe(story, "stream=r_frame_rate"))) {
+      throw new Error("unexpected frame rate")
+    }
+    if (!existsSync(join(work, "out/cards/cap-0.png"))) {
+      throw new Error("caption PNG was not rendered")
+    }
+    ok("screen-life: rendered with bed (" + seconds.toFixed(1) + "s)")
+
+    run("node", [join(SCREEN, "render.mjs"), ...base, "--out=" + join(work, "out-nobgm"), "--no-bgm"], {
+      stdio: "inherit",
+      env,
+    })
+    const noBed = assertMp4(join(work, "out-nobgm/story.mp4"), {
+      minSec: 8,
+      maxSec: 16,
+      label: "screen-life story (no bed)",
+      lastCueFromEnd: 2.2,
+      silentAfterLastCue: true,
+    })
+    ok("screen-life: rendered without bed (" + noBed.toFixed(1) + "s)")
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+// ── 6. Record (optional) ────────────────────────────────────────────────
 function resolvePlaywright() {
   if (process.env.PLAYWRIGHT_REQUIRE && existsSync(process.env.PLAYWRIGHT_REQUIRE)) {
     return process.env.PLAYWRIGHT_REQUIRE
@@ -1749,6 +2035,18 @@ async function main() {
     checkTeaserRender()
   } catch (err) {
     fail("teaser-render", err)
+  }
+
+  try {
+    checkScreenLifePreset()
+  } catch (err) {
+    fail("screen-life", err)
+  }
+
+  try {
+    checkScreenLifeRender()
+  } catch (err) {
+    fail("screen-life-render", err)
   }
 
   try {

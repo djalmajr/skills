@@ -11,7 +11,7 @@ Requires `ffmpeg` and `ffprobe` on PATH.
 3. Probe `continuous.webm` vs `vo-full.wav`.
 4. `total = max(video, audio)`.
    - Video short → `tpad=stop_mode=clone` (freeze last frame).
-   - Audio short → `apad`.
+   - Audio short → `atrim=0:D,apad=whole_dur=D` (a bare `apad` never ends; with `-c:v copy` ffmpeg 6.1 can wait forever).
    - **Never** `setpts` < 1.
 5. Scale/pad to 1440×900, 30 fps, yuv420p, H.264 CRF 18, AAC 192k, `+faststart`.
 6. Mix BGM unless `NO_BGM=1`.
