@@ -30,7 +30,7 @@ The walkthrough asks whether someone can find the right button, understand its l
 
 ### Exploration with `e2e`
 
-Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question. Explorations are read-only by default: the agent does not submit a form, sign in, create or change data, pay or send a message unless the operator's written objective explicitly authorizes the action, the environment and the test data. A hypothesis the model writes is not authorization.
+Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question. The charter comes from the documented flow — its id, name, user goal, persona, entry, preconditions, steps and expected result — and the run returns the refined flow, a card for each confirmed defect, and a regression test for each corrected card. Explorations are read-only by default: the agent does not submit a form, sign in, create or change data, pay or send a message unless the operator's written objective explicitly authorizes the action, the environment and the test data. A hypothesis the model writes is not authorization.
 
 - Claim a task and reload before opening the form. Does the task still belong to the same person?
 - Cancel an edit. Does the saved record still contain the original value?
@@ -103,6 +103,8 @@ Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration,
 If the project already declares dependencies, restore them with the existing package manager and lockfile. To adopt the framework in an npm project, the assistant can suggest `npx e2e init`. This command prepares configuration files, an example, and agent instructions. Choose the web engine, configure the address and model for exploration, and install dependencies in the indicated directory. Once the CLI is installed, `e2e doctor` checks the framework-specific configuration. [Official installation](https://e2e.com/docs/quickstart)
 
 Diagnose the same config file that `e2e explore` will load. When the exploration template is kept separate, pass `--config e2e.explore.config.ts` to both commands; when its options are merged into the default `e2e.config.ts`, run both without the flag, or both with `--config e2e.config.ts`. That file must also carry the read-only and operator-authorization limits in `agents.default.system` and `agents.default.context`; an instruction written in the conversation does not change it. The [measured exploration recipe](../../skills/ux-flows/references/e2e-exploration.md) has the prompt texts and the selection rules.
+
+For OpenCode Go models, start from the [Go config template](../../skills/ux-flows/templates/e2e.explore.go.config.ts) and its [adapter](../../skills/ux-flows/templates/go-model.mjs). Explore an area with `--max-steps 20 --timeout 3600000`; the 600000 default stops a long charter early. Start signed in with `--session <name>`, the session a setup test saved.
 
 ## Verify the outcome
 
