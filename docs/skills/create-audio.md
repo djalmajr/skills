@@ -22,7 +22,7 @@ Need a picture? `/create-video --type=screencast` (or `--type=promo`) after `def
 
 ## Voice engines
 
-- **VoxCPM2 (recommended local engine, Apache-2.0):** one call for the whole script from an approved `ref.wav` + its transcript, then split at real pauses. Use `templates/single-take/tts_voxcpm2.py`, then `align_whisperx.py` for the sentence starts, then `single_take.py --starts`. About 4.3 GB of weights; 0.76× real time on an M2 Max, so offline render only.
+- **VoxCPM2 (recommended local engine, Apache-2.0):** one call for the whole script from an approved `ref.wav` + its transcript, then split at real pauses. Use `templates/single-take/tts_voxcpm2.py`, then `align_whisperx.py --lines lines.json` for one start per script line, then `single_take.py --starts`. About 4.3 GB of weights; 0.76× real time on an M2 Max, so offline render only.
 - **VoxCPM2 / CosyVoice3 per-line clone:** `templates/generate-vo.py` (VoxCPM2) or CosyVoice3. Same identity rules; a bad ref produces a bad set.
 - **Kokoro** is Apache-2.0/MIT and fast but has no clone; **Piper** is fast but its engine is GPL-3.0.
 - **Hosted (Gemini TTS, Grok/xAI, OpenAI):** one voice id, key only in env.
@@ -31,7 +31,7 @@ Vary the voice across videos and presets (alternate female/male and tone); keep 
 
 ## Word timings
 
-`templates/single-take/align_whisperx.py` transcribes and aligns in one run and writes `{"wordTimings":[{word,start,end}], "starts":[...]}`. whisperX is ~3× faster than mlx-whisper; pass `without_timestamps=False` or it drops the last sentence — the template always does. Feed `starts` to `single_take.py --starts`.
+`templates/single-take/align_whisperx.py` transcribes, aligns words and writes one start per script line: `{"wordTimings":[{word,start,end}], "sentences":[...], "lineStarts":[...]}`, aligned from the recognized words against `--lines lines.json` (case, accents and punctuation ignored). whisperX is ~3× faster than mlx-whisper; pass `without_timestamps=False` or it drops the last sentence — the template always does. Feed `lineStarts` to `single_take.py --starts`; a payload with only ASR sentence starts is refused, because a line may contain two sentences or span two recognized ones.
 
 ## Gemini single take (hosted)
 

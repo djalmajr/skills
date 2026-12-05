@@ -39,7 +39,7 @@ FADE_OUT = 0.05
 
 def read_pcm(path: str, sr: int = DEFAULT_SR, ffmpeg: str = "ffmpeg") -> array.array:
     raw = subprocess.run(
-        [ffmpeg, "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", str(sr), "-"],
+        [ffmpeg, "-nostdin", "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", str(sr), "-"],
         capture_output=True,
     ).stdout
     if not raw:
@@ -171,7 +171,7 @@ def trim_segment(take: str, out: str, start: float, end: float, ffmpeg: str = "f
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     subprocess.run(
         [
-            ffmpeg, "-v", "error", "-y", "-i", take,
+            ffmpeg, "-nostdin", "-v", "error", "-y", "-i", take,
             "-af",
             f"atrim={start:.2f}:{end:.2f},asetpts=PTS-STARTPTS,"
             f"afade=t=in:d={FADE_IN},areverse,afade=t=in:d={FADE_OUT},areverse",
@@ -196,8 +196,21 @@ def load_lines(path: str) -> list[dict]:
 
 
 def starts_from_payload(payload, count: int) -> list[float]:
+    """One start per line: lineStarts from the aligner, or a numbered list.
+
+    ASR sentence starts are refused: their boundaries need not match the script
+    lines, and accepting them would cut the take at the wrong pause.
+    """
     if isinstance(payload, dict):
-        payload = payload.get("sentences") or payload.get("starts") or []
+        if "lineStarts" in payload:
+            payload = payload["lineStarts"] or []
+        elif "sentences" in payload or "starts" in payload:
+            raise SystemExit(
+                "payload carries ASR sentence starts, not one start per line; "
+                "rerun align_whisperx.py with --lines <lines.json>"
+            )
+        else:
+            payload = []
     if payload and isinstance(payload[0], dict):
         rows = sorted(payload, key=lambda row: row.get("n", 0))
         values = [float(row["start"]) for row in rows]
@@ -227,7 +240,7 @@ def request_starts(
     with tempfile.TemporaryDirectory(prefix="single-take-") as work:
         small = os.path.join(work, "take-16k.wav")
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", take, "-ac", "1", "-ar", "16000", small],
+            ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", take, "-ac", "1", "-ar", "16000", small],
             check=True,
         )
         with open(small, "rb") as handle:

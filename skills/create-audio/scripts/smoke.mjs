@@ -277,7 +277,8 @@ try:
 except SystemExit:
     pass
 
-# whisperX payload: wordTimings is exactly {word,start,end}; starts feed --starts.
+# whisperX payload: wordTimings is exactly {word,start,end}; lineStarts has
+# one start per script line, from the words and not from the ASR segments.
 aligned = [
     {"text": " Hello there. ", "start": 0.0, "end": 0.5, "words": [
         {"word": " Hello", "start": 0.0, "end": 0.2},
@@ -299,9 +300,93 @@ assert payload_w["sentences"] == [
     {"text": "Hello there.", "start": 0.0, "end": 0.5},
     {"text": "Second.", "start": 0.6, "end": 1.0},
 ], payload_w["sentences"]
-assert payload_w["starts"] == [0.0, 0.6], payload_w["starts"]
+assert "lineStarts" not in payload_w, payload_w
 assert payload_w["audioSeconds"] == 1.234, payload_w
 assert payload_w["text"] == "Hello there. Second."
+
+
+def line_payload(segments, texts, ids=None):
+    rows = [{"id": (ids or [])[i] if ids else f"l{i}", "text": text}
+            for i, text in enumerate(texts)]
+    return wx.build_payload("take.wav", "fixture", "en", 3.0, segments, rows)
+
+
+def words(*items):
+    rows = [{"word": word, "start": start, "end": start + 0.05}
+            for word, start in items]
+    return {"start": rows[0]["start"], "end": rows[-1]["end"], "words": rows}
+
+
+# Two script lines inside one ASR sentence: the second line starts at its word.
+payload = line_payload(
+    [{"text": "First idea. Second idea.", **words(
+        ("First", 0.0), ("idea.", 0.4), ("Second", 1.2), ("idea.", 1.6))}],
+    ["First idea.", "Second idea."],
+)
+assert payload["lineStarts"] == [0.0, 1.2], payload["lineStarts"]
+
+# One script line spanning two ASR sentences, and equal counts with shifted
+# boundaries: the second line starts at "First", not at the sentence start 1.4.
+payload = line_payload(
+    [{"text": "Intro. First idea.", **words(
+        ("Intro.", 0.0), ("First", 0.5), ("idea.", 0.8))},
+     {"text": "Second part.", **words(("Second", 1.4), ("part.", 1.7))},
+     {"text": "End.", **words(("End.", 2.2))}],
+    ["Intro.", "First idea. Second part.", "End."],
+)
+assert payload["lineStarts"] == [0.0, 0.5, 2.2], payload["lineStarts"]
+assert [row["start"] for row in payload["sentences"]] == [0.0, 1.4, 2.2]
+assert payload["lineStarts"] != [row["start"] for row in payload["sentences"]]
+assert st.starts_from_payload(payload, 3) == [0.0, 0.5, 2.2]
+
+payload = line_payload(
+    [{"text": "First idea.", **words(("First", 0.0), ("idea.", 0.4))},
+     {"text": "Second part.", **words(("Second", 1.4), ("part.", 1.7))}],
+    ["First idea. Second part."],
+)
+assert payload["lineStarts"] == [0.0], payload["lineStarts"]
+
+# Case, accents and punctuation do not affect the match.
+payload = line_payload(
+    [{"text": "Nao e facil", **words(
+        ("Não", 0.2), ("é", 0.5), ("fácil!", 0.8))}],
+    ["NÃO, é fácil."],
+)
+assert payload["lineStarts"] == [0.2], payload["lineStarts"]
+payload = line_payload(
+    [{"text": "Dont stop", **words(("Dont", 0.0), ("stop", 0.3))}],
+    ["Don't stop."],
+)
+assert payload["lineStarts"] == [0.0], payload["lineStarts"]
+
+# A repeated line that fits two places is ambiguous, not a guess.
+try:
+    line_payload(
+        [{"text": "Yes. Yes. Yes.", **words(
+            ("Yes.", 0.1), ("Yes.", 0.5), ("Yes.", 0.9))}],
+        ["Yes.", "Yes."],
+    )
+    raise AssertionError("ambiguous line starts were accepted")
+except SystemExit as err:
+    assert "ambiguous" in str(err) and "Yes." in str(err), err
+
+# A line with no recognized word fails by name.
+try:
+    line_payload(
+        [{"text": "Hello world.", **words(("Hello", 0.0), ("world.", 0.5))}],
+        ["Hello world.", "Goodbye moon."],
+    )
+    raise AssertionError("an unaligned line was accepted")
+except SystemExit as err:
+    assert "could not align" in str(err) and "Goodbye moon." in str(err), err
+
+# A payload with ASR sentence starts is refused by the splitter.
+try:
+    st.starts_from_payload(payload_w, 2)
+    raise AssertionError("ASR sentence starts were accepted as line starts")
+except SystemExit as err:
+    assert "align_whisperx.py" in str(err) and "--lines" in str(err), err
+
 
 print("PROBE OK")
 `
@@ -354,6 +439,42 @@ function checkSyntax() {
   }
 }
 
+// ffmpeg reads the terminal for interactive keys unless told not to; in a
+// background process group that read raises SIGTTIN and the pipeline freezes
+// in state T. Every ffmpeg call the skills ship must pass -nostdin.
+function checkFfmpegNostdin() {
+  const roots = [
+    join(REPO, "skills/create-video"),
+    join(REPO, "skills/create-audio"),
+  ]
+  const missing = []
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== "__pycache__") walk(path)
+        continue
+      }
+      if (!/\.(mjs|js|py)$/.test(entry.name)) continue
+      const text = readFileSync(path, "utf8")
+      const calls = [
+        ...text.matchAll(/\(\s*"ffmpeg"\s*,\s*\[([^\]]*)\]/g),
+        ...text.matchAll(/\[\s*(?:ffmpeg|"ffmpeg")\s*,([^\]]*)\]/g),
+      ]
+      for (const call of calls) {
+        if (call[1].includes("-nostdin")) continue
+        const line = text.slice(0, call.index).split("\n").length
+        missing.push(`${path.slice(REPO.length + 1)}:${line}`)
+      }
+    }
+  }
+  for (const root of roots) {
+    if (existsSync(root)) walk(root)
+  }
+  if (missing.length) throw new Error(`ffmpeg call without -nostdin: ${missing.join(", ")}`)
+  ok("invariant: every skill ffmpeg call uses -nostdin")
+}
+
 // Pure split/snap/padding and payload logic; synthetic audio, no network.
 function checkSingleTakeLogic() {
   const work = mkdtempSync(join(tmpdir(), "create-audio-take-"))
@@ -380,6 +501,7 @@ function checkAssemble() {
     const lines = JSON.parse(readFileSync(join(work, "lines.json"), "utf8")).lines
     for (const line of lines) {
       run("ffmpeg", [
+        "-nostdin",
         "-y",
         "-hide_banner",
         "-loglevel",
@@ -406,6 +528,7 @@ for (const [name, fn] of [
   ["contracts", checkContracts],
   ["privacy", checkPrivacy],
   ["syntax", checkSyntax],
+  ["nostdin", checkFfmpegNostdin],
   ["single-take", checkSingleTakeLogic],
   ["assemble", checkAssemble],
 ]) {

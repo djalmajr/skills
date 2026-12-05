@@ -19,7 +19,7 @@ A product lesson stays a screencast. Manim is titles, motion, promo, or a wrap a
 ## Motion (Manim, HyperFrames)
 
 - **Manim Community Edition (MIT):** the default for intro, promo, kinetic text, counters and diagrams. Copy `skills/create-video/templates/motion/manim/` into `tmp/video/<module>/`, install Manim in a local venv, edit `plan.json`, render silent, then mux the voice. Install, vertical geometry, fonts and timing: [references/manim.md](../../skills/create-video/references/manim.md).
-- **HyperFrames (Apache-2.0):** HTML/CSS + GSAP for paper-cutout/collage, illustrated explainers and kinetic captions. Requires Node >= 22.19. Copy `skills/create-video/templates/motion/hyperframes/`, `npm install`, edit `plan.json`, `node build.mjs`, then `npx hyperframes check .` and `npx hyperframes render . -f 30 --format mp4`; mux afterwards. GSAP is vendored locally (no CDN). Details: [references/hyperframes.md](../../skills/create-video/references/hyperframes.md).
+- **HyperFrames (Apache-2.0):** HTML/CSS + GSAP for paper-cutout/collage, illustrated explainers and kinetic captions. Requires Node >= 22.19. Copy `skills/create-video/templates/motion/hyperframes/`, `npm install` (GSAP comes from npm under its own license, copied into git-ignored `vendor/` by the build), edit `plan.json`, `node build.mjs`, then `npx hyperframes check .` and `npx hyperframes render . -f 30 --format mp4`; mux afterwards. Details: [references/hyperframes.md](../../skills/create-video/references/hyperframes.md).
 
 ```bash
 cd tmp/video/demo

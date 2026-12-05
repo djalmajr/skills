@@ -53,7 +53,7 @@ def check_segments(
                 raise SystemExit(f"missing segment {source}")
             small = os.path.join(work, f"{index}.wav")
             subprocess.run(
-                ["ffmpeg", "-v", "error", "-y", "-i", source, "-ac", "1", "-ar", "16000", small],
+                ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source, "-ac", "1", "-ar", "16000", small],
                 check=True,
             )
             with open(small, "rb") as handle:

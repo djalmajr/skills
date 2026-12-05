@@ -32,6 +32,7 @@ for (const line of cfg.lines) {
   if (breath > 0.05) {
     const sil = join(WORK, `breath-${line.id}.wav`)
     run("ffmpeg", [
+      "-nostdin",
       "-y",
       "-hide_banner",
       "-loglevel",
@@ -54,6 +55,7 @@ const norm = []
 for (let i = 0; i < parts.length; i++) {
   const out = join(WORK, `part-${String(i).padStart(2, "0")}.wav`)
   run("ffmpeg", [
+    "-nostdin",
     "-y",
     "-hide_banner",
     "-loglevel",
@@ -91,5 +93,5 @@ if (FORMAT === "mp3") {
 } else {
   args.push("-c:a", "pcm_s16le", OUT)
 }
-run("ffmpeg", args)
+run("ffmpeg", ["-nostdin", ...args])
 console.log(`DONE ${OUT}`)

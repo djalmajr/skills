@@ -54,8 +54,9 @@ const BGM = BGM_ARG
   : plan.bgm
     ? resolve(dirname(planPath), plan.bgm)
     : ""
-if (BGM && !existsSync(BGM)) throw new Error(`missing BGM ${BGM}`)
+// Whether music is on comes first: --no-bgm must not require a bed to exist.
 const useBed = Boolean(BGM) && args["no-bgm"] !== true
+if (useBed && !existsSync(BGM)) throw new Error(`missing BGM ${BGM}`)
 const CHROME = args.chrome ?? process.env.CHROME_BIN ?? findChrome()
 
 const HOOK = plan.hook ?? {}
@@ -69,7 +70,7 @@ mkdirSync(join(OUT, "cards"), { recursive: true })
 mkdirSync(join(OUT, ".html"), { recursive: true })
 
 function ff(argv, opts = {}) {
-  execFileSync("ffmpeg", ["-v", "error", "-y", ...argv], { stdio: "inherit", ...opts })
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...argv], { stdio: "inherit", ...opts })
 }
 function dur(file) {
   return Number(

@@ -119,15 +119,7 @@ class Motion(Scene):
             self.play(FadeOut(group, shift=UP * 0.2), run_time=0.25)
 
     def end_card(self) -> None:
-        parts = []
-        logo = END.get("logo")
-        if logo:
-            logo_path = Path(str(logo)).expanduser()
-            if logo_path.exists():
-                image = ImageMobject(str(logo_path))
-                image.scale_to_fit_height(1.9)
-                parts.append(image)
-        parts.append(
+        text_parts = [
             fit(
                 Text(
                     str(END.get("title") or "Start here"),
@@ -137,10 +129,10 @@ class Motion(Scene):
                     color=INK,
                 )
             )
-        )
+        ]
         subtitle = END.get("subtitle")
         if subtitle:
-            parts.append(
+            text_parts.append(
                 fit(
                     Text(
                         str(subtitle),
@@ -151,13 +143,35 @@ class Motion(Scene):
                     )
                 )
             )
+        text_group = VGroup(*text_parts).arrange(DOWN, buff=0.35)
 
-        group = VGroup(*parts).arrange(DOWN, buff=0.35).move_to(ORIGIN)
-        group.set_opacity(0).scale(0.9)
-        self.add(group)
-        self.play(
-            group.animate.set_opacity(1).scale(1 / 0.9),
-            run_time=0.5,
-            rate_func=ease_out_cubic,
-        )
+        # A PNG logo is an ImageMobject, not a VMobject: VGroup rejects it. A
+        # mixed Group holds the image and the text, and the image fades in with
+        # FadeIn because Group.set_opacity does not reach a raster member.
+        image = None
+        logo = END.get("logo")
+        if logo:
+            logo_path = Path(str(logo)).expanduser()
+            if logo_path.exists():
+                image = ImageMobject(str(logo_path))
+                image.scale_to_fit_height(1.9)
+
+        if image is None:
+            group = text_group.move_to(ORIGIN).set_opacity(0).scale(0.9)
+            self.add(group)
+            self.play(
+                group.animate.set_opacity(1).scale(1 / 0.9),
+                run_time=0.5,
+                rate_func=ease_out_cubic,
+            )
+        else:
+            group = Group(image, text_group).arrange(DOWN, buff=0.35).move_to(ORIGIN)
+            text_group.set_opacity(0).scale(0.9)
+            self.add(group)
+            self.play(
+                FadeIn(image, scale=0.9),
+                text_group.animate.set_opacity(1).scale(1 / 0.9),
+                run_time=0.5,
+                rate_func=ease_out_cubic,
+            )
         self.wait(END_HOLD)

@@ -6,6 +6,11 @@
  *
  * Always: package lint, syntax, assemble with synthetic media.
  * If Playwright resolves: also record a tiny fixture site.
+ *
+ * Env:
+ *   MANIM_BIN=/path/to/manim   render the Manim sample (default: manim on PATH)
+ *   SMOKE_MANIM_TIMEOUT_MS=N   kill a stuck Manim after N ms (default 300000)
+ *   HYPERFRAMES_RENDER=1 + HYPERFRAMES_BIN=/path/to/hyperframes.mjs  render it
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import {
@@ -57,7 +62,64 @@ function spawnWait(cmd, args, opts = {}) {
 }
 
 function ffmpeg(...args) {
-  run("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", ...args])
+  run("ffmpeg", ["-nostdin", "-y", "-hide_banner", "-loglevel", "error", ...args])
+}
+
+// Manim can print its traceback and then stay alive (threads waiting on a
+// lock), so a plain execFileSync hangs the whole smoke. Run it as the leader of
+// its own process group and kill that group when the deadline passes; Manim's
+// own workers and ffmpeg helpers die with it. stdin is ignored: ffmpeg reads
+// the terminal for keys, and that read raises SIGTTIN in a background group.
+function runDeadline(cmd, args, { cwd, timeoutMs, label }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      stdio: ["ignore", "inherit", "inherit"],
+      detached: true,
+    })
+    let settled = false
+    let timedOut = false
+    let forceTimer
+    const settle = (err) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearTimeout(forceTimer)
+      if (err) reject(err)
+      else resolve()
+    }
+    const timer = setTimeout(() => {
+      timedOut = true
+      try {
+        process.kill(-child.pid, "SIGKILL")
+      } catch {
+        /* the group is already gone; the exit event settles it */
+      }
+      forceTimer = setTimeout(() => {
+        child.unref()
+        settle(new Error(`${label} timed out after ${timeoutMs} ms and ignored SIGKILL`))
+      }, 10_000)
+    }, timeoutMs)
+    child.on("error", (err) => settle(err))
+    child.on("exit", (code, signal) => {
+      if (timedOut) {
+        settle(new Error(`${label} timed out after ${timeoutMs} ms`))
+        return
+      }
+      if (code === 0) settle()
+      else settle(new Error(`${label} exited ${code ?? signal}`))
+    })
+  })
+}
+
+function manimTimeoutMs() {
+  const raw = process.env.SMOKE_MANIM_TIMEOUT_MS
+  if (raw === undefined || raw === "") return 300_000
+  const ms = Number(raw)
+  if (!Number.isFinite(ms) || ms <= 0) {
+    throw new Error(`SMOKE_MANIM_TIMEOUT_MS must be a positive number, got ${raw}`)
+  }
+  return ms
 }
 
 function probe(path, entries) {
@@ -113,7 +175,7 @@ function checkPackage() {
     "templates/motion/hyperframes/index.html",
     "templates/motion/hyperframes/package.json",
     "templates/motion/hyperframes/plan.json",
-    "templates/motion/hyperframes/vendor/gsap.min.js",
+    "templates/motion/hyperframes/.gitignore",
     "templates/presets/narrated-demo-9x16/record.mjs",
     "templates/presets/narrated-demo-9x16/render.mjs",
     "templates/presets/narrated-demo-9x16/scenario.example.mjs",
@@ -211,7 +273,7 @@ async function checkPreset() {
   ok("preset: renderer invariants")
 }
 
-function checkMotion() {
+async function checkMotion() {
   const scene = readFileSync(join(MOTION, "manim/scene.py"), "utf8")
   const manimInvariants = [
     [/config\.pixel_width = 1080/, "vertical width"],
@@ -231,6 +293,16 @@ function checkMotion() {
   }
   if (/MathTex|(?<!import )\bTex\(/.test(scene)) {
     throw new Error("manim scene must not require LaTeX")
+  }
+  // A PNG logo is an ImageMobject, not a VMobject; VGroup would raise at render.
+  if (/VGroup\([^)]*\bimage\b/.test(scene) || /VGroup\(\*parts\)/.test(scene)) {
+    throw new Error("manim scene puts the raster logo in a VGroup")
+  }
+  if (!/Group\(\s*image\s*,\s*text_group\s*\)/.test(scene)) {
+    throw new Error("manim scene must group the logo and text in a Group")
+  }
+  if (!/FadeIn\(\s*image\b/.test(scene)) {
+    throw new Error("manim scene must fade the raster logo in with FadeIn")
   }
 
   const plan = JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
@@ -293,51 +365,89 @@ function checkMotion() {
       throw new Error(`hyperframes composition has unbalanced ${open}/${close}`)
     }
   }
-  const gsap = readFileSync(join(HF, "vendor/gsap.min.js"), "utf8")
-  if (!gsap.slice(0, 300).includes("GSAP 3.15.1")) {
-    throw new Error("vendor/gsap.min.js is not GSAP 3.15.1")
+  if (!/^vendor\/$/m.test(readFileSync(join(HF, ".gitignore"), "utf8"))) {
+    throw new Error("hyperframes .gitignore must ignore vendor/")
+  }
+  // GSAP is not redistributed. A local `npm install && node build.mjs` creates
+  // vendor/gsap.min.js (git-ignored), so check git: it may exist, but must not
+  // stay tracked. A deletion pending in the worktree is the state before the
+  // commit that removes it.
+  const vendorRel = "skills/create-video/templates/motion/hyperframes/vendor/gsap.min.js"
+  const tracked = spawnSync("git", ["-C", REPO, "ls-files", "--", vendorRel], {
+    encoding: "utf8",
+  })
+  const pending = spawnSync("git", ["-C", REPO, "ls-files", "--deleted", "--", vendorRel], {
+    encoding: "utf8",
+  })
+  if (tracked.status !== 0) {
+    console.log("skip  motion: no git checkout to verify vendor/gsap.min.js is untracked")
+  } else if (tracked.stdout.trim() && !(pending.status === 0 && pending.stdout.trim())) {
+    throw new Error("vendor/gsap.min.js is still committed; delete it and build it from npm")
   }
   ok("motion: hyperframes composition + plan")
 
   // Rebuild from plan.json in a temp dir and prove the committed index.html is
-  // in sync. The build copies GSAP only when vendor/ is empty; vendor is copied
-  // here so the check needs no node_modules and no network.
+  // in sync. The build copies GSAP from the installed package, so a stub under
+  // node_modules/gsap/dist/ stands in for the pin (index.html never embeds it).
   const buildWork = mkdtempSync(join(tmpdir(), "create-video-hf-build-"))
   try {
     copyFileSync(join(HF, "build.mjs"), join(buildWork, "build.mjs"))
     copyFileSync(join(HF, "plan.json"), join(buildWork, "plan.json"))
-    mkdirSync(join(buildWork, "vendor"))
-    copyFileSync(join(HF, "vendor/gsap.min.js"), join(buildWork, "vendor/gsap.min.js"))
+    mkdirSync(join(buildWork, "node_modules/gsap/dist"), { recursive: true })
+    writeFileSync(
+      join(buildWork, "node_modules/gsap/dist/gsap.min.js"),
+      "/* GSAP 3.15.1 stub for the offline build check */\n"
+    )
     run("node", ["build.mjs"], { cwd: buildWork, stdio: "inherit" })
+    if (!existsSync(join(buildWork, "vendor/gsap.min.js"))) {
+      throw new Error("build.mjs did not copy gsap into vendor/")
+    }
     const generated = readFileSync(join(buildWork, "index.html"), "utf8")
     if (generated !== hfHtml) {
       throw new Error("index.html is stale; run node build.mjs in the template")
     }
     ok("motion: hyperframes build matches plan")
+
+    // No gsap installed: a clear failure, never a silent vendored fallback.
+    rmSync(join(buildWork, "node_modules"), { recursive: true, force: true })
+    rmSync(join(buildWork, "vendor"), { recursive: true, force: true })
+    const missing = spawnSync("node", ["build.mjs"], { cwd: buildWork, encoding: "utf8" })
+    if (missing.status === 0 || !/gsap is not installed/.test(missing.stderr ?? "")) {
+      throw new Error(`build.mjs accepted a missing gsap: ${missing.stderr?.slice(-300)}`)
+    }
+    ok("motion: hyperframes build requires gsap from npm")
   } finally {
     rmSync(buildWork, { recursive: true, force: true })
   }
 
   const manim = process.env.MANIM_BIN ?? "manim"
-  const version = spawnSync(manim, ["--version"], { encoding: "utf8" })
+  const version = spawnSync(manim, ["--version"], { encoding: "utf8", timeout: 30_000 })
   if (version.status !== 0) {
     console.log("skip  motion-render: Manim not on PATH (set MANIM_BIN to render the sample)")
   } else {
+    const timeoutMs = manimTimeoutMs()
     const work = mkdtempSync(join(tmpdir(), "create-video-manim-"))
     try {
       copyFileSync(join(MOTION, "manim/scene.py"), join(work, "scene.py"))
       const short = JSON.parse(readFileSync(join(MOTION, "manim/plan.example.json"), "utf8"))
       short.kinetic = short.kinetic.slice(0, 1)
       short.duration = { title: 0.3, kinetic: 0.2, endCard: 0.3 }
+      // A real PNG logo exercises the ImageMobject + Group end card.
+      const logo = join(work, "logo.png")
+      ffmpeg(
+        "-f", "lavfi", "-i", "color=c=0x2563EB:s=120x120",
+        "-frames:v", "1", logo
+      )
+      short.endCard = { ...(short.endCard ?? {}), logo }
       writeFileSync(join(work, "plan.json"), JSON.stringify(short))
-      run(
+      await runDeadline(
         manim,
         [
           "-v", "WARNING", "--format", "mp4", "--resolution", "1080,1920",
           "--frame_rate", "30", "--disable_caching", "--media_dir", join(work, "media"),
           "-o", "smoke", join(work, "scene.py"), "Motion",
         ],
-        { cwd: work, stdio: "inherit" }
+        { cwd: work, timeoutMs, label: `Manim (timeout ${timeoutMs} ms)` }
       )
       const mp4 = join(work, "media/videos/scene/1920p30/smoke.mp4")
       const size = probe(mp4, "stream=width,height")
@@ -364,6 +474,11 @@ function checkMotion() {
     console.log("skip  motion-render: HYPERFRAMES_BIN not set or missing")
     return
   }
+  const gsapInstalled = join(HF, "node_modules/gsap/dist/gsap.min.js")
+  if (!existsSync(gsapInstalled)) {
+    console.log("skip  motion-render: gsap is not installed in the template (npm install)")
+    return
+  }
   const [major, minor] = process.versions.node.split(".").map(Number)
   if (major < 22 || (major === 22 && minor < 19)) {
     console.log(`skip  motion-render: HyperFrames needs Node >= 22.19 (have ${process.versions.node})`)
@@ -373,8 +488,8 @@ function checkMotion() {
   try {
     copyFileSync(join(HF, "build.mjs"), join(hfWork, "build.mjs"))
     copyFileSync(join(HF, "package.json"), join(hfWork, "package.json"))
-    mkdirSync(join(hfWork, "vendor"))
-    copyFileSync(join(HF, "vendor/gsap.min.js"), join(hfWork, "vendor/gsap.min.js"))
+    mkdirSync(join(hfWork, "node_modules/gsap/dist"), { recursive: true })
+    copyFileSync(gsapInstalled, join(hfWork, "node_modules/gsap/dist/gsap.min.js"))
     const short = JSON.parse(JSON.stringify(hfPlan))
     short.kinetic = short.kinetic.slice(0, 1)
     short.duration = { title: 0.5, kinetic: 0.4, endCard: 0.5 }
@@ -449,8 +564,8 @@ function checkChromeLaunches() {
 }
 
 function checkPrivacy() {
-  // The vendored GSAP file carries its upstream license email; it is not a
-  // project secret and must stay byte-identical to the published package.
+  // A locally built vendor/gsap.min.js carries its upstream license email; it
+  // is not a project secret and is git-ignored, but a dev may have built it.
   const skip = new Set([
     "scripts/smoke.mjs",
     "templates/motion/hyperframes/vendor/gsap.min.js",
@@ -522,6 +637,42 @@ function checkSyntax() {
     throw new Error("assemble.mjs looks like it speeds up video")
   }
   ok("invariant: assemble never speeds up video")
+}
+
+// ffmpeg reads the terminal for interactive keys unless told not to; in a
+// background process group that read raises SIGTTIN and the pipeline freezes
+// in state T. Every ffmpeg call the skills ship must pass -nostdin.
+function checkFfmpegNostdin() {
+  const roots = [
+    join(REPO, "skills/create-video"),
+    join(REPO, "skills/create-audio"),
+  ]
+  const missing = []
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== "__pycache__") walk(path)
+        continue
+      }
+      if (!/\.(mjs|js|py)$/.test(entry.name)) continue
+      const text = readFileSync(path, "utf8")
+      const calls = [
+        ...text.matchAll(/\(\s*"ffmpeg"\s*,\s*\[([^\]]*)\]/g),
+        ...text.matchAll(/\[\s*(?:ffmpeg|"ffmpeg")\s*,([^\]]*)\]/g),
+      ]
+      for (const call of calls) {
+        if (call[1].includes("-nostdin")) continue
+        const line = text.slice(0, call.index).split("\n").length
+        missing.push(`${path.slice(REPO.length + 1)}:${line}`)
+      }
+    }
+  }
+  for (const root of roots) {
+    if (existsSync(root)) walk(root)
+  }
+  if (missing.length) throw new Error(`ffmpeg call without -nostdin: ${missing.join(", ")}`)
+  ok("invariant: every skill ffmpeg call uses -nostdin")
 }
 
 // ── 2. Synthetic assemble ───────────────────────────────────────────────
@@ -735,6 +886,18 @@ function checkPresetRender() {
     }
     ok("preset: missing BGM throws")
 
+    // --no-bgm is decided before the bed path: a missing bed must not abort.
+    run(
+      "node",
+      [join(PRESET, "render.mjs"), ...baseArgs.slice(0, 3),
+        `--out=${join(work, "out-nobgm-missing")}`,
+        `--bgm=${join(work, "missing.wav")}`, "--no-bgm", ...baseArgs.slice(3)],
+      { stdio: "inherit", env }
+    )
+    assertMp4(join(work, "out-nobgm-missing/01-demo.mp4"), { minSec: 4, maxSec: 15 })
+    assertMp4(join(work, "out-nobgm-missing/complete.mp4"), { minSec: 6, maxSec: 25 })
+    ok("preset: --no-bgm ignores a missing bed")
+
     run("node", [join(PRESET, "render.mjs"), ...baseArgs, `--out=${join(work, "out")}`, `--bgm=${join(work, "music.wav")}`], {
       stdio: "inherit",
       env,
@@ -814,6 +977,23 @@ function writeTeaserFixture(work) {
   )
 }
 
+function writeExampleTeaserRaw(work) {
+  // Clips named by plan.example.json; one still repeated for 20 s each so the
+  // example's 4–16 s cuts land inside the source.
+  const raw = join(work, "example-raw")
+  mkdirSync(raw, { recursive: true })
+  for (const id of ["01-overview", "02-report"]) {
+    ffmpeg(
+      "-f", "lavfi", "-i", "color=c=0x1e293b:s=810x1440",
+      "-frames:v", "1", join(raw, `${id}.png`)
+    )
+    writeFileSync(
+      join(raw, `${id}.ffconcat`),
+      `ffconcat version 1.0\nfile '${id}.png'\nduration 20\nfile '${id}.png'\n`
+    )
+  }
+}
+
 function checkTeaserRender() {
   const work = mkdtempSync(join(tmpdir(), "create-video-teaser-"))
   try {
@@ -868,6 +1048,39 @@ function checkTeaserRender() {
       throw new Error(`render.mjs accepted a missing BGM: ${missing.stderr?.slice(-300)}`)
     }
     ok("teaser: missing BGM throws")
+
+    // The shipped example plan names music/bed.mp3, which is not bundled: with
+    // --no-bgm it must render; without the flag it must still fail clearly.
+    writeExampleTeaserRaw(work)
+    const exampleArgs = [
+      `--plan=${join(TEASER, "plan.example.json")}`,
+      `--raw=${join(work, "example-raw")}`,
+      `--vo=${join(work, "vo")}`,
+      "--brand=#1e293b",
+      `--chrome=${chrome}`,
+    ]
+    const absentBed = spawnSync(
+      "node",
+      [join(TEASER, "render.mjs"), ...exampleArgs, `--out=${join(work, "example-missing")}`],
+      { encoding: "utf8", env }
+    )
+    if (absentBed.status === 0 || !/missing BGM/.test(absentBed.stderr ?? "")) {
+      throw new Error(
+        `reveal without --no-bgm accepted an absent bed: ${absentBed.stderr?.slice(-300)}`
+      )
+    }
+    ok("teaser: example plan without --no-bgm rejects the absent bed")
+
+    run(
+      "node",
+      [join(TEASER, "render.mjs"), ...exampleArgs, "--no-bgm", `--out=${join(work, "example-nobgm")}`],
+      { stdio: "inherit", env }
+    )
+    const exampleSeconds = assertMp4(join(work, "example-nobgm/teaser.mp4"), {
+      minSec: 10,
+      maxSec: 30,
+    })
+    ok(`teaser: example plan renders with --no-bgm (${exampleSeconds.toFixed(1)}s)`)
 
     run("node", [join(TEASER, "render.mjs"), ...base, `--out=${join(work, "out")}`, `--bgm=${join(work, "music.wav")}`], {
       stdio: "inherit",
@@ -1028,6 +1241,7 @@ async function main() {
     ["chrome", checkChromeLaunches],
     ["privacy", checkPrivacy],
     ["syntax", checkSyntax],
+    ["nostdin", checkFfmpegNostdin],
     ["assemble", checkAssemble],
   ]) {
     try {
@@ -1056,7 +1270,7 @@ async function main() {
   }
 
   try {
-    checkMotion()
+    await checkMotion()
   } catch (err) {
     fail("motion", err)
   }

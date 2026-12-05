@@ -4,9 +4,10 @@
  *
  *   node build.mjs
  *
- * Reads plan.json, writes index.html, and makes sure vendor/gsap.min.js exists
- * (copied from node_modules/gsap on the first build). No CDN and no network:
- * every asset is local and relative, so the render is offline and reproducible.
+ * Reads plan.json, writes index.html, and copies vendor/gsap.min.js from the
+ * installed gsap package. No CDN and no network: every asset is local and
+ * relative, so the render is offline and reproducible. GSAP is not committed
+ * (see references/hyperframes.md): run npm install before the build.
  *
  * The composition is a paused GSAP timeline registered in
  * window.__timelines["main"]. HyperFrames seeks that timeline frame by frame,
@@ -80,20 +81,18 @@ function copyAsset(value, folder) {
   return `assets/${folder}/${name}`
 }
 
-// GSAP is vendored: the composition never reaches a CDN. If the package is
-// installed, the first build copies the file; commit vendor/gsap.min.js so a
-// fresh clone renders without node_modules.
+// GSAP is installed from npm, never committed: the composition must stay
+// offline, so every build copies the pinned package into vendor/ (git-ignored).
+// The file is under the GSAP Standard License, which is not redistributed here.
 const VENDOR = join(ROOT, "vendor", "gsap.min.js")
-if (!existsSync(VENDOR)) {
-  const installed = join(ROOT, "node_modules", "gsap", "dist", "gsap.min.js")
-  if (!existsSync(installed)) {
-    throw new Error(
-      "missing vendor/gsap.min.js; run npm install (or copy node_modules/gsap/dist/gsap.min.js into vendor/)"
-    )
-  }
-  mkdirSync(dirname(VENDOR), { recursive: true })
-  copyFileSync(installed, VENDOR)
+const installed = join(ROOT, "node_modules", "gsap", "dist", "gsap.min.js")
+if (!existsSync(installed)) {
+  throw new Error(
+    "gsap is not installed; run npm install in this template (package.json pins gsap) before node build.mjs"
+  )
 }
+mkdirSync(dirname(VENDOR), { recursive: true })
+copyFileSync(installed, VENDOR)
 
 const fontSrc = copyAsset(PLAN.fontFile, "fonts")
 const fontExt = extname(fontSrc).toLowerCase()

@@ -18,7 +18,7 @@ Keep the engine inside the module, not in the global Python:
 
 ```bash
 python3.12 -m venv tmp/video/<module>/.venv
-tmp/video/<module>/.venv/bin/pip install manim==0.19.0
+tmp/video/<module>/.venv/bin/pip install manim==0.19.0 "pillow<12"
 tmp/video/<module>/.venv/bin/manim --version
 ```
 
@@ -90,7 +90,9 @@ must render the same on another machine.
 
 Simple logos can be redrawn with `RoundedRectangle`/`Circle`/`Line`: Manim's
 SVG loader ignores `<mask>`, so a masked SVG loses its cut-outs. A PNG logo is
-also fine via `ImageMobject`.
+also fine via `ImageMobject`, but it is not a `VMobject`: group it with the text
+in a `Group`, never a `VGroup` (which raises `TypeError`), and fade the image in
+with `FadeIn` because `Group.set_opacity` does not reach a raster member.
 
 ## Timing the scene to the voice
 
@@ -102,7 +104,7 @@ also fine via `ImageMobject`.
    picture to fit:
 
 ```bash
-ffmpeg -y -i media/videos/scene/1920p30/motion.mp4 -i vo/take.wav \
+ffmpeg -nostdin -y -i media/videos/scene/1920p30/motion.mp4 -i vo/take.wav \
   -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest out.mp4
 ```
 
@@ -130,6 +132,9 @@ deterministic.
 
 ## Gotchas
 
+* Pin Pillow below 12 with Manim 0.19.0: Pillow 13 breaks `ImageMobject` with
+  `ValueError: Invalid mode for data type` from `Image.fromarray` (the raster
+  logo path), while the same venv renders it with `pillow==11.3.0`.
 * `Text()` is not LaTeX: no `$...$`; use `MarkupText` for inline styling.
 * Counters need `ValueTracker` + `always_redraw`, not a per-frame rebuild.
 * `config` is module-level state: set it before the first `Scene`.

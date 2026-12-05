@@ -53,7 +53,9 @@ const VO = resolve(args.vo ?? process.env.VO_DIR ?? "vo")
 const OUT = resolve(args.out ?? process.env.OUT_DIR ?? "out")
 const BGM_ARG = args.bgm ?? process.env.BGM
 const BGM = BGM_ARG ? resolve(BGM_ARG) : ""
-if (BGM && !existsSync(BGM)) throw new Error(`missing BGM ${BGM}`)
+// Whether music is on comes first: --no-bgm must not require a bed to exist.
+const useBed = Boolean(BGM) && args["no-bgm"] !== true
+if (useBed && !existsSync(BGM)) throw new Error(`missing BGM ${BGM}`)
 const BED = args.bed ?? process.env.BED_DB ?? "-18dB"
 const BRAND = args.brand ?? process.env.BRAND_COLOR ?? "#005BC7"
 const LOGO = args.logo ?? process.env.LOGO ?? ""
@@ -80,7 +82,7 @@ mkdirSync(join(OUT, "parts"), { recursive: true })
 mkdirSync(join(OUT, ".html"), { recursive: true })
 
 function ff(args, opts = {}) {
-  execFileSync("ffmpeg", ["-v", "error", "-y", ...args], { stdio: "inherit", ...opts })
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...args], { stdio: "inherit", ...opts })
 }
 function dur(file) {
   return Number(
@@ -238,7 +240,6 @@ function concat(seq, file) {
 function mux(video, list, file) {
   const D = dur(video)
   const inputs = ["-i", video]
-  const useBed = BGM && existsSync(BGM) && args["no-bgm"] !== true
   if (useBed) inputs.push("-stream_loop", "-1", "-i", BGM)
   const firstVo = useBed ? 2 : 1
   const parts = list.map((cue, i) => {

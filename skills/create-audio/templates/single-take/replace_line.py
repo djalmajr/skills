@@ -32,7 +32,7 @@ def measure_lufs(path: str, ffmpeg: str = "ffmpeg") -> float:
     """Integrated loudness of a file, in LUFS."""
     result = subprocess.run(
         [
-            ffmpeg, "-hide_banner", "-nostats", "-i", path,
+            ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-i", path,
             "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
             "-f", "null", "-",
         ],
@@ -63,7 +63,7 @@ def apply_gain(path: str, gain_db: float, ffmpeg: str = "ffmpeg") -> None:
         return
     temp = f"{path}.gain.wav"
     subprocess.run(
-        [ffmpeg, "-v", "error", "-y", "-i", path, "-af", f"volume={gain_db:.2f}dB", temp],
+        [ffmpeg, "-nostdin", "-v", "error", "-y", "-i", path, "-af", f"volume={gain_db:.2f}dB", temp],
         check=True,
     )
     os.replace(temp, path)

@@ -60,7 +60,7 @@ def resample_48k(native: str, out: str, ffmpeg: str = "ffmpeg") -> None:
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [
-            ffmpeg, "-v", "error", "-y", "-i", native,
+            ffmpeg, "-nostdin", "-v", "error", "-y", "-i", native,
             "-ar", str(DEFAULT_SR), "-ac", "1", "-c:a", "pcm_s16le", out,
         ],
         check=True,

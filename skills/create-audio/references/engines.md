@@ -79,16 +79,17 @@ wav = model.generate(
 ```
 
 The template resamples the native 48 kHz output to mono s16 and writes the take
-`single_take.py` expects. Sentence starts for the splitter come from whisperX
-below; the splitter's DP picks the real pause nearest each start.
+`single_take.py` expects. Line starts for the splitter come from whisperX below;
+the splitter's DP picks the real pause nearest each start.
 
 ## Word timings — whisperX recommended
 
 [templates/single-take/align_whisperx.py](../templates/single-take/align_whisperx.py)
-transcribes and aligns in one run:
+transcribes, aligns words and writes one start per script line:
 
 ```bash
-python3 align_whisperx.py takes/whole.wav takes/whole.words.json --language pt
+python3 align_whisperx.py takes/whole.wav takes/whole.words.json \
+    --lines lines.json --language pt
 ```
 
 ```python
@@ -102,8 +103,13 @@ model = whisperx.load_model(model_name, device="cpu", compute_type="int8",
   the tail sentence.
 * **3× faster than mlx-whisper** on the bench: 13.7 s vs 43.3 s for 18.5 s of
   audio; mean word-start difference 0.148 s (max 0.444 s).
-* Output: `{"wordTimings":[{"word","start","end"}], "sentences":[...], "starts":[...]}`.
-  Pass `--starts takes/whole.words.json` to `single_take.py`.
+* Output: `{"wordTimings":[{"word","start","end"}], "sentences":[...], "lineStarts":[...]}`.
+  `lineStarts` has one entry per line of `--lines` (the file `single_take.py
+  --lines` uses), aligned against the recognized words; pass
+  `--starts takes/whole.words.json` to `single_take.py`. Without `--lines` the
+  aligner omits `lineStarts` and the splitter refuses ASR sentence starts: a
+  line can contain two sentences or span two recognized sentences, so the
+  segment boundaries need not match the script.
 * The silero VAD downloads via `torch.hub`; when the network blocks it, run with
   a single-segment VAD for clips under 30 s (the bench did), or pre-fetch the
   model.

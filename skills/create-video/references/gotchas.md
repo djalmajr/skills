@@ -19,6 +19,7 @@ Voice pitfalls live in `/create-audio`. This page is picture + mux only.
 | BGM bed 0.11 + duck ratio 8 | Bed inaudible, then vanishes. | Bed ~0.22, ratio ~4, mix ~0.85. |
 | Acting before hydration | Missed clicks. | Wait for the app ready selector. Re-inject cursor on navigate. |
 | Chrome leaves `X/com.google.Chrome.code_sign_clone` folders | Branded Chrome clones its app on every launch; the clone is removed only on a clean exit, so a killed/crashed Chrome leaves it until the next boot. | Launch with `--disable-features=MacAppCodeSignClone` (see below). |
+| ffmpeg in a background job | ffmpeg reads the terminal for keys, gets SIGTTIN and the pipeline freezes in state `T`. | Pass `-nostdin` to every ffmpeg call (the smoke enforces it). |
 
 ## Chrome code-sign clones
 

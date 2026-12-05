@@ -93,17 +93,21 @@ window.__timelines["main"] = tl
 - End the timeline exactly at `data-duration`; do not let a stale `repeat: -1`
   or open-ended tween run past it.
 
-## Vendored GSAP and fonts
+## GSAP from npm (not redistributed) and fonts
 
-No CDN: the template keeps `vendor/gsap.min.js` and the HTML loads
-`<script src="vendor/gsap.min.js">`. The file is 73 KB and carries the GSAP
-3.15.1 license header (© GreenSock, https://gsap.com/standard-license).
+No CDN: the HTML loads `vendor/gsap.min.js`, and `node build.mjs` copies it
+from the pinned `node_modules/gsap/dist/gsap.min.js` on every build. GSAP
+3.15.1 is distributed under the proprietary GSAP Standard License
+(<https://gsap.com/standard-license>, the no-charge terms), not MIT; this skill
+installs it from npm at build time and does not redistribute the file. `vendor/`
+is git-ignored. The build fails with a clear message when gsap is not installed,
+so run `npm install` first.
 
-- `node build.mjs` copies `node_modules/gsap/dist/gsap.min.js` into `vendor/`
-  when the file is missing (so a fresh install needs one build), and copies an
-  optional `fontFile`/logo into `assets/`.
-- Do not commit `node_modules/`; do commit `vendor/gsap.min.js` and the
-  generated `index.html` so the project renders offline after `npm install`.
+- `node build.mjs` copies the installed `gsap.min.js` into `vendor/` and copies
+  an optional `fontFile`/logo into `assets/`.
+- Do not commit `node_modules/` or `vendor/`; do commit the generated
+  `index.html` so the composition itself stays in review. A fresh clone runs
+  `npm install` and `node build.mjs` before rendering.
 - With a local font, `font-family` becomes `"PlanFont", <plan.font>`; without
   one, the CSS stack in `plan.font` is used.
 
@@ -184,6 +188,7 @@ Community: ~96k GitHub stars, release v0.10.15 on 2026-12-04, commits daily.
 - Do not animate `top`/`left`; `check` reports them and the frame can jump.
 - A CSS animation that is not in the GSAP timeline will not be seeked and will
   smear across frames.
-- Keep `vendor/gsap.min.js`; a CDN URL breaks offline renders and adds a
-  network dependency to every capture.
+- Keep the vendored file out of git; a CDN URL breaks offline renders and adds a
+  network dependency to every capture. `node build.mjs` recreates
+  `vendor/gsap.min.js` from the installed package.
 - `check` writes `.hyperframes/` artifacts; keep that directory out of git.

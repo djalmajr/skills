@@ -89,7 +89,7 @@ Follow the chosen engine in [references/engines.md](references/engines.md).
      --ref-text "Proof sentence." --lines lines.json --out takes/whole.wav
    ```
 
-3. Get word timings and sentence starts with [templates/single-take/align_whisperx.py](templates/single-take/align_whisperx.py).
+3. Get word timings and one start per script line with [templates/single-take/align_whisperx.py](templates/single-take/align_whisperx.py): pass the same `--lines lines.json` the splitter reads.
 4. Split at real pauses with [templates/single-take/single_take.py](templates/single-take/single_take.py): `--take takes/whole.wav --starts takes/whole.words.json` (no Gemini model/voice flags). The same `wordTimings` drive captions and cuts.
 
 **Local per-line clone (VoxCPM2 or CosyVoice3):** clone every line with [templates/generate-vo.py](templates/generate-vo.py) or CosyVoice3, then listen: ref vs clone of the proof line, then the full set. Do not blame VoxCPM/CosyVoice for a duck/nasal set if the ref already sounds like that.
