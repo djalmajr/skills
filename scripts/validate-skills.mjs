@@ -132,9 +132,32 @@ export function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-// The repository URL as a whole token: a longer name or path suffix
-// (skills-evil, skills2, skills.md, skills/../other) must not pass.
-const REPO_URL_TOKEN = new RegExp(`${escapeRegExp(REPO_URL)}(?![\\w-])(?!\\.\\w)(?!\\/.)`)
+// The repository URL as a whole token: it starts at a line start, after
+// whitespace, "(" or "<", and ends at whitespace, ",.;:)>" or the end. A longer
+// name or path suffix (skills-evil, skills2, skills.md, skills/../other) and a
+// URL embedded in another one (?next=..., /https://..., &https://...) must not
+// pass.
+const REPO_URL_TOKEN = new RegExp(
+  `(?:^|(?<=[\\s(<]))${escapeRegExp(REPO_URL)}(?![\\w-])(?!\\.\\w)(?!\\/.)(?=[\\s,.;:)>]|$)`,
+  "m",
+)
+
+const MARKDOWN_LINK = /\[([^\]\n]*)\]\(([^)\n]*)\)/g
+
+// Whether the section references the repository URL: as a bare token or as a
+// Markdown link destination. A link whose text shows the URL but points
+// elsewhere is reported as a wrong destination instead of counting.
+export function repoUrlReference(text) {
+  let linked = false
+  let wrong = null
+  for (const [, label, destination] of text.matchAll(MARKDOWN_LINK)) {
+    const target = destination.trim()
+    if (target === REPO_URL) linked = true
+    else if (wrong === null && label.includes(REPO_URL)) wrong = target
+  }
+  if (wrong !== null) return { wrong }
+  return { ok: linked || REPO_URL_TOKEN.test(text) }
+}
 
 export function validate(root) {
   const errors = []
@@ -169,7 +192,13 @@ export function validate(root) {
     const improving = sectionProse(text, "Improving this skill")
     if (improving === null) err(where, "missing ## Improving this skill section")
     else {
-      if (!REPO_URL_TOKEN.test(improving))
+      const reference = repoUrlReference(improving)
+      if (reference.wrong !== undefined)
+        err(
+          where,
+          `Improving this skill section links ${REPO_URL} to ${reference.wrong}, which is not the repository URL`,
+        )
+      else if (!reference.ok)
         err(where, `Improving this skill section does not point at ${REPO_URL}`)
       if (!new RegExp(`\`skills/${escapeRegExp(name)}/\``).test(improving))
         err(where, `Improving this skill section does not name skills/${name}/`)

@@ -222,6 +222,66 @@ test("the URL host dots are literal, not any character", () => {
   }
 })
 
+test("the repository URL must not be embedded in another URL", () => {
+  for (const prefix of [
+    "https://evil.example/?next=",
+    "https://evil.example/",
+    "https://evil.example?",
+    "https://evil.example/?a=1&",
+  ]) {
+    write(
+      "skills/plan-goal/SKILL.md",
+      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained at ${prefix}https://github.com/djalmajr/skills, in \`skills/plan-goal/\`.\n`,
+    )
+    assert.deepEqual(
+      validate(root),
+      ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"],
+      `prefix ${JSON.stringify(prefix)} must be rejected`,
+    )
+  }
+})
+
+test("a bare URL counts at a line start, after ( and inside <>", () => {
+  for (const body of [
+    "https://github.com/djalmajr/skills, in `skills/plan-goal/`.",
+    "See (https://github.com/djalmajr/skills) for `skills/plan-goal/`.",
+    "See <https://github.com/djalmajr/skills> for `skills/plan-goal/`.",
+  ]) {
+    write(
+      "skills/plan-goal/SKILL.md",
+      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\n${body}\n`,
+    )
+    assert.deepEqual(validate(root), [], `body ${JSON.stringify(body)} must be accepted`)
+  }
+})
+
+test("a link whose text is the URL but whose destination is elsewhere is rejected", () => {
+  for (const destination of [
+    "https://evil.example",
+    "https://github.com/djalmajr/skills-evil",
+  ]) {
+    write(
+      "skills/plan-goal/SKILL.md",
+      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nThis skill is maintained at https://github.com/djalmajr/skills, in \`skills/plan-goal/\`.\n\nSee [https://github.com/djalmajr/skills](${destination}).\n`,
+    )
+    assert.deepEqual(
+      validate(root),
+      [
+        `skills/plan-goal/SKILL.md: Improving this skill section links https://github.com/djalmajr/skills to ${destination}, which is not the repository URL`,
+      ],
+      `destination ${JSON.stringify(destination)} must be named`,
+    )
+  }
+})
+
+test("a link pointing at the repository counts as the reference", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nSee [the repository](https://github.com/djalmajr/skills), in `skills/plan-goal/`.\n",
+  )
+  assert.deepEqual(validate(root), [])
+})
+
 test("a URL only inside a fence does not satisfy the Improving section", () => {
   write(
     "skills/plan-goal/SKILL.md",
