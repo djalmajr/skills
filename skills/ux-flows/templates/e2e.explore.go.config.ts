@@ -9,8 +9,8 @@
 // overrides that login; never write the key into this file.
 //
 // Budget: the CLI default is a 600 s wall clock (e2e/dist/explore/bounds.js),
-// which stopped a measured run at 4 of 20 steps. About 2.5 minutes per step:
-// explore an area with `--max-steps 20 --timeout 3600000` (1 h), as in
+// which can stop a long charter before its steps are covered. Explore an area
+// with `--max-steps 20 --timeout 3600000` (1 h), as in
 // references/e2e-exploration.md.
 import { web } from "@e2e-dev/web"
 import { defineConfig } from "e2e"
@@ -18,8 +18,7 @@ import { opencodeConsole } from "e2e/oauth/opencode-console"
 import { withGoChatSettings } from "./go-model.mjs"
 
 // Model chosen by env, with or without the `go/` prefix the Go route requires.
-// Measured on 2026-12-04: deepseek-v4.1-flash (exploration) and hy4-flash
-// (cheaper visual sweep).
+// Defaults to deepseek-v4.1-flash; hy4-flash is also accepted.
 const rawModelId = process.env.E2E_GO_MODEL ?? "deepseek-v4.1-flash"
 const modelId = rawModelId.startsWith("go/") ? rawModelId.slice(3) : rawModelId
 const goModelId = `go/${modelId}`
