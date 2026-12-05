@@ -441,8 +441,306 @@ function checkSyntax() {
 
 // ffmpeg reads the terminal for interactive keys unless told not to; in a
 // background process group that read raises SIGTTIN and the pipeline freezes
-// in state T. Every ffmpeg call the skills ship must pass -nostdin.
+// in state T. Every ffmpeg call the skills ship must pass -nostdin. The audit
+// fails closed: a call is safe only when its argument list is a literal array
+// carrying -nostdin, or when it calls a helper whose own body invokes ffmpeg
+// that way. An argument array built elsewhere, or any unrecognized form, is a
+// violation. This block is duplicated in the create-audio and create-video
+// smokes; keep both copies identical.
+function tokenizeSource(text) {
+  const tokens = []
+  const n = text.length
+  let i = 0
+  const regexKeywords = new Set([
+    "return", "typeof", "case", "in", "of", "throw", "else", "do", "void",
+    "yield", "await", "delete", "new", "instanceof",
+  ])
+  const blankLine = () => {
+    while (i < n && text[i] !== "\n") i++
+  }
+  const last = () => tokens[tokens.length - 1] ?? null
+  const regexAllowed = () => {
+    const prev = last()
+    if (!prev) return true
+    if (prev.type === "ident") return regexKeywords.has(prev.value)
+    return prev.type === "punct" && !")]}".includes(prev.value)
+  }
+  while (i < n) {
+    const c = text[i]
+    if (c === " " || c === "\t" || c === "\r" || c === "\n") {
+      i++
+      continue
+    }
+    if (c === "/" && text[i + 1] === "/") {
+      i += 2
+      blankLine()
+      continue
+    }
+    if (c === "/" && text[i + 1] === "*") {
+      i += 2
+      while (i < n && !(text[i] === "*" && text[i + 1] === "/")) i++
+      i = Math.min(n, i + 2)
+      continue
+    }
+    // Python line comment (also a shebang); a # inside a string or template
+    // was consumed above and never reaches this branch.
+    if (c === "#") {
+      blankLine()
+      continue
+    }
+    if (c === '"' || c === "'") {
+      const triple = text.startsWith(c.repeat(3), i)
+      const quote = triple ? c.repeat(3) : c
+      const start = i
+      i += quote.length
+      let value = ""
+      while (i < n) {
+        if (text[i] === "\\") {
+          value += text.slice(i, i + 2)
+          i += 2
+          continue
+        }
+        if (text.startsWith(quote, i)) {
+          i += quote.length
+          break
+        }
+        if (!triple && text[i] === "\n") break
+        value += text[i]
+        i++
+      }
+      tokens.push({ type: "string", value, start })
+      continue
+    }
+    if (c === "`") {
+      const start = i
+      i++
+      let value = ""
+      while (i < n) {
+        if (text[i] === "\\") {
+          value += text[i + 1] ?? ""
+          i += 2
+          continue
+        }
+        if (text[i] === "`") {
+          i++
+          break
+        }
+        value += text[i]
+        i++
+      }
+      tokens.push({ type: "template", value, start })
+      continue
+    }
+    if (c === "/" && regexAllowed()) {
+      const start = i
+      i++
+      let inClass = false
+      while (i < n) {
+        if (text[i] === "\\") {
+          i += 2
+          continue
+        }
+        if (text[i] === "[") inClass = true
+        else if (text[i] === "]") inClass = false
+        else if (text[i] === "/" && !inClass) {
+          i++
+          break
+        } else if (text[i] === "\n") break
+        i++
+      }
+      while (i < n && /[a-z]/i.test(text[i])) i++
+      tokens.push({ type: "regex", value: "", start })
+      continue
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      const start = i
+      while (i < n && /[A-Za-z0-9_$]/.test(text[i])) i++
+      tokens.push({ type: "ident", value: text.slice(start, i), start })
+      continue
+    }
+    if (/[0-9]/.test(c)) {
+      const start = i
+      while (i < n && /[0-9A-Za-z_.]/.test(text[i])) i++
+      tokens.push({ type: "number", value: text.slice(start, i), start })
+      continue
+    }
+    tokens.push({ type: "punct", value: c, start: i })
+    i++
+  }
+  return tokens
+}
+
+function ffmpegViolations(text) {
+  const tokens = tokenizeSource(text)
+  const lineOf = (start) => text.slice(0, start).split("\n").length
+  const violations = []
+  const definitions = new Map()
+  const arrayEnd = (open) => {
+    let depth = 0
+    for (let i = open; i < tokens.length; i++) {
+      if (tokens[i].value === "[") depth++
+      else if (tokens[i].value === "]") {
+        depth--
+        if (depth === 0) return i
+      }
+    }
+    return -1
+  }
+  const literalArrayHasFlag = (open) => {
+    const close = arrayEnd(open)
+    if (close < 0) return false
+    let depth = 0
+    for (let i = open + 1; i < close; i++) {
+      if (tokens[i].value === "[") depth++
+      else if (tokens[i].value === "]") depth--
+      else if (depth === 0 && tokens[i].type === "string" && tokens[i].value === "-nostdin") return true
+    }
+    return false
+  }
+  const enclosingOpener = (index) => {
+    let depth = 0
+    for (let i = index - 1; i >= 0; i--) {
+      const v = tokens[i].value
+      if (v === ")" || v === "]" || v === "}") depth++
+      else if (v === "(" || v === "[" || v === "{") {
+        if (depth === 0) return i
+        depth--
+      }
+    }
+    return -1
+  }
+  const bodyInvocation = (open, close) => {
+    for (let i = open + 1; i < close; i++) {
+      const t = tokens[i]
+      if ((t.type === "string" || t.type === "template") && t.value === "ffmpeg") {
+        const opener = enclosingOpener(i)
+        if (opener > open && tokens[opener].value === "(" && tokens[opener + 1] === t) {
+          if (tokens[i + 1]?.value === "," && tokens[i + 2]?.value === "[" && literalArrayHasFlag(i + 2)) {
+            return true
+          }
+        }
+      } else if (t.type === "ident" && t.value === "ffmpeg" && tokens[i - 1]?.value === "[") {
+        if (literalArrayHasFlag(i - 1)) return true
+      }
+    }
+    return false
+  }
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    if (tokens[i].type !== "ident" || tokens[i].value !== "function") continue
+    if (tokens[i + 1]?.type !== "ident") continue
+    let closeParen = i + 2
+    if (tokens[closeParen]?.value !== "(") continue
+    let parens = 0
+    for (; closeParen < tokens.length; closeParen++) {
+      if (tokens[closeParen].value === "(") parens++
+      else if (tokens[closeParen].value === ")") {
+        parens--
+        if (parens === 0) break
+      }
+    }
+    const bodyOpen = closeParen + 1
+    if (tokens[bodyOpen]?.value !== "{") continue
+    let braces = 0
+    let bodyClose = -1
+    for (let k = bodyOpen; k < tokens.length; k++) {
+      if (tokens[k].value === "{") braces++
+      else if (tokens[k].value === "}") {
+        braces--
+        if (braces === 0) {
+          bodyClose = k
+          break
+        }
+      }
+    }
+    if (bodyClose > 0) definitions.set(tokens[i + 1].value, { open: bodyOpen, close: bodyClose })
+  }
+  const commandAt = (i) => {
+    if (tokens[i + 1]?.value !== ",") {
+      violations.push({ line: lineOf(tokens[i].start), reason: "no argument list" })
+      return
+    }
+    if (tokens[i + 2]?.value !== "[") {
+      violations.push({ line: lineOf(tokens[i].start), reason: "argument list is not a literal array" })
+      return
+    }
+    if (!literalArrayHasFlag(i + 2)) {
+      violations.push({ line: lineOf(tokens[i].start), reason: "literal argument array without -nostdin" })
+    }
+  }
+  // A lookup such as `map.get("ffmpeg")` names the value, not the program.
+  const nonExecutors = new Set([
+    "get", "has", "set", "delete", "includes", "indexOf", "add", "push",
+    "test", "match", "replace", "parse", "stringify",
+  ])
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i]
+    if ((t.type === "string" || t.type === "template") && t.value === "ffmpeg") {
+      const opener = enclosingOpener(i)
+      if (opener >= 0 && tokens[opener].value === "(" && tokens[opener + 1] === t) {
+        const callee = tokens[opener - 1]
+        if (!(callee?.type === "ident" && nonExecutors.has(callee.value))) commandAt(i)
+      } else if (opener >= 0 && tokens[opener].value === "[" && tokens[opener + 1] === t) {
+        if (!literalArrayHasFlag(opener)) {
+          violations.push({ line: lineOf(t.start), reason: "literal array without -nostdin" })
+        }
+      }
+      continue
+    }
+    if (t.type !== "ident" || t.value !== "ffmpeg") continue
+    const prev = tokens[i - 1]
+    const next = tokens[i + 1]
+    if (prev?.value === "function") continue
+    if (next?.value === "(") {
+      const def = definitions.get("ffmpeg")
+      if (prev?.value === "." || !def || !bodyInvocation(def.open, def.close)) {
+        violations.push({ line: lineOf(t.start), reason: "call to ffmpeg helper without -nostdin" })
+      }
+      continue
+    }
+    if (prev?.value === "[" && !literalArrayHasFlag(i - 1)) {
+      violations.push({ line: lineOf(t.start), reason: "literal array without -nostdin" })
+    }
+  }
+  return violations
+}
+
+function checkNostdinFixtures() {
+  const cases = [
+    { name: "direct literal with flag", source: 'run("ffmpeg", ["-nostdin", "-y"])\n', expect: [] },
+    { name: "direct literal without flag", source: 'run("ffmpeg", ["-y"])\n', expect: [1] },
+    {
+      name: "helper call",
+      source: 'function ffmpeg(...args) {\n  run("ffmpeg", ["-nostdin", ...args])\n}\nffmpeg("-y")\n',
+      expect: [],
+    },
+    {
+      name: "helper without flag",
+      source: 'function ffmpeg(...args) {\n  run("ffmpeg", args)\n}\nffmpeg("-y")\n',
+      expect: [2, 4],
+    },
+    {
+      name: "spread literal with flag",
+      source: 'const args = ["-y"]\nrun("ffmpeg", ["-nostdin", ...args])\n',
+      expect: [],
+    },
+    { name: "separately built args", source: 'const args = ["-y"]\nrun("ffmpeg", args)\n', expect: [2] },
+    { name: "python literal with flag", source: 'subprocess.run(["ffmpeg", "-nostdin", "-y"])\n', expect: [] },
+    { name: "python literal without flag", source: 'subprocess.run([ffmpeg, "-y"])\n', expect: [1] },
+    { name: "template literal with flag", source: 'run(`ffmpeg`, ["-nostdin", "-y"])\n', expect: [] },
+    { name: "template literal with built args", source: 'run(`ffmpeg`, args)\n', expect: [1] },
+  ]
+  for (const item of cases) {
+    const got = ffmpegViolations(item.source).map((v) => v.line)
+    if (got.join(",") !== item.expect.join(",")) {
+      throw new Error(
+        `nostdin fixture "${item.name}": expected lines [${item.expect.join(", ")}], got [${got.join(", ")}]`
+      )
+    }
+  }
+}
+
 function checkFfmpegNostdin() {
+  checkNostdinFixtures()
   const roots = [
     join(REPO, "skills/create-video"),
     join(REPO, "skills/create-audio"),
@@ -457,14 +755,8 @@ function checkFfmpegNostdin() {
       }
       if (!/\.(mjs|js|py)$/.test(entry.name)) continue
       const text = readFileSync(path, "utf8")
-      const calls = [
-        ...text.matchAll(/\(\s*"ffmpeg"\s*,\s*\[([^\]]*)\]/g),
-        ...text.matchAll(/\[\s*(?:ffmpeg|"ffmpeg")\s*,([^\]]*)\]/g),
-      ]
-      for (const call of calls) {
-        if (call[1].includes("-nostdin")) continue
-        const line = text.slice(0, call.index).split("\n").length
-        missing.push(`${path.slice(REPO.length + 1)}:${line}`)
+      for (const violation of ffmpegViolations(text)) {
+        missing.push(`${path.slice(REPO.length + 1)}:${violation.line} (${violation.reason})`)
       }
     }
   }
