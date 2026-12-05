@@ -32,7 +32,7 @@ The template opens one file, `$XDG_CONFIG_HOME/opencode/opencode.json`; when `XD
 
 - strict JSON: comments are a parse error, and a `.jsonc` file is never opened;
 - `providers.<provider>.settings.baseURL` — the OpenAI-compatible base URL;
-- `providers.<provider>.settings.apiKey` — the literal key, or a `{file:...}` handle whose path starts with `~/` or is absolute. A relative handle resolves against the process's working directory, so do not use one;
+- `providers.<provider>.settings.apiKey` — a `{file:...}` handle whose path starts with `~/` or is absolute, pointing at a file readable only by the user. Never write the key itself into the profile: the file is read by agents and may be shown in logs or diffs. A relative handle resolves against the process's working directory, so do not use one;
 - `providers.<provider>.models.<model-id>` — `MODEL_ID` must be one of these keys, and that key is the id sent to the API. A model id that differs from the key fails before the first call.
 
 Minimal shape, with placeholders and no real value:
