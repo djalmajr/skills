@@ -75,13 +75,47 @@ const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/
 const COMMENT_OPEN = /^ {0,3}<!--/
 const COMMENT_CLOSE = /-->/
 
-// The text of an ATX `##` heading line, or null when the line is not one. Up to
-// three spaces may precede the marker, a `##` without a following space is a
-// paragraph, and CommonMark drops a closing `#` sequence preceded by a space.
-function levelTwoHeading(line) {
-  const m = line.match(/^ {0,3}##(?:[ \t]+(.*))?$/)
+// An ATX heading line, level 1 (`# `) or level 2 (`## `), or null when the line
+// is not one. Up to three spaces may precede the marker, a marker without a
+// following space is a paragraph, and CommonMark drops a closing `#` sequence
+// preceded by a space.
+function atxHeading(line) {
+  const m = line.match(/^ {0,3}(#{1,2})(?:[ \t]+(.*))?$/)
   if (!m) return null
-  return (m[1] ?? "").replace(/(?:^|[ \t])#+$/, "").trim()
+  return { level: m[1].length, text: (m[2] ?? "").replace(/(?:^|[ \t])#+$/, "").trim(), style: "atx" }
+}
+
+// The level of a setext underline (`===` is 1, `---` is 2), or null.
+const SETEXT_UNDERLINE = /^ {0,3}(=+|-+)[ \t]*$/
+
+function setextUnderline(line) {
+  const m = line.match(SETEXT_UNDERLINE)
+  if (!m) return null
+  return m[1][0] === "=" ? 1 : 2
+}
+
+// Every real heading -- ATX level 1/2 or setext level 1/2 -- indexed by the line
+// where it starts. A setext heading starts on its text line, with its underline
+// on the next line; a `---` after a blank line is a thematic break, not an
+// underline. A heading inside a fenced code block or an HTML comment block is
+// not real.
+function realHeadings(lines, masked) {
+  const headings = new Array(lines.length).fill(null)
+  for (let i = 0; i < lines.length; i++) {
+    if (masked[i]) continue
+    const atx = atxHeading(lines[i])
+    if (atx) {
+      headings[i] = atx
+      continue
+    }
+    if (i === 0) continue
+    const level = setextUnderline(lines[i])
+    if (level === null) continue
+    const text = lines[i - 1]
+    if (masked[i - 1] || text.trim() === "" || atxHeading(text) || setextUnderline(text) !== null) continue
+    headings[i - 1] = { level, text: text.trim(), style: "setext" }
+  }
+  return headings
 }
 
 // Marks the lines that belong to a fenced code block or an HTML comment block:
@@ -124,24 +158,26 @@ function maskedLines(text) {
   return { lines, masked }
 }
 
-// Real `## <heading>` headings and the range each one covers, from its line to
-// the next real `## ` heading (or the end of the file). A heading inside a
-// fenced code block or an HTML comment block is not real.
+// Ranges of the real ATX `## <heading>` sections, from a heading to the next
+// real level-1 or level-2 heading (ATX or setext), or the end of the file. A
+// heading inside a fenced code block or an HTML comment block is not real.
 function sectionRanges(text, heading) {
   const { lines, masked } = maskedLines(text)
+  const headings = realHeadings(lines, masked)
   const ranges = []
   for (let i = 0; i < lines.length; i++) {
-    if (masked[i] || levelTwoHeading(lines[i]) !== heading) continue
+    const h = headings[i]
+    if (!h || h.style !== "atx" || h.level !== 2 || h.text !== heading) continue
     let end = lines.length
     for (let j = i + 1; j < lines.length; j++) {
-      if (!masked[j] && levelTwoHeading(lines[j]) !== null) {
+      if (headings[j]) {
         end = j
         break
       }
     }
     ranges.push({ start: i, end })
   }
-  return { lines, ranges }
+  return { lines, ranges, headings }
 }
 
 // Body of the first `## <heading>` section, fenced content included. Null when
@@ -222,9 +258,10 @@ export function validate(root) {
     if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")
 
-    const { lines: skillLines, ranges: improvingRanges } = sectionRanges(text, "Improving this skill")
+    const { lines: skillLines, ranges: improvingRanges, headings } = sectionRanges(text, "Improving this skill")
+    const improvingHeadings = headings.filter((h) => h !== null && h.text === "Improving this skill")
     if (improvingRanges.length === 0) err(where, "missing ## Improving this skill section")
-    else if (improvingRanges.length > 1) err(where, "Improving this skill section appears more than once")
+    else if (improvingHeadings.length > 1) err(where, "Improving this skill section appears more than once")
     else {
       const improving = skillLines.slice(improvingRanges[0].start + 1, improvingRanges[0].end).join("\n")
       const diff = firstDifferentLine(normalizeSection(canonicalImproving(name)), normalizeSection(improving))
