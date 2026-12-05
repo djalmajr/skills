@@ -236,7 +236,7 @@ const parts = cues.map((cue, i) => {
   audioIn.push("-i", cue.file)
   return `[${i + firstVo}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(cue.t * 1000)}:all=1[a${i}]`
 })
-const voices = `${cues.map((_, i) => `[a${i}]`).join("")}amix=inputs=${cues.length}:normalize=0:duration=longest,apad,atrim=0:${D.toFixed(3)}`
+const voices = `${cues.map((_, i) => `[a${i}]`).join("")}amix=inputs=${cues.length}:normalize=0:duration=longest,atrim=0:${D.toFixed(3)},apad=whole_dur=${D.toFixed(3)}`
 const audioFilter = useBed
   ? [
       ...parts,

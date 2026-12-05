@@ -20,6 +20,7 @@ Voice pitfalls live in `/create-audio`. This page is picture + mux only.
 | Acting before hydration | Missed clicks. | Wait for the app ready selector. Re-inject cursor on navigate. |
 | Chrome leaves `X/com.google.Chrome.code_sign_clone` folders | Branded Chrome clones its app on every launch; the clone is removed only on a clean exit, so a killed/crashed Chrome leaves it until the next boot. | Launch with `--disable-features=MacAppCodeSignClone` (see below). |
 | ffmpeg in a background job | ffmpeg reads the terminal for keys, gets SIGTTIN and the pipeline freezes in state `T`. | Pass `-nostdin` to every ffmpeg call (the smoke enforces it). |
+| ffmpeg hangs while mixing audio (Linux, ffmpeg 6.1) | A bare `apad` makes the audio infinite; with `-c:v copy` the muxer can wait forever even with `-t`. Seen on the GitHub runner, not on macOS. | Trim first, then pad to the exact length: `atrim=0:D,apad=whole_dur=D`. |
 
 ## Chrome code-sign clones
 

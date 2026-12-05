@@ -109,7 +109,7 @@ ffmpeg -nostdin -y -i media/videos/scene/1920p30/motion.mp4 -i vo/take.wav \
 ```
 
 If the voice must start later, delay it with
-`-af "adelay=300|300,apad"` and cut with `-t`.
+`-af "adelay=300|300,apad=whole_dur=<seconds>"` and cut with `-t`.
 
 ## The template
 

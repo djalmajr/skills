@@ -246,7 +246,7 @@ function mux(video, list, file) {
     inputs.push("-i", cue.file)
     return `[${i + firstVo}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(cue.t * 1000)}:all=1[a${i}]`
   })
-  const voices = `${list.map((_, i) => `[a${i}]`).join("")}amix=inputs=${list.length}:normalize=0:duration=longest,apad,atrim=0:${D.toFixed(3)}`
+  const voices = `${list.map((_, i) => `[a${i}]`).join("")}amix=inputs=${list.length}:normalize=0:duration=longest,atrim=0:${D.toFixed(3)},apad=whole_dur=${D.toFixed(3)}`
   const filter = useBed
     ? [
         ...parts,

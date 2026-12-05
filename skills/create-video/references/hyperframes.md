@@ -145,7 +145,7 @@ ffmpeg -y -i out/motion.mp4 -i vo/take.wav \
   -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest final.mp4
 ```
 
-If the voice must start later, add `-af "adelay=300|300,apad"` and cut with
+If the voice must start later, add `-af "adelay=300|300,apad=whole_dur=<seconds>"` and cut with
 `-t`.
 
 ## Chrome and the code-sign clone leak
