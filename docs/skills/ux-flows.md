@@ -139,6 +139,7 @@ Webwright is no longer part of this flow. Old scripts and artifacts can remain a
 ## References
 
 - [The `ux-flows` skill](../../skills/ux-flows/SKILL.md)
+- [The measured `e2e` exploration recipe](../../skills/ux-flows/references/e2e-exploration.md)
 - [`e2e` for coding agents](https://e2e.com/docs/coding-agents)
 - [`e2e` exploration](https://e2e.com/docs/explore)
 - [`e2e` cache and replay](https://e2e.com/docs/cache)

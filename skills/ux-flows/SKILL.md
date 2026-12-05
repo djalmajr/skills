@@ -43,6 +43,8 @@ For `run` and `all`, read [the walkthrough procedure and report format](referenc
 
 Turn the requested variation into one short charter with a test persona, starting state and observable outcome. Examples include cancelling an edit, reopening an assigned task, or retrying after validation. Use `e2e explore "<charter>"` through the project's installed CLI. Check the configured model and app first. The project-local `e2e doctor` diagnoses framework setup. If a dependency is missing, give the relevant setup suggestion and report the exploration as unexecuted. Setup instructions and supported engines are in the [official quickstart](https://e2e.com/docs/quickstart).
 
+The measured configuration, the default agent prompts and the known false positives are in [the e2e exploration reference](references/e2e-exploration.md); start from [the config template](templates/e2e.config.ts). Treat an explore finding as a hypothesis: it becomes a defect only after you reproduce it with a deterministic assertion.
+
 For interactive test authoring, the e2e MCP provides a live session and repeatable test lines. Link evidence to the flow ID. Confirm each suspected defect against its prerequisites, then reproduce it with a deterministic assertion in the native regression suite. Agent assertions can call a model. Use locators and observable outcomes for a model-free CI check. [Exploration](https://e2e.com/docs/explore) · [MCP](https://e2e.com/docs/coding-agents)
 
 ## Evidence, reports, and CI

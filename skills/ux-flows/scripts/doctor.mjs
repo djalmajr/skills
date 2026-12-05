@@ -8,6 +8,7 @@ const defaults = {
   regression: { tool: "playwright", requirement: "optional", root: "e2e" },
 }
 const toolsByMode = { walkthrough: ["session-browser", "e2e"], exploration: ["e2e"], regression: ["playwright", "e2e"] }
+const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isDirectory = (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory()
@@ -123,13 +124,13 @@ function packageInfo(dir) {
   return isFile(path) ? JSON.parse(readFileSync(path, "utf8")) : {}
 }
 
-function setupHint(root, dir, packageName, declared) {
+function setupHint(root, dir, packages, declared) {
   const manifest = packageInfo(dir)
   const locks = { pnpm: ["pnpm-lock.yaml"], yarn: ["yarn.lock"], bun: ["bun.lock", "bun.lockb"], npm: ["package-lock.json"] }
   const manager = manifest.packageManager?.split("@")[0] ??
     Object.keys(locks).find((key) => locks[key].some((file) => isFile(join(dir, file)) || isFile(join(root, file)))) ?? "npm"
   const install = declared ? manager + " install" :
-    ({ npm: "npm install --save-dev", pnpm: "pnpm add -D", yarn: "yarn add --dev", bun: "bun add -d" }[manager] ?? "npm install --save-dev") + " " + packageName
+    ({ npm: "npm install --save-dev", pnpm: "pnpm add -D", yarn: "yarn add --dev", bun: "bun add -d" }[manager] ?? "npm install --save-dev") + " " + packages.join(" ")
   return (declared ? "declared in package.json; " : "") + "in " + (relative(root, dir) || ".") + " run " + install
 }
 
@@ -156,6 +157,7 @@ function doctor(root) {
       continue
     }
     const packageName = tool === "playwright" ? "@playwright/test" : "e2e"
+    const packages = tool === "playwright" ? ["@playwright/test"] : e2ePackages
     const available = tool === "e2e" ? hasE2E : roots.some((dir) => isFile(join(dir, "node_modules", packageName, "package.json")))
     const declaringDir = roots.find((dir) => {
       const manifest = packageInfo(dir)
@@ -163,7 +165,7 @@ function doctor(root) {
     })
     const configDir = roots.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
-    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packageName, Boolean(declaringDir)))
+    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
   }
   for (const [index, item] of settings.requirements.entries()) {
     const name = item.command ?? item.file

@@ -264,3 +264,14 @@ test("uses the runner package's manifest and package manager to suggest restorin
   assert.equal(result.status, 0)
   assert.match(output(result), /declared in package.json; in e2e run pnpm install/)
 })
+
+test("the exploration install hint lists the runner, engine and AI SDK packages", () => {
+  const root = fixture({ "e2e/flows/login.md": loginFlow, "pnpm-lock.yaml": "" })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /WARN\s+exploration: e2e is missing \(optional\)/)
+  assert.match(output(result), /pnpm add -D e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
+
+  const npmRoot = fixture({ "e2e/flows/login.md": loginFlow })
+  assert.match(output(run(npmRoot, "/usr/bin:/bin")), /npm install --save-dev e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
+})
