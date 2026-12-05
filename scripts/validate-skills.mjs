@@ -69,51 +69,84 @@ function shippedPathExists(skillDir, rel) {
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/
 
-// Marks the lines that belong to a fenced code block, delimiters included.
-// A closing fence repeats the opening character at least as many times; an
-// unclosed fence keeps the rest of the file fenced.
-function fencedLines(text) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n")
-  const fenced = new Array(lines.length).fill(false)
-  let open = null
-  for (let i = 0; i < lines.length; i++) {
+// Final HTML comment state after one line, starting from `open`. An unclosed
+// `<!--` keeps the comment open to the end of the file.
+function scanComment(line, open) {
+  let i = 0
+  while (i < line.length) {
     if (open) {
-      fenced[i] = true
+      const close = line.indexOf("-->", i)
+      if (close === -1) return true
+      open = false
+      i = close + 3
+    } else {
+      const start = line.indexOf("<!--", i)
+      if (start === -1) return false
+      open = true
+      i = start + 4
+    }
+  }
+  return open
+}
+
+// Marks the lines that begin inside a fenced code block or an HTML comment:
+// a `## ` at column 0 on one of them is not a rendered heading. A fence opens
+// only at the start of a line, and a marker inside a fence is literal code, so
+// the two states never apply to the same line. Delimiter lines count as masked,
+// like the fence delimiters. A comment may open and close on one line, span
+// lines or open mid-line after text; an unclosed one runs to the end of the file.
+function maskedLines(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n")
+  const masked = new Array(lines.length).fill(false)
+  let fence = null
+  let comment = false
+  for (let i = 0; i < lines.length; i++) {
+    masked[i] = fence !== null || comment
+    if (fence !== null) {
       const m = lines[i].match(FENCE_CLOSE)
-      if (m && m[1][0] === open.char && m[1].length >= open.length) open = null
+      if (m && m[1][0] === fence.char && m[1].length >= fence.length) fence = null
+      continue
+    }
+    if (comment) {
+      comment = scanComment(lines[i], true)
       continue
     }
     const m = lines[i].match(FENCE_OPEN)
     if (m) {
-      fenced[i] = true
-      open = { char: m[1][0], length: m[1].length }
+      fence = { char: m[1][0], length: m[1].length }
+      continue
     }
+    comment = scanComment(lines[i], false)
   }
-  return { lines, fenced }
+  return { lines, masked }
 }
 
-// Range of a `## <heading>` section: its heading line to the next real `## `
-// heading (or the end of the file). Returns null when the heading is absent or
-// exists only inside a fence.
-function sectionRange(text, heading) {
-  const { lines, fenced } = fencedLines(text)
+// Real `## <heading>` headings and the range each one covers, from its line to
+// the next real `## ` heading (or the end of the file). A heading inside a
+// fenced code block or an HTML comment is not real.
+function sectionRanges(text, heading) {
+  const { lines, masked } = maskedLines(text)
   const target = `## ${heading}`
-  const start = lines.findIndex((line, i) => !fenced[i] && line === target)
-  if (start === -1) return null
-  let end = lines.length
-  for (let i = start + 1; i < lines.length; i++) {
-    if (!fenced[i] && lines[i].startsWith("## ")) {
-      end = i
-      break
+  const ranges = []
+  for (let i = 0; i < lines.length; i++) {
+    if (masked[i] || lines[i] !== target) continue
+    let end = lines.length
+    for (let j = i + 1; j < lines.length; j++) {
+      if (!masked[j] && lines[j].startsWith("## ")) {
+        end = j
+        break
+      }
     }
+    ranges.push({ start: i, end })
   }
-  return { lines, start, end }
+  return { lines, ranges }
 }
 
-// Body of a `## <heading>` section, fenced content included.
+// Body of the first `## <heading>` section, fenced content included. Null when
+// the heading is absent or appears only inside a fence or an HTML comment.
 export function sectionText(text, heading) {
-  const range = sectionRange(text, heading)
-  return range === null ? null : range.lines.slice(range.start + 1, range.end).join("\n")
+  const { lines, ranges } = sectionRanges(text, heading)
+  return ranges.length === 0 ? null : lines.slice(ranges[0].start + 1, ranges[0].end).join("\n")
 }
 
 // Escapes every regex metacharacter of a literal such as a folder name.
@@ -187,9 +220,11 @@ export function validate(root) {
     if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")
 
-    const improving = sectionText(text, "Improving this skill")
-    if (improving === null) err(where, "missing ## Improving this skill section")
+    const { lines: skillLines, ranges: improvingRanges } = sectionRanges(text, "Improving this skill")
+    if (improvingRanges.length === 0) err(where, "missing ## Improving this skill section")
+    else if (improvingRanges.length > 1) err(where, "Improving this skill section appears more than once")
     else {
+      const improving = skillLines.slice(improvingRanges[0].start + 1, improvingRanges[0].end).join("\n")
       const diff = firstDifferentLine(normalizeSection(canonicalImproving(name)), normalizeSection(improving))
       if (diff !== null) err(where, `Improving this skill section differs from the canonical text (${diff})`)
     }
