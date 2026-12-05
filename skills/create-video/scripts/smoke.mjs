@@ -11,6 +11,11 @@
  *   MANIM_BIN=/path/to/manim   render the Manim sample (default: manim on PATH)
  *   SMOKE_MANIM_TIMEOUT_MS=N   kill a stuck Manim after N ms (default 300000)
  *   HYPERFRAMES_RENDER=1 + HYPERFRAMES_BIN=/path/to/hyperframes.mjs  render it
+ *   SMOKE_ONLY=name[,name…]    run only these checks plus the cheap static
+ *                              ones (package, chrome, privacy, syntax,
+ *                              nostdin). A partial run for iterating: the
+ *                              header says so, and it is not the gate. Run the
+ *                              full smoke once before delivering.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import {
@@ -2423,7 +2428,56 @@ async function checkRecord() {
   }
 }
 
+// Iterating on one check should not cost the ten-minute full smoke under load,
+// so SMOKE_ONLY selects checks by the short label used in the ok/FAIL lines.
+// The cheap static checks still run: every dynamic check needs the package to
+// be complete and syntactically valid. A partial run is never the gate.
+const STATIC_CHECKS = ["package", "chrome", "privacy", "syntax", "nostdin"]
+const CHECK_NAMES = [
+  ...STATIC_CHECKS,
+  "assemble",
+  "preset",
+  "preset-render",
+  "teaser-render",
+  "screen-life",
+  "screen-life-render",
+  "screen-life-offset",
+  "screen-life-clip",
+  "motion",
+  "record",
+]
+const CHECK_ALIASES = new Map([["teaser", "teaser-render"]])
+
+function smokeOnlyFilter() {
+  const raw = process.env.SMOKE_ONLY
+  if (raw === undefined) return null
+  const requested = raw.split(",").map((name) => name.trim()).filter(Boolean)
+  const selected = new Set(STATIC_CHECKS)
+  const unknown = []
+  for (const name of requested) {
+    const target = CHECK_ALIASES.get(name) ?? name
+    if (CHECK_NAMES.includes(target)) selected.add(target)
+    else unknown.push(name)
+  }
+  if (requested.length === 0 || unknown.length > 0) {
+    const reason = unknown.length > 0 ? "unknown check " + unknown.join(", ") : "no check name"
+    console.error(
+      "SMOKE_ONLY: " +
+        reason +
+        " — valid names: " +
+        [...CHECK_NAMES, ...CHECK_ALIASES.keys()].sort().join(", ") +
+        " (the cheap static checks " + STATIC_CHECKS.join(", ") + " always run)"
+    )
+    process.exit(2)
+  }
+  console.log("SMOKE_ONLY: " + requested.join(", ") + " — partial run, not a gate")
+  return selected
+}
+
 async function main() {
+  const only = smokeOnlyFilter()
+  const enabled = (name) => only === null || only.has(name)
+
   for (const [name, fn] of [
     ["package", checkPackage],
     ["chrome", checkChromeLaunches],
@@ -2432,6 +2486,7 @@ async function main() {
     ["nostdin", checkFfmpegNostdin],
     ["assemble", checkAssemble],
   ]) {
+    if (!enabled(name)) continue
     try {
       fn()
     } catch (err) {
@@ -2439,58 +2494,76 @@ async function main() {
     }
   }
 
-  try {
-    await checkPreset()
-  } catch (err) {
-    fail("preset", err)
+  if (enabled("preset")) {
+    try {
+      await checkPreset()
+    } catch (err) {
+      fail("preset", err)
+    }
   }
 
-  try {
-    checkPresetRender()
-  } catch (err) {
-    fail("preset-render", err)
+  if (enabled("preset-render")) {
+    try {
+      checkPresetRender()
+    } catch (err) {
+      fail("preset-render", err)
+    }
   }
 
-  try {
-    checkTeaserRender()
-  } catch (err) {
-    fail("teaser-render", err)
+  if (enabled("teaser-render")) {
+    try {
+      checkTeaserRender()
+    } catch (err) {
+      fail("teaser-render", err)
+    }
   }
 
-  try {
-    checkScreenLifePreset()
-  } catch (err) {
-    fail("screen-life", err)
+  if (enabled("screen-life")) {
+    try {
+      checkScreenLifePreset()
+    } catch (err) {
+      fail("screen-life", err)
+    }
   }
 
-  try {
-    checkScreenLifeRender()
-  } catch (err) {
-    fail("screen-life-render", err)
+  if (enabled("screen-life-render")) {
+    try {
+      checkScreenLifeRender()
+    } catch (err) {
+      fail("screen-life-render", err)
+    }
   }
 
-  try {
-    checkScreenLifeOffset()
-  } catch (err) {
-    fail("screen-life-offset", err)
+  if (enabled("screen-life-offset")) {
+    try {
+      checkScreenLifeOffset()
+    } catch (err) {
+      fail("screen-life-offset", err)
+    }
   }
 
-  try {
-    await checkScreenLifeClipGuard()
-  } catch (err) {
-    fail("screen-life-clip", err)
+  if (enabled("screen-life-clip")) {
+    try {
+      await checkScreenLifeClipGuard()
+    } catch (err) {
+      fail("screen-life-clip", err)
+    }
   }
 
-  try {
-    await checkMotion()
-  } catch (err) {
-    fail("motion", err)
+  if (enabled("motion")) {
+    try {
+      await checkMotion()
+    } catch (err) {
+      fail("motion", err)
+    }
   }
 
-  try {
-    await checkRecord()
-  } catch (err) {
-    fail("record", err)
+  if (enabled("record")) {
+    try {
+      await checkRecord()
+    } catch (err) {
+      fail("record", err)
+    }
   }
 
   console.log("")
