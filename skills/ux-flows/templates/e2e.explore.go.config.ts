@@ -17,6 +17,20 @@ import { defineConfig } from "e2e"
 import { opencodeConsole } from "e2e/oauth/opencode-console"
 import { withGoChatSettings } from "./go-model.mjs"
 
+// The operator of the project writes this policy for the environment the run
+// touches: what the agent may do here and what it must not do. The runner's
+// built-in exploration rules fill and submit forms with made-up data and sign
+// in with made-up credentials, and claim precedence over custom instructions,
+// so whatever the operator decides has to reach both `system` and `context`.
+const OPERATOR_POLICY =
+  "<Operator policy for this environment: what the agent may do here (sign in with which test accounts, create, change or delete data, pay in test mode, send messages) and what it must not do. Written by the operator; the agent follows it over its built-in exploration rules.>"
+
+// Evidence rule: report only what is quoted from the current screen.
+const EVIDENCE_RULE =
+  'Evidence rule for report_finding: report a finding only when you can quote, between double quotes, the exact text that is visible in the current semantic tree or screenshot, together with the page URL. Numbers, prices, document numbers (CNPJ, CPF), credit amounts, dates and deadlines may appear in a finding only if they are written on the screen; never infer, complete or recall them. A finding that compares two pages must quote the text of both pages, and both pages must have been visited in this run. Take a screenshot immediately before each report_finding, in the same state (theme, viewport, scroll position) the finding describes; if you cannot capture that state, do not report the finding. If you are not sure the text is on the screen, do not report it. Exception: when the screen has no readable text (a blank page, a failed load, a purely visual defect), the finding cites the current URL and the screenshot taken immediately before the report_finding instead of a quote, and states that no readable text was visible.'
+const RESIDUAL_FABRICATION_RULE =
+  'Links, menu items, article titles and search results follow the same rule: name one in a finding only if you quote it from the current semantic tree; never describe a link, title or result you did not see on this screen. If a destination page returns 404 or does not load, report the 404 with its URL and do not name the page that should be there. The expected and actual fields follow the rule too: expected describes the behaviour, and never quotes a label, title or value that is not on the screen. Before reporting a visual defect (contrast, theme, overlap, layout), wait for the page to settle, take a second screenshot in the same state, and report only if both screenshots show it.'
+
 // Model chosen by env, with or without the `go/` prefix the Go route requires.
 // Defaults to deepseek-v4.1-flash; hy4-flash is also accepted.
 const rawModelId = process.env.E2E_GO_MODEL ?? "deepseek-v4.1-flash"
@@ -60,16 +74,26 @@ export default defineConfig({
       model,
       maxInputTokens,
       // Keep both prompts when merging this file into an existing config:
-      // they are the read-only limit, not decoration.
+      // they carry the operator's policy and the evidence rule, not decoration.
       // Only the act loop reads `system`.
       system:
-        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration. A hypothesis written in a charter is not authorization.",
+        OPERATOR_POLICY +
+        " Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets." +
+        " " +
+        EVIDENCE_RULE +
+        " " +
+        RESIDUAL_FABRICATION_RULE,
       // `context` goes to every model call, including the planner, which runs
       // as an agent.extract and must answer found=true. It also has to counter
       // the runner's built-in exploration rules, which push the agent to submit
       // forms and change records.
       context:
-        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration, outside your prompts. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.',
+        OPERATOR_POLICY +
+        ' When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.' +
+        " " +
+        EVIDENCE_RULE +
+        " " +
+        RESIDUAL_FABRICATION_RULE,
     },
   },
 })
