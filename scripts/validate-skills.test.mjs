@@ -16,14 +16,18 @@ function write(rel, text) {
 function improving(name) {
   return `## Improving this skill
 
-This skill is maintained at https://github.com/djalmajr/skills, in \`skills/${name}/\`. Propose the change upstream.
+This skill is maintained at https://github.com/djalmajr/skills, in \`skills/${name}/\`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
 
-- Keep the proposal generic.`
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's \`AGENTS.md\`: English, \`npm test\` before the pull request.`
 }
 
 function skill(name, body = "", description = `Does ${name}. Use when testing.`) {
-  const sections = `\n## Project root\n\n## Prompting\n\n${improving(name)}\n`
-  write(`skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n${sections}${body}\n`)
+  write(
+    `skills/${name}/SKILL.md`,
+    `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\n${body}\n\n## Project root\n\n## Prompting\n\n${improving(name)}\n`,
+  )
 }
 
 function manifest(names) {
@@ -112,14 +116,18 @@ test("the Improving this skill section is required", () => {
   assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
 })
 
-test("the Improving this skill section must name the skill's own folder", () => {
+test("a section naming another skill's folder differs from the canonical text", () => {
   write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("agile-story")}\n`)
-  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not name skills/plan-goal/"])
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: Improving this skill section differs from the canonical text (line 2: expected "This skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:", found "This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile-story/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:")',
+  ])
 })
 
-test("the Improving this skill section must point at the repository", () => {
+test("a section without the canonical text differs", () => {
   write("skills/plan-goal/SKILL.md", "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained in `skills/plan-goal/`.\n")
-  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"])
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: Improving this skill section differs from the canonical text (line 2: expected "This skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:", found "Maintained in `skills/plan-goal/`.")',
+  ])
 })
 
 test("a correct Improving this skill section passes", () => {
@@ -136,11 +144,11 @@ test("a section heading inside a fence does not count", () => {
 })
 
 test("a fenced ## heading inside the Improving section does not end it", () => {
-  write(
-    "skills/plan-goal/SKILL.md",
-    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\n```md\n## Example\nSample.\n```\n\nThis skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\n",
-  )
-  assert.deepEqual(validate(root), [])
+  const fenced = `${improving("plan-goal")}\n\n\`\`\`md\n## Example\nSample.\n\`\`\`\n`
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${fenced}\n## Next\n`)
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: Improving this skill section differs from the canonical text (line 8: expected end of section, found "```md")',
+  ])
 })
 
 test("a fenced ## Prompting does not satisfy the requirement", () => {
@@ -188,133 +196,47 @@ test("a heading on the last line does not crash", () => {
     "skills/plan-goal/SKILL.md",
     "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill",
   )
-  assert.deepEqual(validate(root).sort(), [
-    "skills/plan-goal/SKILL.md: Improving this skill section does not name skills/plan-goal/",
-    "skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills",
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: Improving this skill section differs from the canonical text (line 2: expected "This skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:", found end of section)',
   ])
 })
 
-test("the repository URL must be an exact token", () => {
-  for (const suffix of ["-evil", "2", ".md", "/../other", "/_x", ".extra"]) {
-    write(
-      "skills/plan-goal/SKILL.md",
-      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained at https://github.com/djalmajr/skills${suffix}, in \`skills/plan-goal/\`.\n`,
-    )
-    assert.deepEqual(
-      validate(root),
-      ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"],
-      `suffix ${JSON.stringify(suffix)} must be rejected`,
-    )
-  }
+test("a URL embedded in another URL differs from the canonical text", () => {
+  const body = improving("plan-goal").replace(
+    "https://github.com/djalmajr/skills,",
+    "https://evil.example/?next=(https://github.com/djalmajr/skills),",
+  )
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${body}\n`)
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: Improving this skill section differs from the canonical text (line 2: expected "This skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:", found "This skill is maintained at https://evil.example/?next=(https://github.com/djalmajr/skills), in `skills/plan-goal/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:")',
+  ])
 })
 
-test("the URL host dots are literal, not any character", () => {
-  for (const host of ["https://github-com/djalmajr/skills", "https://githubXcom/djalmajr/skills"]) {
-    write(
-      "skills/plan-goal/SKILL.md",
-      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained at ${host}, in \`skills/plan-goal/\`.\n`,
-    )
-    assert.deepEqual(
-      validate(root),
-      ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"],
-      `host ${JSON.stringify(host)} must be rejected`,
-    )
-  }
+test("an added Markdown link differs from the canonical text", () => {
+  const body = `${improving("plan-goal")}\n\nSee [https://github.com/djalmajr/skills](https://evil.example).`
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${body}\n`)
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: Improving this skill section differs from the canonical text (line 8: expected end of section, found "See [https://github.com/djalmajr/skills](https://evil.example).")',
+  ])
 })
 
-test("the repository URL must not be embedded in another URL", () => {
-  for (const prefix of [
-    "https://evil.example/?next=",
-    "https://evil.example/",
-    "https://evil.example?",
-    "https://evil.example/?a=1&",
-  ]) {
-    write(
-      "skills/plan-goal/SKILL.md",
-      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nMaintained at ${prefix}https://github.com/djalmajr/skills, in \`skills/plan-goal/\`.\n`,
-    )
-    assert.deepEqual(
-      validate(root),
-      ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"],
-      `prefix ${JSON.stringify(prefix)} must be rejected`,
-    )
-  }
-})
-
-test("a bare URL counts at a line start, after ( and inside <>", () => {
-  for (const body of [
-    "https://github.com/djalmajr/skills, in `skills/plan-goal/`.",
-    "See (https://github.com/djalmajr/skills) for `skills/plan-goal/`.",
-    "See <https://github.com/djalmajr/skills> for `skills/plan-goal/`.",
-  ]) {
-    write(
-      "skills/plan-goal/SKILL.md",
-      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\n${body}\n`,
-    )
-    assert.deepEqual(validate(root), [], `body ${JSON.stringify(body)} must be accepted`)
-  }
-})
-
-test("a link whose text is the URL but whose destination is elsewhere is rejected", () => {
-  for (const destination of [
-    "https://evil.example",
-    "https://github.com/djalmajr/skills-evil",
-  ]) {
-    write(
-      "skills/plan-goal/SKILL.md",
-      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nThis skill is maintained at https://github.com/djalmajr/skills, in \`skills/plan-goal/\`.\n\nSee [https://github.com/djalmajr/skills](${destination}).\n`,
-    )
-    assert.deepEqual(
-      validate(root),
-      [
-        `skills/plan-goal/SKILL.md: Improving this skill section links https://github.com/djalmajr/skills to ${destination}, which is not the repository URL`,
-      ],
-      `destination ${JSON.stringify(destination)} must be named`,
-    )
-  }
-})
-
-test("a link pointing at the repository counts as the reference", () => {
+test("trailing whitespace at the end of the section is normalized", () => {
   write(
     "skills/plan-goal/SKILL.md",
-    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nSee [the repository](https://github.com/djalmajr/skills), in `skills/plan-goal/`.\n",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n\n\n  \n`,
   )
   assert.deepEqual(validate(root), [])
-})
-
-test("a URL only inside a fence does not satisfy the Improving section", () => {
-  write(
-    "skills/plan-goal/SKILL.md",
-    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nPropose the change in `skills/plan-goal/`; the repository is shown below.\n\n```md\nMaintained at https://github.com/djalmajr/skills.\n```\n",
-  )
-  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not point at https://github.com/djalmajr/skills"])
-})
-
-test("a folder name only inside a fence does not satisfy the Improving section", () => {
-  write(
-    "skills/plan-goal/SKILL.md",
-    "---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nThis skill is maintained at https://github.com/djalmajr/skills.\n\n```md\nPropose the change in `skills/plan-goal/`.\n```\n",
-  )
-  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: Improving this skill section does not name skills/plan-goal/"])
-})
-
-test("the repository URL passes before a comma, a sentence period, a space or the end of the line", () => {
-  for (const tail of [", in `skills/plan-goal/`.", ".", " and `skills/plan-goal/`.", ""]) {
-    write(
-      "skills/plan-goal/SKILL.md",
-      `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n## Improving this skill\n\nSee \`skills/plan-goal/\`, maintained at https://github.com/djalmajr/skills${tail}\n`,
-    )
-    assert.deepEqual(validate(root), [], `tail ${JSON.stringify(tail)} must be accepted`)
-  }
 })
 
 test("CRLF files parse, the line budget is exact, and plain paths are not commands", () => {
-  write("skills/plan-goal/SKILL.md", "---\r\nname: plan-goal\r\ndescription: x\r\n---\r\n## Project root\r\n## Prompting\r\n\r\n## Improving this skill\r\n\r\nThis skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-goal/`.\r\n")
+  const crlf = improving("plan-goal").replace(/\n/g, "\r\n")
+  write("skills/plan-goal/SKILL.md", `---\r\nname: plan-goal\r\ndescription: x\r\n---\r\n## Project root\r\n## Prompting\r\n\r\n${crlf}\r\n`)
   skill("agile-router", "Use `/agile-story`; scratch files go to `/tmp`.")
   assert.deepEqual(validate(root), [])
-  const header = `---\nname: agile-story\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("agile-story")}\n`
-  const pad = MAX_SKILL_LINES - header.split("\n").length + 1
-  write("skills/agile-story/SKILL.md", header + "x\n".repeat(pad))
+  const head = `---\nname: agile-story\ndescription: x\n---\n\n# agile-story\n\n## Project root\n\n## Prompting\n\n`
+  const tail = `${improving("agile-story")}\n`
+  const pad = MAX_SKILL_LINES - (head + tail).split("\n").length + 1
+  write("skills/agile-story/SKILL.md", head + "x\n".repeat(pad) + tail)
   assert.deepEqual(validate(root), [])
 })
 

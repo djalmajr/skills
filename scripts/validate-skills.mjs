@@ -107,7 +107,7 @@ function sectionRange(text, heading) {
       break
     }
   }
-  return { lines, fenced, start, end }
+  return { lines, start, end }
 }
 
 // Body of a `## <heading>` section, fenced content included.
@@ -116,47 +116,45 @@ export function sectionText(text, heading) {
   return range === null ? null : range.lines.slice(range.start + 1, range.end).join("\n")
 }
 
-// Same body with fenced lines removed: a URL or path shown only inside a code
-// example must not satisfy a check.
-export function sectionProse(text, heading) {
-  const range = sectionRange(text, heading)
-  if (range === null) return null
-  return range.lines
-    .slice(range.start + 1, range.end)
-    .filter((_, i) => !range.fenced[range.start + 1 + i])
-    .join("\n")
-}
-
-// Escapes every regex metacharacter of a literal such as a URL or a folder name.
+// Escapes every regex metacharacter of a literal such as a folder name.
 export function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-// The repository URL as a whole token: it starts at a line start, after
-// whitespace, "(" or "<", and ends at whitespace, ",.;:)>" or the end. A longer
-// name or path suffix (skills-evil, skills2, skills.md, skills/../other) and a
-// URL embedded in another one (?next=..., /https://..., &https://...) must not
-// pass.
-const REPO_URL_TOKEN = new RegExp(
-  `(?:^|(?<=[\\s(<]))${escapeRegExp(REPO_URL)}(?![\\w-])(?!\\.\\w)(?!\\/.)(?=[\\s,.;:)>]|$)`,
-  "m",
-)
+// The exact body every `## Improving this skill` section carries, with the
+// skill's own folder in place of `<name>`. The section is compared literally:
+// any other wording, URL or folder is an error.
+const IMPROVING_BODY = `
+This skill is maintained at ${REPO_URL}, in \`skills/<name>/\`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
 
-const MARKDOWN_LINK = /\[([^\]\n]*)\]\(([^)\n]*)\)/g
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's \`AGENTS.md\`: English, \`npm test\` before the pull request.
+`
 
-// Whether the section references the repository URL: as a bare token or as a
-// Markdown link destination. A link whose text shows the URL but points
-// elsewhere is reported as a wrong destination instead of counting.
-export function repoUrlReference(text) {
-  let linked = false
-  let wrong = null
-  for (const [, label, destination] of text.matchAll(MARKDOWN_LINK)) {
-    const target = destination.trim()
-    if (target === REPO_URL) linked = true
-    else if (wrong === null && label.includes(REPO_URL)) wrong = target
+function canonicalImproving(name) {
+  return IMPROVING_BODY.replace("<name>", () => name)
+}
+
+// A section body compares after normalizing line endings and trailing
+// whitespace at its end; every other difference is a mismatch.
+function normalizeSection(body) {
+  return body.replace(/\r\n/g, "\n").replace(/\s+$/, "")
+}
+
+// First line where the actual body leaves the canonical one, or null. A line
+// one text has and the other does not is shown as the end of the section; a
+// trailing newline alone is not a difference.
+function firstDifferentLine(expected, actual) {
+  const canonical = expected.split("\n")
+  const found = actual.split("\n")
+  for (let i = 0; i < Math.max(canonical.length, found.length); i++) {
+    if ((canonical[i] ?? "") === (found[i] ?? "")) continue
+    const want = canonical[i] === undefined ? "end of section" : JSON.stringify(canonical[i])
+    const got = found[i] === undefined ? "end of section" : JSON.stringify(found[i])
+    return `line ${i + 1}: expected ${want}, found ${got}`
   }
-  if (wrong !== null) return { wrong }
-  return { ok: linked || REPO_URL_TOKEN.test(text) }
+  return null
 }
 
 export function validate(root) {
@@ -189,19 +187,11 @@ export function validate(root) {
     if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")
 
-    const improving = sectionProse(text, "Improving this skill")
+    const improving = sectionText(text, "Improving this skill")
     if (improving === null) err(where, "missing ## Improving this skill section")
     else {
-      const reference = repoUrlReference(improving)
-      if (reference.wrong !== undefined)
-        err(
-          where,
-          `Improving this skill section links ${REPO_URL} to ${reference.wrong}, which is not the repository URL`,
-        )
-      else if (!reference.ok)
-        err(where, `Improving this skill section does not point at ${REPO_URL}`)
-      if (!new RegExp(`\`skills/${escapeRegExp(name)}/\``).test(improving))
-        err(where, `Improving this skill section does not name skills/${name}/`)
+      const diff = firstDifferentLine(normalizeSection(canonicalImproving(name)), normalizeSection(improving))
+      if (diff !== null) err(where, `Improving this skill section differs from the canonical text (${diff})`)
     }
 
     const lines = text.replace(/\n$/, "").split("\n").length
