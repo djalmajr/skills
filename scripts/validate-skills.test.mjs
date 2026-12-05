@@ -197,18 +197,82 @@ test("a heading inside an HTML comment does not count", () => {
   assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
 })
 
-test("a comment opened mid-line after text hides the section", () => {
+test("a comment opened mid-line after text does not hide the next heading (inline HTML, not a block)", () => {
   write(
     "skills/plan-goal/SKILL.md",
-    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\nSee the note <!--\n${improving("plan-goal")}\n-->\n## Next\n`,
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\nSee the note <!--\n${improving("plan-goal")}\n\n## Next\n-->\n`,
   )
-  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+  assert.deepEqual(validate(root), [])
 })
 
 test("a comment that opens and closes on one line hides nothing", () => {
   write(
     "skills/plan-goal/SKILL.md",
     `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n<!-- a note -->\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("a comment block opens at the start of a line after up to three spaces", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n   <!--\n${improving("plan-goal")}\n-->\n`,
+  )
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Improving this skill section"])
+})
+
+test("a comment marker indented four spaces is code and opens no block", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n    <!--\n${improving("plan-goal")}\n\n## Next\n`,
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("a --> on the opening line closes the block, so a later heading is real", () => {
+  const text = `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n<!-- a note --> ## Content\n${improving("plan-goal")}\n`
+  write("skills/plan-goal/SKILL.md", text)
+  assert.equal(sectionText(text, "Content"), null, "text after --> on the same line is still the HTML block")
+  assert.deepEqual(validate(root), [])
+})
+
+test("a <!-- inside an inline code span does not open a comment block", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\nWrite \`<!--\` to start a comment.\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("an escaped \\<!-- does not open a comment block", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\nWrite \\<!-- here.\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("a closing # sequence does not change the heading name", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root ##\n## Prompting\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("a ## heading indented up to three spaces is still the section", () => {
+  const section = improving("plan-goal").replace("## Improving this skill", "  ## Improving this skill")
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n   ## Prompting\n\n${section}\n\n  ## Next\n`,
+  )
+  assert.deepEqual(validate(root), [])
+})
+
+test("a backtick fence whose info string has a backtick is a paragraph", () => {
+  write(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n\`\`\` \`<!--\`\n${improving("plan-goal")}\n`,
   )
   assert.deepEqual(validate(root), [])
 })

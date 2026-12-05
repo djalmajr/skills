@@ -69,70 +69,72 @@ function shippedPathExists(skillDir, rel) {
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/
 
-// Final HTML comment state after one line, starting from `open`. An unclosed
-// `<!--` keeps the comment open to the end of the file.
-function scanComment(line, open) {
-  let i = 0
-  while (i < line.length) {
-    if (open) {
-      const close = line.indexOf("-->", i)
-      if (close === -1) return true
-      open = false
-      i = close + 3
-    } else {
-      const start = line.indexOf("<!--", i)
-      if (start === -1) return false
-      open = true
-      i = start + 4
-    }
-  }
-  return open
+// An HTML comment block opens, per CommonMark "HTML blocks" start condition 2,
+// with `<!--` at the start of a line after at most three spaces of indentation.
+// It ends on the first line that contains `-->`, that line included.
+const COMMENT_OPEN = /^ {0,3}<!--/
+const COMMENT_CLOSE = /-->/
+
+// The text of an ATX `##` heading line, or null when the line is not one. Up to
+// three spaces may precede the marker, a `##` without a following space is a
+// paragraph, and CommonMark drops a closing `#` sequence preceded by a space.
+function levelTwoHeading(line) {
+  const m = line.match(/^ {0,3}##(?:[ \t]+(.*))?$/)
+  if (!m) return null
+  return (m[1] ?? "").replace(/(?:^|[ \t])#+$/, "").trim()
 }
 
-// Marks the lines that begin inside a fenced code block or an HTML comment:
-// a `## ` at column 0 on one of them is not a rendered heading. A fence opens
-// only at the start of a line, and a marker inside a fence is literal code, so
-// the two states never apply to the same line. Delimiter lines count as masked,
-// like the fence delimiters. A comment may open and close on one line, span
-// lines or open mid-line after text; an unclosed one runs to the end of the file.
+// Marks the lines that belong to a fenced code block or an HTML comment block:
+// a `## ` on one of them is not a rendered heading. Both blocks open only at
+// the start of a line, so a marker inside a fence is literal code and a `<!--`
+// after other text on a line is inline HTML, not a block. Delimiter lines count
+// as masked, like the fence delimiters. An unclosed block runs to the end of
+// the file.
 function maskedLines(text) {
   const lines = text.replace(/\r\n/g, "\n").split("\n")
   const masked = new Array(lines.length).fill(false)
   let fence = null
   let comment = false
   for (let i = 0; i < lines.length; i++) {
-    masked[i] = fence !== null || comment
+    const line = lines[i]
     if (fence !== null) {
-      const m = lines[i].match(FENCE_CLOSE)
+      masked[i] = true
+      const m = line.match(FENCE_CLOSE)
       if (m && m[1][0] === fence.char && m[1].length >= fence.length) fence = null
       continue
     }
     if (comment) {
-      comment = scanComment(lines[i], true)
+      masked[i] = true
+      if (COMMENT_CLOSE.test(line)) comment = false
       continue
     }
-    const m = lines[i].match(FENCE_OPEN)
-    if (m) {
+    const m = line.match(FENCE_OPEN)
+    // A backtick fence's info string cannot contain a backtick, so such a line
+    // is a paragraph, not a fence.
+    if (m && !(m[1][0] === "`" && m[2].includes("`"))) {
       fence = { char: m[1][0], length: m[1].length }
+      masked[i] = true
       continue
     }
-    comment = scanComment(lines[i], false)
+    if (COMMENT_OPEN.test(line)) {
+      masked[i] = true
+      if (!COMMENT_CLOSE.test(line)) comment = true
+    }
   }
   return { lines, masked }
 }
 
 // Real `## <heading>` headings and the range each one covers, from its line to
 // the next real `## ` heading (or the end of the file). A heading inside a
-// fenced code block or an HTML comment is not real.
+// fenced code block or an HTML comment block is not real.
 function sectionRanges(text, heading) {
   const { lines, masked } = maskedLines(text)
-  const target = `## ${heading}`
   const ranges = []
   for (let i = 0; i < lines.length; i++) {
-    if (masked[i] || lines[i] !== target) continue
+    if (masked[i] || levelTwoHeading(lines[i]) !== heading) continue
     let end = lines.length
     for (let j = i + 1; j < lines.length; j++) {
-      if (!masked[j] && lines[j].startsWith("## ")) {
+      if (!masked[j] && levelTwoHeading(lines[j]) !== null) {
         end = j
         break
       }
