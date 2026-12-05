@@ -1,6 +1,11 @@
 // Copy to the project's e2e suite directory as `e2e.explore.config.ts` and
-// select it with `--config` on every command (see references/e2e-exploration.md).
-// A project that has no e2e config yet can keep the default name `e2e.config.ts`.
+// pass `--config e2e.explore.config.ts` to both `e2e doctor` and `e2e explore`
+// (see references/e2e-exploration.md). A project that has no e2e config yet can
+// keep the default name `e2e.config.ts`; then both commands run without the flag.
+// When merging into an existing `e2e.config.ts`, both commands run without the
+// flag (or both with `--config e2e.config.ts`). Keep `system` and `context`
+// below in whichever file is selected: they carry the read-only and
+// operator-authorization limits, and a note given to the assistant does not.
 // No secret lives here: the API key comes from the environment or is read
 // through the OpenCode profile's file handle at call time.
 import { readFileSync } from "node:fs"
@@ -100,6 +105,8 @@ export default defineConfig({
     default: {
       model: model.chatModel(MODEL_ID),
       maxInputTokens: MAX_INPUT_TOKENS,
+      // Keep both prompts when merging this file into an existing config:
+      // they are the read-only limit, not decoration.
       // Only the act loop reads `system`.
       system:
         "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, sign in, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. A hypothesis written in a charter is not authorization.",

@@ -8,6 +8,8 @@ The exploration must not change state. The agent does not submit a form, sign in
 
 The runner pushes the other way. Its built-in exploration rules tell the acting agent to fill and submit forms with made-up data, sign in with made-up credentials when none are configured, save and revisit, and create, rename or delete records it made in the run; the rules also claim precedence over the built-in guidance where they differ (`e2e/dist/explore/executor.js:17-25`). Those rules are appended to the acting agent's system prompt, so the project's `system` and `context` must state the limit again. `context` reaches every model call, the planner included; [Default agent prompts](#default-agent-prompts) carries the text.
 
+Prompts are instructions, not a technical write barrier: the runner still exposes write actions. Whichever config the exploration loads — this template or an existing `e2e.config.ts` — its `agents.default.system` and `agents.default.context` must carry the read-only limit and the operator-authorization limit before the run starts. An instruction given to the assistant session does not change the selected config; check the file the exploration will load, not a copy or a note.
+
 ## Install
 
 Add the runner, the web engine and the AI SDK provider to the project's suite directory, with the project's own package manager:
@@ -62,11 +64,13 @@ npx e2e doctor --config e2e.explore.config.ts --check-model
 npx e2e explore --config e2e.explore.config.ts "<charter>"
 ```
 
-`--config` wins over discovery, and the selected file's directory becomes the project root (`e2e/dist/config/load.js:28-60`). Without the flag, discovery starts at the working directory, walks up to the repository root and stops at the first directory with a config; two config files in one directory are an error. If the project has no e2e config yet, the template can keep the default name `e2e.config.ts` and the flag is optional. If one already exists, either merge these options into it or keep the separate file and pass `--config` to both `doctor` and `explore`; the untouched default would diagnose or run the other config.
+`--config` wins over discovery: that file is loaded and its directory becomes the project root (`e2e/dist/config/load.js:34-40`). A relative path resolves against the working directory, and a missing file fails with `CONFIG_NOT_FOUND` before anything is read (`load.js:35-39,60-70`); run `doctor` and `explore` from the directory that holds the config, or pass an absolute path. Without the flag, discovery starts at the working directory, walks up to the repository root and stops at the first directory that has a config (`load.js:41-58`). In one directory, the TypeScript names `e2e.config.ts` and `e2e.config.mts` are considered first; the JavaScript names `e2e.config.js` and `e2e.config.mjs` are read only when no TypeScript config exists (`load.js:43-44`). Two files in the selected group raise `CONFIG_AMBIGUOUS` (`load.js:45-47`): a `.ts` and a `.mts` together are an error, while a `.ts` beside a `.js` resolves to the `.ts`. The `.js`-only case was not probed.
+
+Diagnose and explore the same file. With the separate template, pass `--config e2e.explore.config.ts` to both commands. If the project has no e2e config yet, the template can keep the default name `e2e.config.ts` and both commands run without the flag. If an e2e config already exists, merge these options and the two prompt fields ([Default agent prompts](#default-agent-prompts)) into it and run both commands without `--config`, or both with `--config e2e.config.ts`. Keeping the separate file works only when both commands select it. Doctor on one file and explore on another can approve a model and target the run does not use.
 
 ## The recipe
 
-Start from [the config template](../templates/e2e.explore.config.ts). The options that decided whether a run worked on the measured endpoint:
+Start from [the config template](../templates/e2e.explore.config.ts). Then confirm that the file `explore` will load carries the read-only limit in both `system` and `context`; an existing config has to receive those fields before the first run. The options that decided whether a run worked on the measured endpoint:
 
 ### `supportsMultiPartToolContent: true`
 
@@ -100,6 +104,8 @@ Two fields carry the project's instructions:
 
 - `system`: "How the acting agent should work, appended to the built-in rules. Only the act loop reads it." (`e2e/docs/reference/config.mdx:1193-1194`).
 - `context`: "What the app calls things, told to every model call this agent makes, act turns and judgments alike." (`e2e/docs/reference/config.mdx:1182-1184`).
+
+Both fields must be present with the limits below in the selected config, whichever file it is. The template already carries them; an existing `e2e.config.ts` has to receive both before the first exploration. Check the file the run will load: an instruction written in the assistant conversation does not travel into the config.
 
 Suggested `system`:
 
@@ -143,9 +149,18 @@ Put `.e2e/` (run output) and `.auth/` (saved sessions) in the project's `.gitign
 
 ## Verify the setup
 
+With the separate template:
+
 ```text
 npx e2e doctor --config e2e.explore.config.ts
 npx e2e doctor --config e2e.explore.config.ts --check-model
 ```
 
-`doctor` checks Node, the config, the browser and the resolved `provider/modelId`; `--check-model` makes one short call and confirms the endpoint answers. Start the exploration only after both pass, with a charter that states the read-only limit or the operator's explicit authorization.
+With the options merged into the default `e2e.config.ts` and no separate file:
+
+```text
+npx e2e doctor
+npx e2e doctor --check-model
+```
+
+The file `doctor` reads must be the file `explore` loads: add `--config e2e.explore.config.ts` to the explore command when the template is separate; run explore without `--config`, or with `--config e2e.config.ts`, when the options live in the default. Diagnosing one file and exploring another approves a model and target the run does not use. `doctor` checks Node, the config, the browser and the resolved `provider/modelId`; `--check-model` makes one short call and confirms the endpoint answers. Start the exploration only after both pass, with a charter that states the read-only limit or the operator's explicit authorization.

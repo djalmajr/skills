@@ -102,6 +102,8 @@ Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration,
 
 If the project already declares dependencies, restore them with the existing package manager and lockfile. To adopt the framework in an npm project, the assistant can suggest `npx e2e init`. This command prepares configuration files, an example, and agent instructions. Choose the web engine, configure the address and model for exploration, and install dependencies in the indicated directory. Once the CLI is installed, `e2e doctor` checks the framework-specific configuration. [Official installation](https://e2e.com/docs/quickstart)
 
+Diagnose the same config file that `e2e explore` will load. When the exploration template is kept separate, pass `--config e2e.explore.config.ts` to both commands; when its options are merged into the default `e2e.config.ts`, run both without the flag, or both with `--config e2e.config.ts`. That file must also carry the read-only and operator-authorization limits in `agents.default.system` and `agents.default.context`; an instruction written in the conversation does not change it. The [measured exploration recipe](../../skills/ux-flows/references/e2e-exploration.md) has the prompt texts and the selection rules.
+
 ## Verify the outcome
 
 After an action that writes data, check what the user can observe after the success notification disappears. Choose a check that matches the journey.
