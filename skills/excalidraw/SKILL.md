@@ -97,8 +97,10 @@ node build.mjs | excalidraw render - --out -  > scene.png      # stdin/stdout pi
 - No browser found: pass `--browser-path` (or `EXCALIDRAW_BROWSER_PATH`); if none exists,
   say the preview was not rendered instead of calling the scene done.
 - **Excalidraw+ commands** (`login`, `scenes`, `collections`, `mcp`) need an account and
-  upload drawings to the user's workspace. Use them only when the user asks for it, and
-  confirm before creating, sharing, or changing remote scenes.
+  act on the user's workspace: `scenes` and `collections` upload or change remote drawings,
+  and `mcp` runs the Excalidraw+ MCP server's tools through the CLI's login, drawing into
+  workspace scenes. Use them only when the user asks for it, and confirm before creating,
+  sharing, or changing remote scenes.
 
 ## Programmatic authoring (the build, lint, render loop)
 
