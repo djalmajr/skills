@@ -57,6 +57,33 @@ if (useBed && !existsSync(BGM)) throw new Error("missing BGM " + BGM)
 const CHROME = args.chrome ?? process.env.CHROME_BIN ?? findChrome()
 
 if (!existsSync(STAGE)) throw new Error("missing stage frame list " + STAGE)
+// The take's sidecar records where the plan's time zero fell inside the
+// ffconcat. Its first frames are capture pre-roll (the screencast starts before
+// the timeline), so the picture must be trimmed to that mark or every beat and
+// the tail land late.
+const STAGE_META = /\.ffconcat$/i.test(STAGE) ? STAGE.replace(/\.ffconcat$/i, ".json") : ""
+let stageLead = 0
+let stageLate = 0
+if (STAGE_META && existsSync(STAGE_META)) {
+  let meta
+  try {
+    meta = JSON.parse(readFileSync(STAGE_META, "utf8"))
+  } catch (err) {
+    throw new Error("unreadable stage metadata " + STAGE_META + ": " + err.message)
+  }
+  const offset = Number(meta?.firstFrameOffset)
+  if (!Number.isFinite(offset)) {
+    throw new Error("stage metadata " + STAGE_META + " has no numeric firstFrameOffset")
+  }
+  stageLead = Math.max(0, -offset)
+  stageLate = Math.max(0, offset)
+  const span = Number(meta?.span)
+  if (Number.isFinite(span) && stageLead >= span) {
+    throw new Error(
+      "stage metadata " + STAGE_META + " starts after its timeline (" + offset + "s)"
+    )
+  }
+}
 const beats = plan.beats
 if (!Array.isArray(beats) || beats.length === 0) throw new Error("plan.beats is empty")
 const closingBeat = beats.find((beat) => beat.id === "closing")
@@ -93,6 +120,11 @@ if (!opening.caption) {
 }
 const stageD = Number(closingBeat.at)
 if (!(stageD > 0)) throw new Error("the closing beat at must be the stage length in seconds")
+if (stageLead >= stageD) {
+  throw new Error(
+    "the stage take starts at " + stageLead.toFixed(3) + "s, past its " + stageD + "s timeline"
+  )
+}
 const stageLimit = plan.stage?.duration === undefined ? Infinity : Number(plan.stage.duration)
 if (stageD > stageLimit + 0.001) {
   throw new Error("closing beat at " + stageD + " is past plan.stage.duration " + stageLimit)
@@ -264,7 +296,12 @@ const inputs = [
 ]
 let filter =
   "[0:v]fps=" + FPS + ",setsar=1,format=yuv420p[i];" +
-  "[1:v]fps=" + FPS + ",scale=" + W + ":" + H + ":flags=lanczos,setsar=1," +
+  "[1:v]fps=" + FPS + "," +
+  (stageLead > 0 ? "trim=start=" + stageLead.toFixed(4) + ",setpts=PTS-STARTPTS," : "") +
+  "scale=" + W + ":" + H + ":flags=lanczos,setsar=1," +
+  (stageLate > 0
+    ? "tpad=start_mode=clone:start_duration=" + stageLate.toFixed(4) + ","
+    : "") +
   "tpad=stop_mode=clone:stop_duration=" + stageD.toFixed(3) + ",trim=duration=" + stageD.toFixed(3) +
   ",setpts=PTS-STARTPTS[s];" +
   "[2:v]fps=" + FPS + ",setsar=1,format=yuv420p[c];" +

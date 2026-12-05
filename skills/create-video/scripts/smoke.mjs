@@ -1669,6 +1669,8 @@ function checkScreenLifePreset() {
     [/__stageReady/, "ready flag"],
     [/setStageTime/, "still mode"],
     [/stage\.messages/, "plan-driven messages"],
+    [/__getStageErrors/, "clip failure channel"],
+    [/video\.onerror/, "clip load error"],
   ]
   for (const [re, label] of stageInvariants) {
     if (!re.test(stage)) throw new Error("stage/index.html lost " + label)
@@ -1686,6 +1688,8 @@ function checkScreenLifePreset() {
     [/firstFrameOffset/, "firstFrameOffset"],
     [/setStageTime/, "still rehearsal frame"],
     [/MacAppCodeSignClone/, "Chrome clone flag"],
+    [/missing clip/, "pre-launch clip check"],
+    [/__getStageErrors/, "clip failure propagation"],
   ]
   for (const [re, label] of recorderInvariants) {
     if (!re.test(record)) throw new Error("record-stage.mjs lost " + label)
@@ -1702,6 +1706,8 @@ function checkScreenLifePreset() {
     [/atrim=0:/, "bounded audio trim"],
     [/apad=whole_dur=/, "bounded audio pad"],
     [/tpad=stop_mode=clone/, "freeze, never speed up"],
+    [/firstFrameOffset/, "recorded capture offset"],
+    [/trim=start=/, "capture offset trim"],
   ]
   for (const [re, label] of rendererInvariants) {
     if (!re.test(render)) throw new Error("render.mjs lost " + label)
@@ -1770,8 +1776,7 @@ function writeScreenLifeFixture(work) {
 
 // Render one rehearsal still of the stage at a plan time. The plan is injected
 // before the stage script; setStageTime applies the timeline without transitions.
-function screenLifeStill(work, name, at, chrome) {
-  const stage = readFileSync(join(SCREEN, "stage/index.html"), "utf8")
+function screenLifeStill(work, name, at, chrome) {  const stage = readFileSync(join(SCREEN, "stage/index.html"), "utf8")
   const plan = readFileSync(join(SCREEN, "plan.example.json"), "utf8")
   const html = stage
     .replace("<body>", "<body><script>window.__STAGE__ = " + plan + ";</script>")
@@ -1801,6 +1806,168 @@ function screenLifeStill(work, name, at, chrome) {
     throw new Error("Chrome could not render the stage still " + name + " (exit " + shot.status + ")")
   }
   return png
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function until(fn, timeoutMs, label) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const value = await fn()
+    if (value) return value
+    if (Date.now() >= deadline) {
+      throw new Error((label ?? "condition") + " timed out after " + timeoutMs + " ms")
+    }
+    await sleep(100)
+  }
+}
+
+// Chrome without Playwright: the stage's media behavior can be observed in a
+// real browser when the developer has no Playwright install. A private profile
+// and a port chosen by Chrome keep the probe off any fixed port.
+async function chromeSession(chrome, work, name, url, expression) {
+  if (typeof WebSocket === "undefined") {
+    throw new Error("the stage probe needs Node >= 22 (global WebSocket)")
+  }
+  const profile = join(work, name + "-profile")
+  const child = spawn(
+    chrome,
+    [
+      "--headless",
+      "--disable-gpu",
+      "--hide-scrollbars",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-features=MacAppCodeSignClone",
+      "--remote-debugging-port=0",
+      "--user-data-dir=" + profile,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "ignore", "ignore"] }
+  )
+  let socket = null
+  try {
+    const portFile = join(profile, "DevToolsActivePort")
+    const port = await until(
+      () => {
+        if (!existsSync(portFile)) return null
+        const lines = readFileSync(portFile, "utf8").split("\n")
+        return lines[0] && lines[1] ? Number(lines[0]) : null
+      },
+      15_000,
+      "Chrome DevTools port"
+    )
+    const target = await until(
+      async () => {
+        const list = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json()
+        return list.find((entry) => entry.type === "page") ?? null
+      },
+      15_000,
+      "Chrome page target"
+    )
+    socket = new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true })
+      socket.addEventListener("error", () => reject(new Error("DevTools socket failed")), {
+        once: true,
+      })
+    })
+    let id = 0
+    const pending = new Map()
+    socket.addEventListener("message", (event) => {
+      const message = JSON.parse(event.data)
+      const call = pending.get(message.id)
+      if (!call) return
+      pending.delete(message.id)
+      if (message.error) call.reject(new Error(message.error.message))
+      else call.resolve(message.result)
+    })
+    const call = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const callId = ++id
+        pending.set(callId, { resolve, reject })
+        socket.send(JSON.stringify({ id: callId, method, params }))
+      })
+    await call("Page.enable")
+    await call("Page.navigate", { url })
+    return await until(
+      async () => {
+        const result = await call("Runtime.evaluate", { expression, returnByValue: true })
+        return result.result?.value ?? null
+      },
+      20_000,
+      "stage probe"
+    )
+  } finally {
+    if (socket) socket.close()
+    const exited = new Promise((resolve) => child.once("exit", resolve))
+    child.kill("SIGTERM")
+    await Promise.race([exited, sleep(3000)])
+    if (child.exitCode === null) {
+      child.kill("SIGKILL")
+      await Promise.race([exited, sleep(3000)])
+    }
+  }
+}
+
+// The stage page with a plan injected, plus a probe that runs the timeline for
+// real (not output stills) and publishes what the video element did.
+function writeStageProbe(stageDir, name, plan) {
+  const stage = readFileSync(join(SCREEN, "stage/index.html"), "utf8")
+  const tail =
+    "<script>\n" +
+    "setTimeout(() => {\n" +
+    "  window.startStage();\n" +
+    "  setTimeout(() => {\n" +
+    "    const video = document.getElementById('real');\n" +
+    "    window.__probe = {\n" +
+    "      errors: window.__getStageErrors ? window.__getStageErrors() : null,\n" +
+    "      readyState: video ? video.readyState : -1,\n" +
+    "      currentTime: video ? Number(video.currentTime.toFixed(2)) : -1,\n" +
+    "    };\n" +
+    "  }, 1500);\n" +
+    "}, 50);\n" +
+    "</script>"
+  const html = stage
+    .replace("<body>", "<body><script>window.__STAGE__ = " + JSON.stringify(plan) + ";</script>")
+    .replace("</body>", tail + "</body>")
+  const file = join(stageDir, name + ".html")
+  writeFileSync(file, html)
+  return file
+}
+
+function classifyPixel([r, g, b]) {
+  if (r > 150 && g < 100 && b < 100) return "red"
+  if (g > 150 && r < 100 && b < 100) return "green"
+  if (b > 150 && r < 100 && g < 100) return "blue"
+  if (r < 40 && g < 40 && b < 40) return "black"
+  return "other"
+}
+
+// One RGB triple per output frame, sampled far from the caption band.
+function framePixels(file) {
+  const raw = execFileSync(
+    "ffmpeg",
+    [
+      "-nostdin",
+      "-v",
+      "error",
+      "-i",
+      file,
+      "-an",
+      "-vf",
+      "crop=8:8:20:20,scale=1:1,format=rgb24",
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ],
+    { maxBuffer: 256 * 1024 * 1024 }
+  )
+  const pixels = []
+  for (let i = 0; i + 2 < raw.length; i += 3) pixels.push([raw[i], raw[i + 1], raw[i + 2]])
+  return pixels
 }
 
 function checkScreenLifeRender() {
@@ -1874,6 +2041,259 @@ function checkScreenLifeRender() {
       silentAfterLastCue: true,
     })
     ok("screen-life: rendered without bed (" + noBed.toFixed(1) + "s)")
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+// A synthetic take with 0.5 s of capture pre-roll: the plan's time zero is at
+// frame 5. The renderer must trim that pre-roll, or the 1.0 s beat lands at
+// 1.5 s and the 1.9 s beat falls outside the 2.0 s stage and disappears.
+function checkScreenLifeOffset() {
+  const work = mkdtempSync(join(tmpdir(), "create-video-screen-offset-"))
+  try {
+    const chrome = findChromeForSmoke()
+    const stageDir = join(work, "stage")
+    const frames = join(stageDir, "frames")
+    mkdirSync(frames, { recursive: true })
+    const hex = { black: "000000", red: "ff0000", green: "00ff00", blue: "0000ff" }
+    for (let i = 0; i < 25; i++) {
+      const at = i / 10 - 0.5
+      const color = at < 0 ? "black" : at < 1 ? "red" : at < 1.9 ? "green" : "blue"
+      ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=0x" + hex[color] + ":s=1080x1920",
+        "-frames:v",
+        "1",
+        join(frames, "f" + i + ".png")
+      )
+    }
+    const concat = ["ffconcat version 1.0"]
+    for (let i = 0; i < 25; i++) {
+      concat.push("file 'frames/f" + i + ".png'", "duration 0.1000")
+    }
+    concat.push("file 'frames/f24.png'")
+    writeFileSync(join(stageDir, "offset.ffconcat"), concat.join("\n") + "\n")
+    writeFileSync(
+      join(stageDir, "offset.json"),
+      JSON.stringify({ id: "offset", events: [], firstFrameOffset: -0.5, frames: 25, span: 2.4 })
+    )
+
+    const vo = join(work, "vo")
+    mkdirSync(vo)
+    for (const [name, seconds] of [["intro", 1], ["b1", 0.5], ["b2", 0.5]]) {
+      ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=" + VOICE_HZ + ":sample_rate=48000:duration=" + seconds,
+        "-ac",
+        "1",
+        join(vo, name + ".t.wav")
+      )
+    }
+    const planPath = join(work, "plan.json")
+    writeFileSync(
+      planPath,
+      JSON.stringify({
+        brand: "#1d4ed8",
+        opening: { title: "Offset", subtitle: "Trim", vo: "intro", hold: 0.4, caption: "Opening line." },
+        stage: { duration: 2.0 },
+        beats: [
+          { id: "hook", source: "staged", at: 1.0, vo: "b1", caption: "Hook line." },
+          { id: "closing", source: "staged", at: 2.0, vo: "b2", caption: "Closing line." },
+        ],
+        closing: { title: "End", subtitle: "example.test", hold: 0.6 },
+      })
+    )
+    run(
+      "node",
+      [
+        join(SCREEN, "render.mjs"),
+        "--plan=" + planPath,
+        "--stage=" + join(stageDir, "offset.ffconcat"),
+        "--vo=" + vo,
+        "--out=" + join(work, "out"),
+        "--no-bgm",
+        "--chrome=" + chrome,
+      ],
+      { stdio: "inherit", env: { ...process.env, X264_PRESET: "veryfast" } }
+    )
+    const story = join(work, "out/story.mp4")
+    if (!existsSync(story)) throw new Error("render.mjs wrote no story.mp4")
+    const introVoice = Number(
+      /duration=([\d.]+)/.exec(probe(join(vo, "intro.t.wav"), "format=duration"))[1]
+    )
+    const stageStart = Math.round((introVoice + 0.4) * 30)
+    const pixels = framePixels(story)
+    if (pixels.length < stageStart + 60) {
+      throw new Error("story has " + pixels.length + " frames, too few to hold the stage")
+    }
+    const green = pixels.findIndex(
+      (pixel, index) => index >= stageStart - 1 && classifyPixel(pixel) === "green"
+    )
+    if (green < 0) throw new Error("the plan's 1.0 s beat never reached the picture")
+    const greenAt = (green - stageStart) / 30
+    if (Math.abs(greenAt - 1.0) > 1 / 30 + 1e-6) {
+      throw new Error(
+        "the first plan beat landed at " + greenAt.toFixed(3) + "s, not 1.000s: the pre-roll was not trimmed"
+      )
+    }
+    const stageEnd = stageStart + 60
+    const blue = pixels.findIndex(
+      (pixel, index) =>
+        index >= stageStart && index < stageEnd && classifyPixel(pixel) === "blue"
+    )
+    if (blue < 0) throw new Error("the take tail was cut: the plan's 1.9 s beat is missing")
+    const blueAt = (blue - stageStart) / 30
+    if (blueAt < 1.9 - 1 / 30 || blueAt > 2.0) {
+      throw new Error("the plan's 1.9 s beat landed at " + blueAt.toFixed(3) + "s")
+    }
+    ok("screen-life: recorded pre-roll is trimmed at render")
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+// F1: a real clip that cannot load must fail the take, and a readable one must
+// still play. The pre-launch check runs the recorder itself (no browser yet);
+// the media path is observed in Chrome, and the full recorder abort runs too
+// when Playwright resolves.
+async function checkScreenLifeClipGuard() {
+  const work = mkdtempSync(join(tmpdir(), "create-video-clip-guard-"))
+  try {
+    const playwright = resolvePlaywright()
+    const stageDir = join(work, "stage")
+    const clips = join(stageDir, "clips")
+    mkdirSync(clips, { recursive: true })
+    copyFileSync(join(SCREEN, "stage/index.html"), join(stageDir, "index.html"))
+    ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=0x1d4ed8:s=720x1280:d=1:r=30",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      join(clips, "good.mp4")
+    )
+    writeFileSync(join(clips, "broken.mp4"), "not a video\n")
+    writeFileSync(join(clips, "empty.mp4"), "")
+
+    const writePlan = (name, src, duration) => {
+      const file = join(work, name + ".json")
+      writeFileSync(
+        file,
+        JSON.stringify({
+          brand: "#1d4ed8",
+          stage: { duration, switches: [{ at: 0.2, show: "clip", src }] },
+        })
+      )
+      return file
+    }
+    const take = (name, src, duration) =>
+      spawnSync(
+        "node",
+        [
+          join(SCREEN, "record-stage.mjs"),
+          "--plan=" + writePlan(name, src, duration),
+          "--stage=" + join(stageDir, "index.html"),
+          "--out=" + join(work, name + "-raw"),
+          "--id=" + name,
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            ...(playwright ? { PLAYWRIGHT_REQUIRE: playwright } : {}),
+            PLAYWRIGHT_CHANNEL: process.env.PLAYWRIGHT_CHANNEL ?? "chrome",
+          },
+        }
+      )
+
+    const missing = take("missing", "clips/absent.mp4", 0.5)
+    if (missing.status === 0 || !/missing clip clips\/absent\.mp4/.test(missing.stderr ?? "")) {
+      throw new Error(
+        "the recorder accepted a missing clip: status " + missing.status + ", " + (missing.stderr ?? "").slice(-300)
+      )
+    }
+    const empty = take("empty", "clips/empty.mp4", 0.5)
+    if (empty.status === 0 || !/empty clip clips\/empty\.mp4/.test(empty.stderr ?? "")) {
+      throw new Error(
+        "the recorder accepted an empty clip: status " + empty.status + ", " + (empty.stderr ?? "").slice(-300)
+      )
+    }
+    ok("screen-life: recorder rejects a missing or empty clip before launch")
+
+    const chrome = findChromeForSmoke()
+    const brokenPlan = {
+      brand: "#1d4ed8",
+      stage: { duration: 2, switches: [{ at: 0.1, show: "clip", src: "clips/broken.mp4" }] },
+    }
+    const goodPlan = {
+      brand: "#1d4ed8",
+      stage: { duration: 2, switches: [{ at: 0.1, show: "clip", src: "clips/good.mp4" }] },
+    }
+    const brokenProbe = await chromeSession(
+      chrome,
+      work,
+      "broken",
+      pathToFileURL(writeStageProbe(stageDir, "probe-broken", brokenPlan)).href,
+      "window.__probe || null"
+    )
+    const brokenMessage = brokenProbe.errors?.[0]?.message ?? ""
+    if (!/clip failed to (load|play): clips\/broken\.mp4/.test(brokenMessage)) {
+      throw new Error("the stage swallowed a corrupt clip: " + JSON.stringify(brokenProbe))
+    }
+    ok("screen-life: stage reports a clip that cannot play")
+
+    const goodProbe = await chromeSession(
+      chrome,
+      work,
+      "good",
+      pathToFileURL(writeStageProbe(stageDir, "probe-good", goodPlan)).href,
+      "window.__probe || null"
+    )
+    if ((goodProbe.errors ?? []).length > 0) {
+      throw new Error("a readable clip raised a stage error: " + JSON.stringify(goodProbe.errors))
+    }
+    if (goodProbe.readyState < 2 || goodProbe.currentTime <= 0) {
+      throw new Error("a readable clip did not play: " + JSON.stringify(goodProbe))
+    }
+    ok("screen-life: stage plays a readable clip")
+
+    if (!playwright) {
+      console.log("skip  screen-life: recorder take failure (Playwright not resolved)")
+      return
+    }
+    const brokenTake = take("broken-take", "clips/broken.mp4", 1.2)
+    if (
+      brokenTake.status === 0 ||
+      !/clip failed to (load|play): clips\/broken\.mp4/.test(brokenTake.stderr ?? "")
+    ) {
+      throw new Error(
+        "the recorder wrote a take with a corrupt clip: status " +
+          brokenTake.status +
+          ", " +
+          (brokenTake.stderr ?? "").slice(-400)
+      )
+    }
+    ok("screen-life: recorder fails the take when the clip cannot play")
+
+    const goodTake = take("good-take", "clips/good.mp4", 1.2)
+    if (goodTake.status !== 0) {
+      throw new Error("the recorder rejected a readable clip: " + (goodTake.stderr ?? "").slice(-400))
+    }
+    const meta = JSON.parse(
+      readFileSync(join(work, "good-take-raw", "good-take.json"), "utf8")
+    )
+    if (!Number.isFinite(Number(meta.firstFrameOffset))) {
+      throw new Error("the take wrote no firstFrameOffset: " + JSON.stringify(meta))
+    }
+    ok("screen-life: recorder writes firstFrameOffset for a readable clip")
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -2047,6 +2467,18 @@ async function main() {
     checkScreenLifeRender()
   } catch (err) {
     fail("screen-life-render", err)
+  }
+
+  try {
+    checkScreenLifeOffset()
+  } catch (err) {
+    fail("screen-life-offset", err)
+  }
+
+  try {
+    await checkScreenLifeClipGuard()
+  } catch (err) {
+    fail("screen-life-clip", err)
   }
 
   try {

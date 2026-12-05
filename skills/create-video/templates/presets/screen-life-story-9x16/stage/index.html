@@ -244,9 +244,18 @@
   const stillMode = params.get("still") === "1";
   let still = stillMode;
   const marks = [];
+  // A failure here loses a beat of the take, so the recorder reads this list and
+  // stops instead of writing a video whose product capability is blank.
+  const errors = [];
   let t0 = null;
   const mark = (name, extra) => {
     if (t0 !== null) marks.push({ name, t: (performance.now() - t0) / 1000, ...(extra || {}) });
+  };
+  const failClip = (message) => {
+    if (!errors.some((entry) => entry.message === message)) {
+      errors.push({ name: "clip-error", message });
+      mark("clip-error", { message });
+    }
   };
 
   const root = document.documentElement;
@@ -366,18 +375,23 @@
     row.querySelector(".rtime").textContent = stage.nowLabel || "now";
     row.querySelector(".badge").classList.toggle("on", Boolean(item.unread));
   }
+  function clearClip() {
+    const video = $("real");
+    video.pause();
+    video.onerror = null;
+    video.onloadeddata = null;
+    video.classList.remove("on");
+  }
   function showList() {
     hideNotifications();
-    $("real").pause();
-    $("real").classList.remove("on");
+    clearClip();
     $("thread").classList.remove("on");
     $("chat").classList.remove("off");
     $("list").classList.remove("hidden");
   }
   function showThread() {
     hideNotifications();
-    $("real").pause();
-    $("real").classList.remove("on");
+    clearClip();
     $("chat").classList.remove("off");
     $("list").classList.add("hidden");
     $("thread").classList.add("on");
@@ -390,7 +404,24 @@
     const video = $("real");
     video.classList.add("on");
     video.src = new URL(item.src, location.href).href;
-    if (!still) video.play().catch(() => {});
+    if (!still) {
+      // A missing, corrupt or stalled clip must fail the take, not hide the
+      // beat: a load error, a rejected play() and a clip that never loads all
+      // reach the recorder through __getStageErrors.
+      const loadTimer = setTimeout(() => {
+        if (video.readyState < 2) failClip("clip did not load: " + item.src);
+      }, 2000);
+      video.onloadeddata = () => clearTimeout(loadTimer);
+      video.onerror = () => {
+        clearTimeout(loadTimer);
+        const code = video.error ? " (media error " + video.error.code + ")" : "";
+        failClip("clip failed to load: " + item.src + code);
+      };
+      video.play().catch((error) => {
+        clearTimeout(loadTimer);
+        failClip("clip failed to play: " + item.src + " (" + (error?.message || error) + ")");
+      });
+    }
     mark("clip", { src: item.src });
   }
 
@@ -426,6 +457,7 @@
   window.startStage = () => {
     t0 = performance.now();
     for (const step of steps) setTimeout(step.fn, step.at * 1000);
+    return performance.timeOrigin + t0;
   };
   window.setStageTime = (seconds) => {
     still = true;
@@ -433,6 +465,7 @@
     for (const step of steps) if (step.at <= seconds) step.fn();
   };
   window.__getMarks = () => marks;
+  window.__getStageErrors = () => errors;
   window.__stageReady = true;
 
   face(stage.initialFace || "look");

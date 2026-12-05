@@ -273,7 +273,13 @@ product-neutral.
 
 The real UI clips named by the plan live next to the stage page, under
 `stage/clips/`, already cut to the beat. The stage plays them inside the phone
-screen, in real time; the renderer never captures the product itself.
+screen, in real time; the renderer never captures the product itself. The
+recorder checks every `show: "clip"` file before launching the browser and
+fails the take on a missing, empty or unreadable clip; during the take, a clip
+load or play failure stops it with a non-zero exit naming the clip. It also
+records `firstFrameOffset` in the take's `.json`: the capture pre-roll before
+the plan's time zero. `render.mjs` trims that offset, so the picture, voice,
+captions and SFX share the plan's clock and the tail is not cut early.
 
 ### Tone and style
 
@@ -415,6 +421,10 @@ The smoke checks the plan and stage invariants, the staged/real consistency,
 renders two stage stills (different times, 1080×1920), and renders a synthetic
 story (generated stage frames, sine voice, sine bed) with per-stream video and
 audio durations within one frame, the 1080×1920 canvas, 30 fps, a caption PNG,
-`--no-bgm` and a missing-bed failure. The real stage capture is not part of
-the smoke: it needs the product UI and Playwright.
+`--no-bgm` and a missing-bed failure. It also rejects a missing or empty real
+clip before the browser starts, fails a take whose clip cannot load, checks
+that a readable clip still plays in Chrome, and trims a synthetic take with
+0.5 s of capture pre-roll so its 1.0 s beat lands within one frame. The real
+stage capture itself is not part of the smoke: it needs the product UI and
+Playwright (the clip guard and the offset trim run without it).
 
