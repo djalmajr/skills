@@ -422,9 +422,12 @@ renders two stage stills (different times, 1080×1920), and renders a synthetic
 story (generated stage frames, sine voice, sine bed) with per-stream video and
 audio durations within one frame, the 1080×1920 canvas, 30 fps, a caption PNG,
 `--no-bgm` and a missing-bed failure. It also rejects a missing or empty real
-clip before the browser starts, fails a take whose clip cannot load, checks
-that a readable clip still plays in Chrome, and trims a synthetic take with
-0.5 s of capture pre-roll so its 1.0 s beat lands within one frame. The real
-stage capture itself is not part of the smoke: it needs the product UI and
-Playwright (the clip guard and the offset trim run without it).
+clip before the browser starts, checks in Chrome that the stage page reports a
+clip that cannot load and that a readable clip still plays, and trims a
+synthetic take with 0.5 s of capture pre-roll so its 1.0 s beat lands within
+one frame. These run without Playwright. The end-to-end recorder check (a take
+whose clip cannot load must exit non-zero) needs Playwright: set
+`PLAYWRIGHT_REQUIRE=/path/to/package.json`; without it the smoke prints
+`skip  screen-life: recorder take failure` and that path is not verified. The
+real stage capture itself is not part of the smoke: it needs the product UI.
 
