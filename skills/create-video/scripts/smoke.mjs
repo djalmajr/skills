@@ -982,6 +982,14 @@ function writeBeats(work) {
   copyFileSync(join(SKILL, "templates/beats.json"), join(work, "beats.json"))
 }
 
+// Fixture tones, deliberately far apart: the fake voice is a 1000 Hz sine and
+// the fake bed a 200 Hz sine. The voice-tail check measures the mix through a
+// narrow band-pass at VOICE_HZ, so a bed (or any signal outside the voice band)
+// cannot satisfy it when the voice itself was cut.
+const VOICE_HZ = 1000
+const BED_HZ = 200
+const VOICE_BAND = `bandpass=f=${VOICE_HZ}:width_type=q:w=8`
+
 function writeFakeVo(work) {
   const vo = join(work, "default-vo")
   mkdirSync(vo, { recursive: true })
@@ -991,7 +999,7 @@ function writeFakeVo(work) {
       "-f",
       "lavfi",
       "-i",
-      "sine=frequency=440:sample_rate=48000:duration=2",
+      `sine=frequency=${VOICE_HZ}:sample_rate=48000:duration=2`,
       "-ac",
       "1",
       join(vo, beat.wav)
@@ -1022,7 +1030,7 @@ function writeFakeBgm(work) {
     "-f",
     "lavfi",
     "-i",
-    "sine=frequency=220:sample_rate=48000:duration=20",
+    `sine=frequency=${BED_HZ}:sample_rate=48000:duration=20`,
     "-ac",
     "2",
     join(bgm, "soft-ambient-pad.wav")
@@ -1035,8 +1043,10 @@ const FRAME_SEC = 1 / 30
 // renderers' outro/CTA placement.
 const NARRATED_LAST_CUE_FROM_END = 2.25
 const TEASER_LAST_CUE_FROM_END = 2.2
-// A 440 Hz sine normalized to -14 LUFS sits far above -35 dB; digital silence
-// reports -91 dB. The gap leaves room for the bed and AAC padding.
+// The fixture voice at -14 LUFS sits around -17 dB in its own band; a 200 Hz
+// bed, more than two octaves below and attenuated by the Q=8 band-pass, lands
+// around -48 dB, and digital silence reports -91 dB. The gap leaves room for
+// the bed, AAC and filter ringing.
 const VOICE_MIN_MEAN_DB = -35
 const SILENCE_MAX_MEAN_DB = -60
 
@@ -1071,9 +1081,10 @@ function streamDurations(path) {
   return seconds
 }
 
-// Mean RMS of one window, in dB (volumedetect). -nostdin keeps a background
-// run from blocking on a terminal read.
-function meanVolumeDb(path, startSec, windowSec) {
+// Mean RMS of one window, in dB (volumedetect), after `filter`. The voice
+// checks pass VOICE_BAND so the mix is measured only where the fixture voice
+// lives. -nostdin keeps a background run from blocking on a terminal read.
+function meanVolumeDb(path, startSec, windowSec, filter) {
   const res = spawnSync(
     "ffmpeg",
     [
@@ -1090,7 +1101,7 @@ function meanVolumeDb(path, startSec, windowSec) {
       "-map",
       "0:a:0",
       "-af",
-      "volumedetect",
+      `${filter},volumedetect`,
       "-f",
       "null",
       "-",
@@ -1111,24 +1122,26 @@ function meanVolumeDb(path, startSec, windowSec) {
   return Number.parseFloat(match[1])
 }
 
-// The voice tail: the last VO cue must still carry signal (a cut voice padded
-// with silence would leave the window empty), and in the no-bed variant the
-// pad after that cue must be silence (not a looped bed or stale audio).
+// The voice tail: the last VO cue must still carry its own signal — a cut
+// voice padded with silence would leave the voice band empty, and a music bed
+// cannot fill it because the measurement is band-passed at VOICE_HZ. In the
+// no-bed variant the pad after that cue must be band-passed silence too (not a
+// looped bed or stale audio).
 function assertVoiceTail(path, { label, videoSec, lastCueFromEnd, silentAfterLastCue }) {
   const cueStart = videoSec - lastCueFromEnd
   const voiceStart = cueStart + 0.2
-  const voiceDb = meanVolumeDb(path, voiceStart, 0.5)
+  const voiceDb = meanVolumeDb(path, voiceStart, 0.5, VOICE_BAND)
   if (!(voiceDb > VOICE_MIN_MEAN_DB)) {
     throw new Error(
-      `${label}: last voice cue is silent (${voiceDb.toFixed(1)} dB at ${voiceStart.toFixed(2)}s, need > ${VOICE_MIN_MEAN_DB} dB); the voice was cut early`
+      `${label}: last voice cue is silent in the ${VOICE_HZ} Hz band (${voiceDb.toFixed(1)} dB at ${voiceStart.toFixed(2)}s, need > ${VOICE_MIN_MEAN_DB} dB); the voice was cut early`
     )
   }
   if (!silentAfterLastCue) return { voiceDb, padDb: null }
   const padStart = videoSec - 0.75
-  const padDb = meanVolumeDb(path, padStart, 0.5)
+  const padDb = meanVolumeDb(path, padStart, 0.5, VOICE_BAND)
   if (!(padDb < SILENCE_MAX_MEAN_DB)) {
     throw new Error(
-      `${label}: pad after the last voice cue is not silence (${padDb.toFixed(1)} dB at ${padStart.toFixed(2)}s, need < ${SILENCE_MAX_MEAN_DB} dB)`
+      `${label}: pad after the last voice cue is not silent in the ${VOICE_HZ} Hz band (${padDb.toFixed(1)} dB at ${padStart.toFixed(2)}s, need < ${SILENCE_MAX_MEAN_DB} dB)`
     )
   }
   return { voiceDb, padDb }
@@ -1237,7 +1250,7 @@ function writePresetFixture(work) {
       "-f",
       "lavfi",
       "-i",
-      "sine=frequency=440:sample_rate=48000:duration=1.2",
+      `sine=frequency=${VOICE_HZ}:sample_rate=48000:duration=1.2`,
       "-ac",
       "1",
       join(vo, `${name}.t.wav`)
@@ -1247,7 +1260,7 @@ function writePresetFixture(work) {
     "-f",
     "lavfi",
     "-i",
-    "sine=frequency=220:sample_rate=48000:duration=12",
+    `sine=frequency=${BED_HZ}:sample_rate=48000:duration=12`,
     "-ac",
     "2",
     join(work, "music.wav")
@@ -1409,12 +1422,12 @@ function writeTeaserFixture(work) {
   mkdirSync(vo)
   for (const name of ["hook", "cut-1", "cut-2", "cut-3", "cta"]) {
     ffmpeg(
-      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.2",
+      "-f", "lavfi", "-i", `sine=frequency=${VOICE_HZ}:sample_rate=48000:duration=1.2`,
       "-ac", "1", join(vo, `${name}.t.wav`)
     )
   }
   ffmpeg(
-    "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=8",
+    "-f", "lavfi", "-i", `sine=frequency=${BED_HZ}:sample_rate=48000:duration=8`,
     "-ac", "2", join(work, "music.wav")
   )
   writeFileSync(
