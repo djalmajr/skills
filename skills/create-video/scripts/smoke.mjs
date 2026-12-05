@@ -1029,16 +1029,137 @@ function writeFakeBgm(work) {
   )
 }
 
-function assertMp4(path, { minSec, maxSec }) {
+const FRAME_SEC = 1 / 30
+// The fixtures' final VO cue (outro for narrated-demo, CTA for the teaser) is
+// 1.2 s long and starts this many seconds before the end of the mix; see the
+// renderers' outro/CTA placement.
+const NARRATED_LAST_CUE_FROM_END = 2.25
+const TEASER_LAST_CUE_FROM_END = 2.2
+// A 440 Hz sine normalized to -14 LUFS sits far above -35 dB; digital silence
+// reports -91 dB. The gap leaves room for the bed and AAC padding.
+const VOICE_MIN_MEAN_DB = -35
+const SILENCE_MAX_MEAN_DB = -60
+
+// Per-stream durations: the container can match while the audio stream is
+// shorter, which is exactly how a truncated voice passed CI before.
+function streamDurations(path) {
+  const out = run("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "stream=codec_type,duration",
+    "-of",
+    "json",
+    path,
+  ])
+  let streams
+  try {
+    streams = JSON.parse(out).streams ?? []
+  } catch {
+    throw new Error(`ffprobe did not return JSON for ${path}`)
+  }
+  const video = streams.find((s) => s.codec_type === "video")
+  const audio = streams.find((s) => s.codec_type === "audio")
+  if (!video) throw new Error(`no video stream in ${path}`)
+  if (!audio) throw new Error(`no audio stream in ${path}`)
+  const seconds = { video: Number(video.duration), audio: Number(audio.duration) }
+  if (!Number.isFinite(seconds.video) || !Number.isFinite(seconds.audio)) {
+    throw new Error(
+      `no per-stream duration in ${path} (video=${video.duration}, audio=${audio.duration})`
+    )
+  }
+  return seconds
+}
+
+// Mean RMS of one window, in dB (volumedetect). -nostdin keeps a background
+// run from blocking on a terminal read.
+function meanVolumeDb(path, startSec, windowSec) {
+  const res = spawnSync(
+    "ffmpeg",
+    [
+      "-nostdin",
+      "-hide_banner",
+      "-v",
+      "info",
+      "-ss",
+      startSec.toFixed(3),
+      "-t",
+      windowSec.toFixed(3),
+      "-i",
+      path,
+      "-map",
+      "0:a:0",
+      "-af",
+      "volumedetect",
+      "-f",
+      "null",
+      "-",
+    ],
+    { encoding: "utf8" }
+  )
+  if (res.status !== 0) {
+    const tail = (res.stderr ?? "").trim().split("\n").slice(-2).join(" ")
+    throw new Error(
+      `volumedetect failed at ${startSec.toFixed(2)}s in ${path} (exit ${res.status}): ${tail}`
+    )
+  }
+  const match = /mean_volume:\s*(-?\d+(?:\.\d+)?) dB/.exec(res.stderr ?? "")
+  if (!match) {
+    const tail = (res.stderr ?? "").trim().split("\n").slice(-2).join(" ")
+    throw new Error(`volumedetect measured no audio at ${startSec.toFixed(2)}s in ${path}: ${tail}`)
+  }
+  return Number.parseFloat(match[1])
+}
+
+// The voice tail: the last VO cue must still carry signal (a cut voice padded
+// with silence would leave the window empty), and in the no-bed variant the
+// pad after that cue must be silence (not a looped bed or stale audio).
+function assertVoiceTail(path, { label, videoSec, lastCueFromEnd, silentAfterLastCue }) {
+  const cueStart = videoSec - lastCueFromEnd
+  const voiceStart = cueStart + 0.2
+  const voiceDb = meanVolumeDb(path, voiceStart, 0.5)
+  if (!(voiceDb > VOICE_MIN_MEAN_DB)) {
+    throw new Error(
+      `${label}: last voice cue is silent (${voiceDb.toFixed(1)} dB at ${voiceStart.toFixed(2)}s, need > ${VOICE_MIN_MEAN_DB} dB); the voice was cut early`
+    )
+  }
+  if (!silentAfterLastCue) return { voiceDb, padDb: null }
+  const padStart = videoSec - 0.75
+  const padDb = meanVolumeDb(path, padStart, 0.5)
+  if (!(padDb < SILENCE_MAX_MEAN_DB)) {
+    throw new Error(
+      `${label}: pad after the last voice cue is not silence (${padDb.toFixed(1)} dB at ${padStart.toFixed(2)}s, need < ${SILENCE_MAX_MEAN_DB} dB)`
+    )
+  }
+  return { voiceDb, padDb }
+}
+
+function assertMp4(
+  path,
+  { minSec, maxSec, label, lastCueFromEnd, silentAfterLastCue = false }
+) {
   if (!existsSync(path)) throw new Error(`missing ${path}`)
   const duration = Number.parseFloat(
     probe(path, "format=duration").replace(/^duration=/, "")
   )
-  const streams = probe(path, "stream=codec_type")
-  if (!streams.includes("codec_type=video")) throw new Error("no video stream")
-  if (!streams.includes("codec_type=audio")) throw new Error("no audio stream")
+  const streams = streamDurations(path)
+  const name = label ? `${label} (${path})` : path
+  const delta = Math.abs(streams.audio - streams.video)
+  if (delta > FRAME_SEC) {
+    throw new Error(
+      `${name}: audio stream ${streams.audio.toFixed(3)}s != video stream ${streams.video.toFixed(3)}s (Δ ${delta.toFixed(3)}s > 1 frame 1/30 s); the voice track was cut short`
+    )
+  }
   if (!(duration >= minSec && duration <= maxSec)) {
-    throw new Error(`duration ${duration.toFixed(2)}s outside ${minSec}–${maxSec}`)
+    throw new Error(`${name}: duration ${duration.toFixed(2)}s outside ${minSec}–${maxSec}`)
+  }
+  if (lastCueFromEnd !== undefined) {
+    assertVoiceTail(path, {
+      label: name,
+      videoSec: streams.video,
+      lastCueFromEnd,
+      silentAfterLastCue,
+    })
   }
   return duration
 }
@@ -1194,8 +1315,20 @@ function checkPresetRender() {
         `--bgm=${join(work, "missing.wav")}`, "--no-bgm", ...baseArgs.slice(3)],
       { stdio: "inherit", env }
     )
-    assertMp4(join(work, "out-nobgm-missing/01-demo.mp4"), { minSec: 4, maxSec: 15 })
-    assertMp4(join(work, "out-nobgm-missing/complete.mp4"), { minSec: 6, maxSec: 25 })
+    assertMp4(join(work, "out-nobgm-missing/01-demo.mp4"), {
+      minSec: 4,
+      maxSec: 15,
+      label: "narrated-demo short (no bed)",
+      lastCueFromEnd: NARRATED_LAST_CUE_FROM_END,
+      silentAfterLastCue: true,
+    })
+    assertMp4(join(work, "out-nobgm-missing/complete.mp4"), {
+      minSec: 6,
+      maxSec: 25,
+      label: "narrated-demo long (no bed)",
+      lastCueFromEnd: NARRATED_LAST_CUE_FROM_END,
+      silentAfterLastCue: true,
+    })
     ok("preset: --no-bgm ignores a missing bed")
 
     run("node", [join(PRESET, "render.mjs"), ...baseArgs, `--out=${join(work, "out")}`, `--bgm=${join(work, "music.wav")}`], {
@@ -1205,8 +1338,18 @@ function checkPresetRender() {
 
     const short = join(work, "out/01-demo.mp4")
     const long = join(work, "out/complete.mp4")
-    const shortDur = assertMp4(short, { minSec: 4, maxSec: 15 })
-    const longDur = assertMp4(long, { minSec: 6, maxSec: 25 })
+    const shortDur = assertMp4(short, {
+      minSec: 4,
+      maxSec: 15,
+      label: "narrated-demo short (bed)",
+      lastCueFromEnd: NARRATED_LAST_CUE_FROM_END,
+    })
+    const longDur = assertMp4(long, {
+      minSec: 6,
+      maxSec: 25,
+      label: "narrated-demo long (bed)",
+      lastCueFromEnd: NARRATED_LAST_CUE_FROM_END,
+    })
     const size = probe(long, "stream=width,height")
     if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
       throw new Error(`unexpected canvas: ${size.replace(/\n/g, " ")}`)
@@ -1223,8 +1366,20 @@ function checkPresetRender() {
       stdio: "inherit",
       env,
     })
-    const noBed = assertMp4(join(work, "out-nobgm/01-demo.mp4"), { minSec: 4, maxSec: 15 })
-    assertMp4(join(work, "out-nobgm/complete.mp4"), { minSec: 6, maxSec: 25 })
+    const noBed = assertMp4(join(work, "out-nobgm/01-demo.mp4"), {
+      minSec: 4,
+      maxSec: 15,
+      label: "narrated-demo short (no bed)",
+      lastCueFromEnd: NARRATED_LAST_CUE_FROM_END,
+      silentAfterLastCue: true,
+    })
+    assertMp4(join(work, "out-nobgm/complete.mp4"), {
+      minSec: 6,
+      maxSec: 25,
+      label: "narrated-demo long (no bed)",
+      lastCueFromEnd: NARRATED_LAST_CUE_FROM_END,
+      silentAfterLastCue: true,
+    })
     ok(`preset: rendered without BGM (${noBed.toFixed(1)}s)`)
   } finally {
     rmSync(work, { recursive: true, force: true })
@@ -1379,6 +1534,9 @@ function checkTeaserRender() {
     const exampleSeconds = assertMp4(join(work, "example-nobgm/teaser.mp4"), {
       minSec: 10,
       maxSec: 30,
+      label: "teaser example (no bed)",
+      lastCueFromEnd: TEASER_LAST_CUE_FROM_END,
+      silentAfterLastCue: true,
     })
     ok(`teaser: example plan renders with --no-bgm (${exampleSeconds.toFixed(1)}s)`)
 
@@ -1387,7 +1545,12 @@ function checkTeaserRender() {
       env,
     })
     const mp4 = join(work, "out/teaser.mp4")
-    const seconds = assertMp4(mp4, { minSec: 4, maxSec: 12 })
+    const seconds = assertMp4(mp4, {
+      minSec: 4,
+      maxSec: 12,
+      label: "teaser (bed)",
+      lastCueFromEnd: TEASER_LAST_CUE_FROM_END,
+    })
     const size = probe(mp4, "stream=width,height")
     if (!/width=1080/.test(size) || !/height=1920/.test(size)) {
       throw new Error(`unexpected canvas: ${size.replace(/\n/g, " ")}`)
@@ -1404,7 +1567,13 @@ function checkTeaserRender() {
       stdio: "inherit",
       env,
     })
-    const noBed = assertMp4(join(work, "out-nobgm/teaser.mp4"), { minSec: 4, maxSec: 12 })
+    const noBed = assertMp4(join(work, "out-nobgm/teaser.mp4"), {
+      minSec: 4,
+      maxSec: 12,
+      label: "teaser (no bed)",
+      lastCueFromEnd: TEASER_LAST_CUE_FROM_END,
+      silentAfterLastCue: true,
+    })
     ok(`teaser: rendered without bed (${noBed.toFixed(1)}s)`)
   } finally {
     rmSync(work, { recursive: true, force: true })
