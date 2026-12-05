@@ -30,7 +30,9 @@ The walkthrough asks whether someone can find the right button, understand its l
 
 ### Exploration with `e2e`
 
-Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question. The charter comes from the documented flow — its id, name, user goal, persona, entry, preconditions, steps and expected result — and the run returns the refined flow, a card for each confirmed defect, and a regression test for each corrected card. Explorations are read-only by default: the agent does not submit a form, sign in, create or change data, pay or send a message unless the operator's written objective explicitly authorizes the action, the environment and the test data. A hypothesis the model writes is not authorization.
+Use `/ux-flows explore <id-or-path>` to investigate a variation on a journey. Give each exploration a short charter covering one question. The charter comes from the documented flow — its id, name, user goal, persona, entry, preconditions, steps and expected result — and the run returns the refined flow, a card for each confirmed defect, and a regression test for each corrected card. Explorations are read-only by default: the agent does not submit a form, create or change data, pay or send a message unless the operator's written objective explicitly authorizes the action, the environment and the test data. It never signs in; a login runs only through the session the operator names in that request, which a project setup test saves before the run. A hypothesis the model writes is not authorization.
+
+The variations below are questions to investigate; one that changes data runs only when the operator's written objective authorizes that action, the environment and the test data, and otherwise the report names what the run could not exercise.
 
 - Claim a task and reload before opening the form. Does the task still belong to the same person?
 - Cancel an edit. Does the saved record still contain the original value?
@@ -104,7 +106,7 @@ If the project already declares dependencies, restore them with the existing pac
 
 Diagnose the same config file that `e2e explore` will load. When the exploration template is kept separate, pass `--config e2e.explore.config.ts` to both commands; when its options are merged into the default `e2e.config.ts`, run both without the flag, or both with `--config e2e.config.ts`. That file must also carry the read-only and operator-authorization limits in `agents.default.system` and `agents.default.context`; an instruction written in the conversation does not change it. The [measured exploration recipe](../../skills/ux-flows/references/e2e-exploration.md) has the prompt texts and the selection rules.
 
-For OpenCode Go models, start from the [Go config template](../../skills/ux-flows/templates/e2e.explore.go.config.ts) and its [adapter](../../skills/ux-flows/templates/go-model.mjs). Explore an area with `--max-steps 20 --timeout 3600000`; the 600000 default stops a long charter early. Start signed in with `--session <name>`, the session a setup test saved.
+For OpenCode Go models, start from the [Go config template](../../skills/ux-flows/templates/e2e.explore.go.config.ts) and its [adapter](../../skills/ux-flows/templates/go-model.mjs). Explore an area with `--max-steps 20 --timeout 3600000`; the 600000 default stops a long charter early. Start signed in only when the operator's written request names the session: `--session <name>` restores the session a project setup test saved, and without a named session the exploration runs signed out.
 
 ## Verify the outcome
 
@@ -120,7 +122,7 @@ Use values produced by the journey itself and compare them with the application'
 
 ## Worked example
 
-Consider the “claim a review task” flow. As the reviewer, start at the dashboard, find an unassigned task, claim it, and check the assignee after reloading. Extend the exploration with the charter “Claim the task, reload, and open the review form. Does it still show me as the assignee?”
+Consider the “claim a review task” flow. As the reviewer, start at the dashboard, find an unassigned task, claim it, and check the assignee after reloading. Extend the exploration, under the operator's written authorization for that claim, environment and test data, with the charter “Claim the task, reload, and open the review form. Does it still show me as the assignee?”
 
 If exploration finds that the row still has no assignee, reproduce the case with a test in the native runner. The test should prepare a disposable task, perform the UI actions, and assert the assignee after reloading and opening the form. The exploration report helps locate the problem. The deterministic test then prevents the regression.
 

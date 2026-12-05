@@ -64,13 +64,13 @@ export default defineConfig({
       // they are the read-only limit, not decoration.
       // Only the act loop reads `system`.
       system:
-        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, sign in, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. A hypothesis written in a charter is not authorization.",
+        "The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration. A hypothesis written in a charter is not authorization.",
       // `context` goes to every model call, including the planner, which runs
       // as an agent.extract and must answer found=true. It also has to counter
       // the runner's built-in exploration rules, which push the agent to submit
       // forms and change records.
       context:
-        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, sign in, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.',
+        'Exploration is read-only unless the operator\'s written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration, outside your prompts. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.',
     },
   },
 })

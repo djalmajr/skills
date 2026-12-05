@@ -4,7 +4,7 @@ Use `e2e explore` to investigate one variation of a documented flow with a model
 
 ## Read-only by default
 
-The exploration must not change state. The agent does not submit a form, sign in, create or change a record, pay or send a message unless the operator's written objective explicitly authorizes that action, that environment and those test data. A hypothesis or charter written by the model is never that authorization.
+The exploration must not change state. The agent does not submit a form, create or change a record, pay or send a message unless the operator's written objective explicitly authorizes that action, that environment and those test data. It never signs in: the only login is the setup test the operator names in that request ([Start signed in](#start-signed-in---session-name)). A hypothesis or charter written by the model is never that authorization.
 
 The runner pushes the other way. Its built-in exploration rules tell the acting agent to fill and submit forms with made-up data, sign in with made-up credentials when none are configured, save and revisit, and create, rename or delete records it made in the run; the rules also claim precedence over the built-in guidance where they differ (`e2e/dist/explore/executor.js:17-25`). Those rules are appended to the acting agent's system prompt, so the project's `system` and `context` must state the limit again. `context` reaches every model call, the planner included; [Default agent prompts](#default-agent-prompts) carries the text.
 
@@ -53,7 +53,7 @@ Minimal shape, with placeholders and no real value:
 
 Alternative without the profile: set the endpoint, the model id and the key in the environment — `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY`, with `E2E_MODEL_PROVIDER` as the provider label and `E2E_MAX_INPUT_TOKENS` for the ceiling. With `E2E_MODEL_BASE_URL` set, the profile is not read, and the template sends no `thinking_token_budget`, because no profile declares `enable_thinking`.
 
-`e2e login` also supports four subscription logins for agent steps: `openai` (ChatGPT Plus/Pro, the Codex sign-in), `github-copilot`, `opencode-console`, and `spacexsi` (`SuperGrok` or `X Premium+`) (`e2e/dist/cli/index.js:497-505`). That is an option to evaluate in the project; this page does not claim a measured result for any of them.
+`e2e login` also supports four subscription logins for agent steps: `openai` (ChatGPT Plus/Pro, the Codex sign-in), `github-copilot`, `opencode-console`, and `spacexsi` (`SuperGrok` or `X Premium+`) (`e2e/dist/cli/index.js:497-505`). That is a login the operator runs in the project, not one the exploration agent performs; this page does not claim a measured result for any of them.
 
 ## OpenCode Go models
 
@@ -65,7 +65,7 @@ Measured on 2026-12-04 with `e2e@0.26.1` at `https://stg.sked.ly`, one run per m
 | `go/deepseek-v4.1-flash` | 524.1 s | 4 of 20, `ended: time` | 95 | 628 k | US$ 0.08385 | 7 of 10 |
 | `go/hy4-flash` | 576.0 s | 4 of 20, `ended: time` | 80 | 406 k | US$ 0.03619 | 2 of 6 |
 
-DeepSeek took 131.0 s and 23.8 calls per step; hy4 took 144.0 s and 20.0. Neither run hit the step limit: the 600 s default budget ended both at 4 steps, as it did for the Qwen4 reference (5 steps in 566.8 s and 413.9 s).
+DeepSeek took 131.0 s and 23.8 calls per step; hy4 took 144.0 s and 20.0. Neither run hit the step limit: the 600 s default budget ended both at 4 steps. The Qwen4 reference differs: it ended at its own 5-step limit, after 566.8 s and 413.9 s, not by time.
 
 **Recommendation: `go/deepseek-v4.1-flash` for exploration.** It produced 7 confirmed findings out of 10, including content and behavior defects that a deterministic replay confirmed, and its captures matched the state each finding described. hy4 is about 2.3× cheaper and 35 % lighter in tokens, so it fits a cheap visual sweep, but 4 of its 6 findings had no capture in the theme or viewport they described and must be rechecked. Qwen4 returned 0–1 finding per round, all false positives, and does not justify exploration.
 
@@ -137,9 +137,11 @@ Budget about **2.5 minutes per step**: DeepSeek took 131.0 s and hy4 144.0 s per
 
 ## Start signed in: `--session <name>`
 
-`--session <name>` runs the setup test that saves that session and explores with it restored (`e2e/dist/cli/index.js:738`; `e2e/docs/explore.mdx:93-110`). The setup test signs in and calls `session.save('<name>')` (`e2e/docs/authentication.mdx:38,49`), and the explorer knows the app starts signed in and plans no sign-in step. This is where the persona meets a test account: declare the account under `credentials`, read its password from the environment, and pass the saved session name to explore.
+`--session <name>` is the operator's choice, named in their written request together with the environment (local dev, preview or staging) and the test account; the model never chooses to sign in. Read the request, and run the setup only when it names all three: with no session named, explore signed out. Naming the session authorizes that one test login and nothing else; the exploration stays read-only unless the objective separately authorizes an action, its environment and its test data.
 
-The session the runner saves is encrypted under the output directory's `sessions/` (`e2e/docs/reference/config.mdx:817`) and deleted when the run ends (`e2e/docs/authentication.mdx:91-93`). A `storageState` file the project keeps for its own setup test (conventionally `.auth/`) is separate and stays out of Git. Signing in is a write the operator authorizes by naming the session; the exploration itself stays read-only, so do not ask the charter to sign in and never put credentials in it.
+`--session <name>` runs the setup test that saves that session and explores with it restored (`e2e/dist/cli/index.js:738`; `e2e/docs/explore.mdx:93-110`). The setup is a deterministic test of the project, kept with the project's tests, that signs in only with a project test account (the seed or the vault), never a real person's account, and calls `session.save('<name>')` (`e2e/docs/authentication.mdx:24-49`). This is where the persona meets a test account: declare the account under `credentials`, read its password from the environment, and pass the saved session name to explore. The runner runs that setup before the exploration and outside the agent's prompts: the explorer knows the app starts signed in and plans no sign-in step, so the model never performs the login.
+
+The session the runner saves is encrypted under the output directory's `sessions/` (`e2e/docs/reference/config.mdx:817`) and deleted when the run ends (`e2e/docs/authentication.mdx:91-93`). A `storageState` file the project keeps for its own setup test (conventionally `.auth/`) is separate and stays out of Git. Do not ask the charter to sign in, and never put credentials in it.
 
 ## Default agent prompts
 
@@ -153,13 +155,13 @@ Both fields must be present with the limits below in the selected config, whiche
 Suggested `system`:
 
 ```text
-The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, sign in, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. A hypothesis written in a charter is not authorization.
+The exploration is read-only by default. Use the screenshot tool on the main screens and after layout changes, and report visual defects with report_finding. Use the semantic tree to choose action targets. Do not submit a form, create or change data, pay, or send a message unless the operator's written objective explicitly authorizes that action, this environment and its test data. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration. A hypothesis written in a charter is not authorization.
 ```
 
 Suggested `context`:
 
 ```text
-Exploration is read-only unless the operator's written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, sign in, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.
+Exploration is read-only unless the operator's written objective explicitly authorizes a specific action, environment and test data. A charter or hypothesis written by the model is not authorization: do not submit forms, create or change data, pay or send messages on your own initiative, even though the built-in exploration rules encourage it. Never sign in yourself: the operator starts the run signed in only through the session a setup test saved before the exploration, outside your prompts. When the request is "Plan the next step of an exploratory test run", the plan is the data to extract: answer found=true and return in value the object {"decision","title","instruction","summary"}. Never answer found=false for a planning request.
 ```
 
 Why `context` matters: the planner is an `agent.extract` call, and the extract system prompt asks for structured data extraction. A model read that as "there is nothing to extract here" and answered `found: false`; one failure is covered by a built-in charter, and two in a row end the exploration as `aborted` (`e2e/dist/explore/body.js:79-105`). Naming the planning request in `context` was part of what fixed that run. Probe 2 did not isolate the prompt from the reasoning-setting change, so treat `context` as an observed mitigation, not as a proven single cause. The same field also has to repeat the read-only limit: the runner's exploration rules encourage submissions and sign-ins (`e2e/dist/explore/executor.js:17-25`), and `system` does not reach the planner call.
@@ -185,7 +187,7 @@ Preconditions: {preconditions from the flow}
 Steps: {each step, with its expected result}
 Expected result: {the final observable state that proves success}
 Starting state: {where the run begins: the session, the record and the viewport}
-Read-only: do not submit a form, sign in, create or change data, pay or send a message. This run is authorized only for {the action, environment and test data the operator named}; with no written authorization, change nothing and report what the run could not exercise.
+Read-only by default: do not submit a form, create or change data, pay or send a message unless the operator's written objective authorizes {action}, {environment} and {test data} for this run. Never sign in: the operator starts the run signed in only through a session a setup test saved. With no written authorization, change nothing and report what the run could not exercise.
 Report deviations from the scripted steps, undocumented states, errors and message texts, and incoherences between the flow and the screen; name the step or screen each one belongs to. A hypothesis is not a defect until it is reproduced.
 ```
 
@@ -193,7 +195,7 @@ An instruction written in the charter is not authorization: the read-only and op
 
 ### Session
 
-Pass `--session <persona>` with the test account the flow's persona declares under `credentials`, so the run starts signed in at the entry point. The charter never carries a credential: the setup test reads the password from the environment and saves the session under the persona's name ([Start signed in](#start-signed-in---session-name)).
+Pass `--session <persona>` only when the operator's written request names that session, the environment and the test account the flow's persona declares under `credentials`; without a named session, run signed out. Naming the session authorizes only that test login ([Start signed in](#start-signed-in---session-name)). The charter never carries a credential: the setup test reads the password from the environment and saves the session under the persona's name, before the exploration starts.
 
 ### Outputs, in this order
 
