@@ -39,6 +39,20 @@ The monthly fee maintains regulatory validity and integrations (fiscal provider,
 | MVP + contracted MVP+ | Opening with the increment slices the client signs | | |
 | Full mode | Permanent target, closed by increment without rework | | |
 
+## Payment models
+
+Payment variants of the same quoted price — no new calculation.
+
+- **Model 1 — one-off license + monthly support:** the package becomes the client's asset once paid off; the monthly keeps regulatory validity and integrations current.
+- **Model 2 — financing/leasing:** small down payment (<down payment % parameter> of the package license) + up to <installments count> monthly installments with support/maintenance included; ownership and IP stay with the provider (license to use, not ownership); at term end the client continues with a support-only monthly or ends; combinable per package.
+
+Mandatory clauses in Model 2:
+
+- Data export in open format guaranteed, including on ending or default;
+- Access suspension after default, with grace period and prior notice (<grace period parameter>);
+- Explicit declaration that the software stays with the provider;
+- Percentages and terms are project parameters, never fixed in this document.
+
 ## Assumptions to revalidate
 
 Roleplay or assumed premises (volume, legacy, channels) that, if wrong, move price or timeline, with the conditional scenario for each.
