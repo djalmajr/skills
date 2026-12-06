@@ -2,7 +2,7 @@
 
 **Date:** <YYYY-MM-DD> · **Source scope:** <path to the confirmed scope> · **Status:** <draft / confirmed>
 
-This document is the client-facing translation of the quote skeleton; effort and tier calculation stay in the skeleton, internal.
+This document is the client-facing translation of the quote skeleton; effort and tier calculation stay in the skeleton, internal. Write it in the client's language at lay-reader level (pt-BR projects: plain Brazilian Portuguese); English only for terms a lay reader knows (site, app, Pix, WhatsApp); technical acronyms explained at first occurrence or removed; the jargon audit also covers foreign words.
 
 ## Executive summary
 
