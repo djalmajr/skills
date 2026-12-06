@@ -83,4 +83,14 @@ Present the client a summary they can validate: expected outcome, main flows and
 
 The summary always presents two cases: the first delivery (MVP) and the full mode. Default policy: the full mode is always the target and the MVP is the first slice of it — no disposable MVP and no rework between phases.
 
+When the confirmed scope feeds downstream work, suggest the artifacts derivable from it, each tied to the coverage dimensions that feed it:
+
+| Derived artifact | Suggest when | Feeds from |
+|---|---|---|
+| Trajectory roadmap (`/agile-roadmap`) | Phases and dependencies exist | Scope and phases; integrations and dependencies |
+| Item-by-item quote skeleton (`templates/quote-skeleton.md`) | The deliverable is a product to sell or quote | Commercial model; acceptance and constraints |
+| Epics and stories (`/agile-epic`, `/agile-story`) | The first slice needs stories | Scope and phases; journeys and states |
+
+The roadmap and epic formats belong to the skills that own them; this skill only suggests them. The quote skeleton has no owning skill in the library, so it ships here: fill the delivery and acceptance columns from the confirmed scope and leave effort and price empty for the estimation skill.
+
 Hand the same summary to the next skill when it is part of the authorized work: `agile-intake` can use the problem definition, `agile-roadmap` the phases and dependencies, `agile-epic` or `agile-story` the deliveries and acceptance, and `agile-design` the journeys and states. An estimation or pricing skill receives the summary to size effort, calendar, and price with its own rules. The interview stays usable when those skills are absent.

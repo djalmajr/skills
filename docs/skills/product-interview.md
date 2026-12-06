@@ -20,7 +20,7 @@ The agent works in rounds: it maps the decisions, asks the questions whose prere
 
 ## Deliverables
 
-The confirmed scope, saved by default at `planning/<initiative>/requirements.md` (or the project's agreed requirements source), updated during the interview: rules, deliveries per phase, observable acceptance, assumptions with origin, dependencies with owner, and open points with impact.
+The confirmed scope, saved in the project's plans directory (e.g., `planning/<initiative>/requirements.md`, or the project's agreed source), updated during the interview: rules, deliveries per phase, observable acceptance, assumptions with origin, dependencies with owner, and open points with impact. At closing the skill also suggests the artifacts derivable from it — trajectory roadmap and epics/stories via the skills that own them, and an item-by-item quote skeleton (`templates/quote-skeleton.md`) when the deliverable is a product to sell or quote.
 
 ## Approach
 
