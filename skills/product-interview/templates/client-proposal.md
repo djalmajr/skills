@@ -65,6 +65,14 @@ Payment variants of the same quoted price — no new calculation. Principle: the
 - **Model 2B — source-code buyout:** fee (<buyout % parameter>) at term end or proportional at any moment; delivers the source code (use, modify, self-host) without exclusivity. The client sees the identity: financing % + buyout % = 100% of the base price — financing plus buyout is a single payment model.
 - **No model includes exclusivity or a dedicated base:** dedicated development is quoted separately; explicitly declared as outside these models.
 
+Worked example (project currency; every model shows its own numbers in the body, sums closing explicitly):
+
+- Model 1: <currency> <base> one-off + <currency> <monthly>/month.
+- Model 2: <currency> <financed total> = the ratio label of the base, closed by the installments: <currency> <down payment> (<down % of the financed total>) + <installments count> × <currency> <monthly installment> = <currency> <financed total>.
+- Model 2B: <currency> <buyout fee> (<buyout % of the base>) delivers the code; <currency> <financed total> + <currency> <buyout> = <currency> <base> = 100%.
+
+Percentages appear only as labels of these numbers, never as loose bases; identities between models stay visible as arithmetic.
+
 Mandatory clauses in Models 2 and 2B:
 
 - Data export in open format guaranteed, including on ending or default;
