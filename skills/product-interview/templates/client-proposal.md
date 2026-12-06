@@ -8,6 +8,21 @@ This document is the client-facing translation of the quote skeleton; effort and
 
 For each package (MVP, contracted MVP+, full mode), in business language: the value promise (what it solves for the client's operation) and the price drivers (third-party integrations, legal obligations, business rules — not screen counts).
 
+## Package items (required block)
+
+Each package declares its items — a package-level summary alone is not accepted. Enumerate per package:
+
+| Item (family when grouped) | What it does for the client | Effort | Price |
+|---|---|---|---|
+
+Rules:
+
+- One row per item the client buys; group by family when the package is large.
+- MVP+ packages also state, per item, when it makes sense for the client.
+- Full-mode increments state what the increment includes and what it unlocks.
+- Close each package with a total row (items, effort, price).
+- Effort per item appears as price transparency; the tier calculation stays in the internal quote skeleton.
+
 ## Why this timeline
 
 Phases with dependencies, external prerequisites running in parallel (sanitary license, fiscal certificate, provider homologation), and what can delay each phase.
