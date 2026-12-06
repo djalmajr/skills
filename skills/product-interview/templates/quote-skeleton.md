@@ -7,7 +7,14 @@
 ## Rate and bands (project parameters)
 
 - Hourly rate: <value + currency> — license price = effort × rate
+- Compression factor (implementation effort with AI agents): <factor>
 - Monthly support/maintenance bands by license value: <band 1: value/month> · <band 2> · <band 3>
+
+## Effort split (internal)
+
+- Implementation hours: AI-agent work, compressed by the compression factor above.
+- External hours: provider homologation, acceptance, training — never compressed.
+- Per-package totals show the split; the client document shows period and deliveries (mermaid Gantt as reference visualization), not the calculation.
 
 ## Tier criteria and effort
 
@@ -42,5 +49,6 @@ Open points from the confirmed scope that change effort or price, with condition
 
 - [ ] Every delivery in the confirmed scope has a line here
 - [ ] Effort and price come from the tier table and the project rate (or stay empty when an estimation skill fills them)
+- [ ] Per-package totals show the impl/ext split
 - [ ] The case column matches the two-case policy (MVP = first slice of the full mode)
 - [ ] Both cases quoted with the same model; the full mode by increment
