@@ -13,7 +13,7 @@ The client's current operation as facts, not roleplay — each with source and d
 - Hourly rate: <value + currency> — license price = effort × rate
 - Compression factor (implementation effort with AI agents): <factor>
 - Monthly support/maintenance bands by license value: <band 1: value/month> · <band 2> · <band 3>
-- Payment-model parameters (all project parameters): down payment %, installments count, financing total ratio vs Model 1, buyout fee %, grace period
+- Payment-model parameters (all project parameters): down payment %, installments count, financing total ratio vs Model 1, buyout fee %, grace period; financing ratio + buyout fee = 100%
 
 ## Effort split (internal)
 

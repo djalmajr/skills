@@ -58,18 +58,18 @@ The monthly fee maintains regulatory validity and integrations (fiscal provider,
 
 ## Payment models
 
-Payment variants of the same quoted price — no new calculation. All models are non-exclusive.
+Payment variants of the same quoted price — no new calculation. Principle: the source code follows every contracted model (use, modify, self-host — non-exclusive); financing is the cheap exception. All models are non-exclusive.
 
-- **Model 1 — perpetual license + monthly:** one-off payment of the package price; perpetual, non-exclusive license to use; the source code is NOT included; the recurring monthly keeps regulatory validity and integrations current.
-- **Model 2 — non-exclusive financing (lower total):** down payment (<down payment % parameter>) + up to <installments count> monthly installments with support included; total <ratio parameter> of Model 1 — lower because non-exclusive (shared product line) and because the installments embed the support Model 1 pays separately; at term end the client continues with a support-only monthly, ends, or buys out (Model 2B); combinable per package.
-- **Model 2B — source-code buyout:** fee (<buyout % parameter>) at term end or proportional at any moment; access to the source code (use, modify, self-host) WITHOUT exclusivity — far cheaper than dedicated development precisely because it grants no exclusivity.
-- **Exclusivity or dedicated base:** dedicated development quoted separately; explicitly declared as outside these models.
+- **Model 1 — perpetual license + monthly:** one-off payment of the package price; perpetual, non-exclusive license **with the source code** (use, modify, self-host); the recurring monthly keeps regulatory validity and integrations current.
+- **Model 2 — non-exclusive financing (lower total, the cheap exception):** down payment (<down payment % parameter>) + up to <installments count> monthly installments with support included; total <ratio parameter> of Model 1 — the only model whose source code is not delivered during the term; at term end the client continues with a support-only monthly, ends, or buys out (Model 2B); combinable per package.
+- **Model 2B — source-code buyout:** fee (<buyout % parameter>) at term end or proportional at any moment; delivers the source code (use, modify, self-host) without exclusivity. The client sees the identity: financing % + buyout % = 100% of the base price — financing plus buyout is a single payment model.
+- **No model includes exclusivity or a dedicated base:** dedicated development is quoted separately; explicitly declared as outside these models.
 
 Mandatory clauses in Models 2 and 2B:
 
 - Data export in open format guaranteed, including on ending or default;
 - Access suspension after default, with grace period and prior notice (<grace period parameter>);
-- Explicit declaration that the software and IP stay with the provider (a buyout grants access, not exclusivity);
+- Explicit declaration that exclusivity never transfers — the code granted is non-exclusive;
 - Percentages and terms are project parameters, never fixed in this document.
 
 ## Assumptions to revalidate
