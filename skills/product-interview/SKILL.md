@@ -22,6 +22,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill (e.g., `planning/<initiative>/requirements.md`).
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Respect the project's own convention: if its `AGENTS.md` or existing artifacts keep plans or drafts elsewhere (e.g., `.agents/plans/`), save there instead, and offer that convention in the save decision.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -30,7 +31,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
-| Save the confirmed scope | Hard-to-undo write | Save at `planning/<initiative>/requirements.md` · Present inline only |
+| Save the confirmed scope | Hard-to-undo write | Save at the project's plans directory (e.g., `planning/<initiative>/requirements.md`) · Present inline only |
 | Phase split | Branches scope and promises | Confirm the proposed split · Adjust now |
 | Hand off the summary | Branches the chain | `agile-intake` · `agile-roadmap` / `agile-epic` · an estimation or pricing skill · none |
 
@@ -42,6 +43,8 @@ Free-form prompts (no structured tool):
 During the interview itself, offer options whenever they represent real choices and let the client narrate freely when they need to describe a routine or report a fact (see below).
 
 No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Open questions*, and proceed without blocking.
+
+YOLO mode: when the client or owner is present but opts to approve recommendations automatically (pilots, fast tracking), apply the recommended option at every decision point, record each as a delegated decision with its justification, and flag them for review in the closing summary. Distinct from no-pause: there nobody exists to ask; in YOLO someone exists and chose automatic approval.
 
 ## Improving this skill
 
@@ -56,10 +59,11 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/produ
 - Gather what the client already said, documents, prototypes, and the existing system's behavior when there is one. Consult accessible sources to resolve facts yourself; bring divergences to the client with a concrete example and preserve the most recent decision.
 - Identify the expected outcome and the initial boundary of the work. For a whole product, propose the journeys and areas to check coverage. For a module, examine its inputs, outputs, and integrations. For a fix, clarify the observed behavior, the expected behavior, and the conditions under which the problem happens.
 - Use the [coverage checklist](references/coverage.md) to remember relevant paths and to structure the final summary. Adapt the depth to the impact each answer has on the delivery.
+- When a scope document already exists (a pilot, a previous interview), run the coverage checklist as a diff table first — each dimension marked covered or gap, with the source of the coverage — and open new rounds only for the gaps.
 
 ## Ask questions by dependency
 
-The questioning mechanism follows Matt Pocock's [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) skill (MIT): keep a decision map, ask the questions whose prerequisites are settled, and recompute after every answer.
+The questioning mechanism follows Matt Pocock's [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) skill (MIT): keep a decision map, ask the questions whose prerequisites are settled, and recompute after every answer. The steps below restate the mechanism completely; when those external skills are not installed, follow the steps as written.
 
 1. Maintain a simple decision map: what is settled, what depends on another answer, and what still needs a source. A question enters the next round when its assumptions are resolved. Prioritize the question that unblocks the most decisions or changes scope, acceptance, deadline, or cost the most.
 2. Ask one central question at a time when there is ambiguity or chained choices. Group independent questions into short rounds. Use options when they represent real choices; ask for free narration when the client needs to describe a routine or report a fact. Give a recommendation and its reason when it makes sense.
@@ -76,5 +80,7 @@ The questioning mechanism follows Matt Pocock's [grilling](https://github.com/ma
 ## Close the interview
 
 Present the client a summary they can validate: expected outcome, main flows and relevant exceptions, scope per phase, acceptance criteria, dependencies, and open decisions that affect a promise. For each remaining doubt, indicate the impact and, when possible, present conditional scenarios. Treat the scope as confirmed when the client confirms it or a delegated decision is recorded.
+
+The summary always presents two cases: the first delivery (MVP) and the full mode. Default policy: the full mode is always the target and the MVP is the first slice of it — no disposable MVP and no rework between phases.
 
 Hand the same summary to the next skill when it is part of the authorized work: `agile-intake` can use the problem definition, `agile-roadmap` the phases and dependencies, `agile-epic` or `agile-story` the deliveries and acceptance, and `agile-design` the journeys and states. An estimation or pricing skill receives the summary to size effort, calendar, and price with its own rules. The interview stays usable when those skills are absent.

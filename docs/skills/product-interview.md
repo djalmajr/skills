@@ -16,7 +16,7 @@ Use `agile-intake` instead when the problem is still vague and the first need is
 /product-interview <product, feature, or fix>
 ```
 
-The agent works in rounds: it maps the decisions, asks the questions whose prerequisites are settled (one central question when choices chain, short rounds for independent ones), verifies facts itself, and records rules, terms, and decisions in the artifact as they happen. The interview ends with a summary the client validates and, when authorized, hands the summary to the next skill.
+The agent works in rounds: it maps the decisions, asks the questions whose prerequisites are settled (one central question when choices chain, short rounds for independent ones), verifies facts itself, and records rules, terms, and decisions in the artifact as they happen. The interview ends with a summary the client validates — always in two cases, the first delivery (MVP) and the full mode — and, when authorized, hands the summary to the next skill. When the client or owner opts to approve recommendations automatically, the skill runs in YOLO mode and records each recommendation as a delegated decision flagged for review.
 
 ## Deliverables
 
