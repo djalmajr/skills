@@ -4,11 +4,27 @@
 
 **Policy:** the full mode is the target; the MVP is its first slice — no disposable MVP and no rework between phases. Each row is an incremental price line, not a product alternative.
 
-| ID | Delivery | Observable outcome | Acceptance | Case (MVP / MVP+ / full) | Effort | Price | Dependencies |
-|---|---|---|---|---|---|---|---|
-| E1 | | | | MVP | | | |
-| E2 | | | | MVP | | | |
-| M1 | | | | MVP+ | | | |
+## Rate and bands (project parameters)
+
+- Hourly rate: <value + currency> — license price = effort × rate
+- Monthly support/maintenance bands by license value: <band 1: value/month> · <band 2> · <band 3>
+
+## Tier criteria and effort
+
+| Tier | Criteria (objective) | Effort |
+|---|---|---|
+| S | Isolated flow, no external integration, few rules | 8-16h |
+| M | Business rules and permissions, no regulated domain | 20-32h |
+| L | External integrations or regulated domain (fiscal, health), moderate reversibility | 40-72h |
+| XL | Regulated domain at scale, low reversibility, multi-party dependencies | 80h+ |
+
+## Lines
+
+| ID | Delivery | Observable outcome | Acceptance | Tier | Case (MVP / MVP+ / full) | Effort | Price | Dependencies |
+|---|---|---|---|---|---|---|---|---|
+| E1 | | | | | MVP | | | |
+| E2 | | | | | MVP | | | |
+| M1 | | | | | MVP+ | | | |
 
 ## Incremental lines (MVP+)
 
@@ -25,5 +41,6 @@ Open points from the confirmed scope that change effort or price, with condition
 ## Verification
 
 - [ ] Every delivery in the confirmed scope has a line here
-- [ ] Effort and price columns stay empty until the estimation skill fills them
+- [ ] Effort and price come from the tier table and the project rate (or stay empty when an estimation skill fills them)
 - [ ] The case column matches the two-case policy (MVP = first slice of the full mode)
+- [ ] Both cases quoted with the same model; the full mode by increment

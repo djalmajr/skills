@@ -19,7 +19,7 @@ Use the harness's structured-question tool for choices that materially branch th
 
 | Decision | Suggested choices |
 |---|---|
-| Design tool | Detected tool from project or session · Paper · Figma · Pen.dev · Penpot · Other canvas |
+| Design tool | Detected tool from project or session · Paper · Figma · Pen.dev · Penpot · OpenPencil · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
 | Existing file | Extend existing · Start a new file/page |
 | Identity source | Root `DESIGN.md` · Brief defined now · Tool defaults |

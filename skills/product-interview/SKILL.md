@@ -91,6 +91,18 @@ When the confirmed scope feeds downstream work, suggest the artifacts derivable 
 | Item-by-item quote skeleton (`templates/quote-skeleton.md`) | The deliverable is a product to sell or quote | Commercial model; acceptance and constraints |
 | Epics and stories (`/agile-epic`, `/agile-story`) | The first slice needs stories | Scope and phases; journeys and states |
 
-The roadmap and epic formats belong to the skills that own them; this skill only suggests them. The quote skeleton has no owning skill in the library, so it ships here: fill the delivery and acceptance columns from the confirmed scope and leave effort and price empty for the estimation skill.
+The roadmap and epic formats belong to the skills that own them; this skill only suggests them. The quote skeleton has no owning skill in the library, so it ships here: the confirmed scope fills the delivery and acceptance columns; the effort and price columns come from the quote model below when the project has no estimation skill, and stay empty when one does.
+
+When journeys or states need a visual anchor before execution, suggest prototyping them through `agile-design`, which detects the canvas tool available in the project or session (e.g., OpenPencil when that is what the project uses); skip the suggestion when no tool is reachable.
+
+### Quote model
+
+Default complexity model, used at closing when the project has no estimation skill; when one exists, defer to it and provide these tiers and effort as input.
+
+- Tier per item with objective criteria — external integrations, regulated domain, business-rule density, reversibility: S, M, L, XL.
+- Effort per tier: S 8-16h · M 20-32h · L 40-72h · XL 80h+.
+- License price = effort × hourly rate; the rate and the monthly bands are configurable parameters of the project, never hardcoded in the skill.
+- Monthly fee by license-value band, also parameterized.
+- Quote both cases — MVP and full mode — with the same model; the full mode by increment.
 
 Hand the same summary to the next skill when it is part of the authorized work: `agile-intake` can use the problem definition, `agile-roadmap` the phases and dependencies, `agile-epic` or `agile-story` the deliveries and acceptance, and `agile-design` the journeys and states. An estimation or pricing skill receives the summary to size effort, calendar, and price with its own rules. The interview stays usable when those skills are absent.

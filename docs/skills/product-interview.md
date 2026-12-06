@@ -20,7 +20,7 @@ The agent works in rounds: it maps the decisions, asks the questions whose prere
 
 ## Deliverables
 
-The confirmed scope, saved in the project's plans directory (e.g., `planning/<initiative>/requirements.md`, or the project's agreed source), updated during the interview: rules, deliveries per phase, observable acceptance, assumptions with origin, dependencies with owner, and open points with impact. At closing the skill also suggests the artifacts derivable from it — trajectory roadmap and epics/stories via the skills that own them, and an item-by-item quote skeleton (`templates/quote-skeleton.md`) when the deliverable is a product to sell or quote.
+The confirmed scope, saved in the project's plans directory (e.g., `planning/<initiative>/requirements.md`, or the project's agreed source), updated during the interview: rules, deliveries per phase, observable acceptance, assumptions with origin, dependencies with owner, and open points with impact. At closing the skill also suggests the artifacts derivable from it — trajectory roadmap and epics/stories via the skills that own them, an item-by-item quote skeleton (`templates/quote-skeleton.md`) when the deliverable is a product to sell or quote, and prototyping of journeys/states via `agile-design` when a visual anchor helps. When no estimation skill exists, the skill fills the skeleton with a default complexity model (S/M/L/XL tiers, effort per tier, price = effort × configurable rate, monthly bands by license value), quoting both cases with the same model.
 
 ## Approach
 

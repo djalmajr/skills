@@ -18,6 +18,8 @@ How the tool-neutral organization in `SKILL.md` maps onto each design tool, and 
 
 **Pen.dev.** Use the Pencil MCP tools only; never read or write `.pen` files with generic file tools. Frames, notes, and sections follow the naming in `SKILL.md`. Use variables for identity.
 
+**OpenPencil.** Use when the project or session has it (MCP connection or the app open): one frame per screen or state with the ID convention, one note adjacent, and the file location recorded in the index. It suits anchoring the scope visually before execution.
+
 **Penpot.** Use the Penpot MCP when connected; otherwise instruct the user through the UI. Boards are screens; text beside boards are notes.
 
 **Excalidraw / tldraw.** Use the `excalidraw` skill or the `tldraw-offline` agent. Group each screen and put its title and ID in a text element; keep notes as adjacent text. These tools suit wireframe fidelity.
