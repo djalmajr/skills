@@ -12,9 +12,9 @@ This document is the client-facing translation of the quote skeleton; effort and
 
 Read this block before the tables; it explains every column in everyday language:
 
-- **Construction (AI):** the software itself, built with AI agents; the effort is compressed by a project parameter and shown transparently.
+- **Construction (AI):** the software itself, built with AI agents; shown transparently.
 - **External adjustments:** provider homologation, acceptance, training — human effort, never compressed.
-- **Package price:** total hours × the project rate, rounded to a market entry point; paid once (Model 1, the package becomes yours) or financed (Model 2, a license to use).
+- **Package price:** the price of the hours above, rounded to a market entry point; paid once (Model 1, the package becomes yours) or financed (Model 2, a license to use). The internal formula (rate, compression factor) stays in the provider's skeleton.
 - **Monthly:** separate and recurring; it keeps regulatory validity and integrations current.
 
 Worked example:
@@ -78,6 +78,11 @@ Mandatory clauses in Model 2:
 - Explicit declaration that exclusivity never transfers — the code granted is non-exclusive;
 - Percentages and terms are project parameters, never fixed in this document.
 
-## Assumptions to revalidate
+## Assumptions about your business
 
-Roleplay or assumed premises (volume, legacy, channels) that, if wrong, move price or timeline, with the conditional scenario for each.
+Facts of the client's business — volume, legacy, channels, team, tooling — each in the form "we assumed X; if not X, then Y (price/schedule adjustment before signing)". Never list the provider's internal parameters (hourly rate, compression factor) here: they grind the internal calculation, not the quoted price — the client confirms their business, not our math.
+
+- Recurring monthly: fixed bands with values, fixed at signing.
+- Third-party transitions (homologation, licenses): depend on third parties; a delay moves the date, not the price.
+
+After signing, nothing changes: scope, price, and monthly are fixed; only pre-signing adjustments move them.
