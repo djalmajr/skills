@@ -1,0 +1,28 @@
+# Interview coverage
+
+Review the dimensions that can change the delivery. For each applicable dimension, obtain an answer, use a verifiable source, or leave an open decision with explicit impact. A deep interview can skip branches that lost relevance once the client defined the boundary.
+
+| Dimension | What to clarify when it applies |
+| --- | --- |
+| Outcome and users | Which routine changes, who operates, who depends on the outcome, and how success is recognized. |
+| Scope and phases | What is indispensable for the first real use, what comes later, what stays out, and which conditions change those choices. |
+| Journeys and states | Trigger, owner, main path, outputs, and reversals. Consider failure, repetition, cancellation, unavailability, and conflicts between users where they matter. |
+| Rules and language | Allowed states, deadlines, limits, permissions, required data, and terms that can carry different meanings. |
+| Data and migration | Business entities, source of truth, history, import, export, quality, security, and load validation. Define conditional alternatives when the origin varies. |
+| Integrations and dependencies | The service or team that must act, data exchanged, access and test environment, reaction to failures, and responsibility for the delivery. |
+| Operation | Units, volume, devices, availability, publication, support, privacy, and requirements applicable to the sector. |
+| Acceptance and constraints | Who approves, the observable scenario, allowed test data, calendar restrictions, rollout conditions, and external prerequisites. |
+
+## Branching examples
+
+- **New product.** First confirm the launch channels. Once the main channels are approved, ask how an order becomes ready, who delivers it, and what event releases the stock reservation when the customer does not pick up. When the client delegates the operation design, recommend the initial configuration and record which steps it presupposes.
+- **Module inside a system.** Before specifying an export, consult accessible examples and contracts. Ask who consumes the file and what they need to do with it. Then explore format, columns, permissions, or volume when one of those choices can change the acceptance or the work.
+- **Fix.** Determine the symptom and one example with safe data. A reproducible failure allows describing the acceptance of the fix. When the cause or the scope is uncertain, record which evidence the diagnosis must produce before promising the fix.
+
+## Summary to confirm with the client
+
+- Outcome, users, and current context, with the sources consulted.
+- Deliveries per phase and relevant exclusions. For each delivery, the observable outcome, relevant exceptions, and acceptance.
+- Business rules, defined terms, and delegated decisions, with origin or reason when needed.
+- Dependencies, owners, constraints, and data that must be available.
+- Open points, impact, and scenario alternatives. Identify which points prevent closing scope, deadline, or price.

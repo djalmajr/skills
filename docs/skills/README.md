@@ -54,6 +54,12 @@ as `herdr-soho`; see [herdr-agents.md](herdr-agents.md).
 |---|---|
 | [plan-goal](plan-goal.md) | One plan with checklist + clipboard copy + paste-ready goal prompt |
 
+## Product (1)
+
+| Skill | One-liner |
+|---|---|
+| [product-interview](product-interview.md) | Exhaustive requirements interview → confirmed scope for planning, design, or estimating |
+
 ## UX (1)
 
 | Skill | One-liner |

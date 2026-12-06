@@ -49,7 +49,7 @@ These skills are written for the common `SKILL.md` format used by `skills.sh`, C
 
 Keep frontmatter portable. Avoid agent-specific fields unless the skill truly needs them and the behavior is documented in `SKILL.md`.
 
-## Skills (21)
+## Skills (22)
 
 ### Agile (14)
 
@@ -95,6 +95,12 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | Skill | Purpose |
 |-------|---------|
 | plan-goal | One plan with checklist + clipboard copy + paste-ready goal prompt |
+
+### Product (1)
+
+| Skill | Purpose |
+|-------|---------|
+| product-interview | Exhaustive requirements interview that closes product details into a confirmed scope for planning, design, or estimating |
 
 ### Orchestration
 
