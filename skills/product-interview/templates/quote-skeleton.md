@@ -4,6 +4,10 @@
 
 **Policy:** the full mode is the target; the MVP is its first slice — no disposable MVP and no rework between phases. Each row is an incremental price line, not a product alternative. This file stays internal; the client-facing text lives in `templates/client-proposal.md`.
 
+## Real operation facts (block pricing)
+
+The client's current operation as facts, not roleplay — each with source and date: team per role, channels in operation with dedicated staff, volume, current tooling, legacy. Without this block filled, the quote stays draft. Facts outrank interview premises; items affected by a correction are re-estimated and flagged.
+
 ## Rate and bands (project parameters)
 
 - Hourly rate: <value + currency> — license price = effort × rate

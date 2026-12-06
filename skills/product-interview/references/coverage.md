@@ -13,6 +13,7 @@ Review the dimensions that can change the delivery. For each applicable dimensio
 | Operation | Units, volume, devices, availability, publication, support, privacy, and requirements applicable to the sector. |
 | Acceptance and constraints | Who approves, the observable scenario, allowed test data, calendar restrictions, rollout conditions, and external prerequisites. |
 | Commercial model | When the deliverable is a product to sell or quote: billing model, pricing, and what the promise includes — it changes promise and estimate. |
+| Real operation (pre-quote input) | Before quoting, the client's current operation as facts, not roleplay: team per role (including the regulated-role staff the sector requires), channels in operation with dedicated staff, volume, current tooling, legacy. Each fact carries source and date; absence blocks pricing; facts outrank interview premises. |
 
 ## Branching examples
 

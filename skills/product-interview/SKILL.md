@@ -103,6 +103,7 @@ Default complexity model, used at closing when the project has no estimation ski
 - Tier per item with objective criteria — external integrations, regulated domain, business-rule density, reversibility: S, M, L, XL.
 - Effort per tier: S 8-16h · M 20-32h · L 40-72h · XL 80h+.
 - Split effort into implementation (AI agents, compressed by a parameterizable compression factor) and external/human (provider homologation, acceptance, training — never compressed); the timeline compresses only on the implementation side, external gates (homologation, licensing) stay unchanged; per-package totals show the impl/ext split for transparency.
+- Start pricing from real operation facts (team per role, channels in operation with dedicated staff, volume, current tooling, legacy), each with source and date; their absence blocks pricing; facts outrank interview premises and affected items are re-estimated and flagged — with AI-compressed prices, a small hours delta moves a large percentage at market entry points.
 - License price = effort × hourly rate; the rate, the compression factor and the monthly bands are configurable parameters of the project, never hardcoded in the skill.
 - Monthly fee by license-value band, also parameterized.
 - For micro and small businesses, prefer rounded package prices at market entry points, lower monthly bands, and financing as the entry path.
