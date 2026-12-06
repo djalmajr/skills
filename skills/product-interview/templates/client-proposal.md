@@ -4,6 +4,23 @@
 
 This document is the client-facing translation of the quote skeleton; effort and tier calculation stay in the skeleton, internal.
 
+## Executive summary
+
+<3-5 lines: what the product solves for the operation, the recommended scenario, the one-off investment and the monthly, the opening timeline, and one line on the increment options and roadmap.>
+
+## How to read the prices
+
+Read this block before the tables; it explains every column in everyday language:
+
+- **Construction (AI):** the software itself, built with AI agents; the effort is compressed by a project parameter and shown transparently.
+- **External adjustments:** provider homologation, acceptance, training — human effort, never compressed.
+- **Package price:** total hours × the project rate, rounded to a market entry point; paid once (Model 1, the package becomes yours) or financed (Model 2, a license to use).
+- **Monthly:** separate and recurring; it keeps regulatory validity and integrations current.
+
+Worked example:
+
+> <package>: <X> h construction (AI) + <Y> h external adjustments = <total> h × <rate> ≈ <rounded package price>; monthly <band>/month.
+
 ## What each package solves
 
 For each package (MVP, contracted MVP+, full mode), in business language: the value promise (what it solves for the client's operation) and the price drivers (third-party integrations, legal obligations, business rules — not screen counts).
@@ -12,15 +29,15 @@ For each package (MVP, contracted MVP+, full mode), in business language: the va
 
 Each package declares its items — a package-level summary alone is not accepted. Enumerate per package:
 
-| Item (family when grouped) | What it does for the client | Effort | Price |
-|---|---|---|---|
+| Item (family when grouped) | What it does for the client | Construction (AI) | External adjustments | Package price |
+|---|---|---|---|---|
 
 Rules:
 
 - One row per item the client buys; group by family when the package is large.
 - MVP+ packages also state, per item, when it makes sense for the client.
 - Full-mode increments state what the increment includes and what it unlocks.
-- Close each package with a total row (items, effort, price).
+- Close each package with a total row (items, hours, price).
 - Effort per item appears as price transparency; the tier calculation stays in the internal quote skeleton.
 
 ## Why this timeline
@@ -33,7 +50,7 @@ The monthly fee maintains regulatory validity and integrations (fiscal provider,
 
 ## Totals per scenario
 
-| Scenario | Meaning | License total | Monthly |
+| Scenario | Meaning | Package price (one-off) | Monthly (recurring) |
 |---|---|---|---|
 | MVP | First slice that opens the operation | | |
 | MVP + contracted MVP+ | Opening with the increment slices the client signs | | |
