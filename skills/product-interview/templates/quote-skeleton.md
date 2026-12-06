@@ -2,7 +2,7 @@
 
 **Status:** draft · **Date:** <YYYY-MM-DD> · **Source scope:** <path to the confirmed scope>
 
-**Policy:** the full mode is the target; the MVP is its first slice — no disposable MVP and no rework between phases. Each row is an incremental price line, not a product alternative.
+**Policy:** the full mode is the target; the MVP is its first slice — no disposable MVP and no rework between phases. Each row is an incremental price line, not a product alternative. This file stays internal; the client-facing text lives in `templates/client-proposal.md`.
 
 ## Rate and bands (project parameters)
 
