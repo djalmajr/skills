@@ -15,3 +15,10 @@ Rules:
 - In a build that cannot render a block, hide it with a conditional attribute and provide a fallback (usually a table), so information never disappears.
 - Document the regeneration command inside the document (comment in the `.adoc`).
 - The client document itself stays free of toolchain noise: no parameter lists the client does not need (see the closing rules in `SKILL.md`).
+
+## Build gotchas (asciidoctor → docbook → pandoc → docx)
+
+- A table total row ending with an extra pipe (`|*19.620*|`) creates a ghost cell and asciidoctor errors with "dropping cells from incomplete row"; always end the line at the last content character.
+- Replacing a table with a nested list: remove the orphan opening marker (`[options="header"]` + `|===")`, or the table swallows the following content.
+- Nesting by indentation (spaces) flattens in this chain; use `*`, `**`, `***` markers, which nest robustly.
+- `pandoc -t plain` flattens levels, but the docx preserves them — verify nesting via gfm, not plain.

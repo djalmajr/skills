@@ -1,88 +1,84 @@
 # Proposal — <product> for <client>
 
-**Date:** <YYYY-MM-DD> · **Source scope:** <path to the confirmed scope> · **Status:** <draft / confirmed>
+**Version:** <N> — draft · **Date:** <YYYY-MM-DD> · **Source scope:** <path to the confirmed scope>
 
-This document is the client-facing translation of the quote skeleton; effort and tier calculation stay in the skeleton, internal. Write it in the client's language at lay-reader level (pt-BR projects: plain Brazilian Portuguese); English only for terms a lay reader knows (site, app, Pix, WhatsApp); technical acronyms explained at first occurrence or removed; the jargon audit also covers foreign words.
+The internal revision history stays in the internal document; the client document carries only its simple state. This document is the client-facing translation of the quote skeleton; levels, points, FP and effort calculation stay in the skeleton, internal. Write it in the client's language at lay-reader level: simple terms, no jargon, no foreign words when the language has a common equivalent (the repo and internal guides stay in English); acronyms only when lay readers know them (site, app, Pix, WhatsApp) or with a plain explanation at first occurrence. Every text passes the test "would a lay pharmacy owner understand it first time?".
 
 ## Executive summary
 
-<3-5 lines: what the product solves for the operation, the recommended scenario, the one-off investment and the monthly, the opening timeline, and one line on the increment options and roadmap.>
+<3-5 lines: what the product solves for the operation, the recommended package, the investment and the adjustment model, the opening timeline in monthly releases, one line on the roadmap.>
 
-## How to read the prices
+## How this proposal was built
 
-Read this block before the tables; it explains every column in everyday language:
+The criteria behind the price, as answers to the client's question — never as reading instructions:
 
-- **Construction (AI):** the software itself, built with AI agents; shown transparently.
-- **External adjustments:** provider homologation, acceptance, training — human effort, never compressed.
-- **Package price:** the price of the hours above, rounded to a market entry point; paid once (Model 1, the package becomes yours) or financed (Model 2, a license to use). The internal formula (rate, compression factor) stays in the provider's skeleton.
-- **Monthly:** separate and recurring; it keeps regulatory validity and integrations current.
+- Construction size and external size per item, in function points, by the levels table (Anexo B);
+- Fixed price per package (FP × the project's anchor rate);
+- Adjustments on demand by porte (Anexo C), confirmed at signing;
+- Parameters confirmed at signing.
 
-Worked example:
+<worked example of one package: total FP × anchor = price; one adjustment example by porte. Sums close explicitly; percentages appear only as labels of numbers.>
 
-> <package>: <X> h construction (AI) + <Y> h external adjustments = <total> h × <rate> ≈ <rounded package price>; monthly <band>/month.
+## Packages
 
-## What each package solves
+Presentation as a tree (level 1 package, level 2 module/option with price and FP, level 3 items). The Completo package is a superset of Básico — show its total FP and detail the breakdown in parentheses; never offer "Básico + Completo" as a sum.
 
-For each package (MVP, contracted MVP+, full mode), in business language: the value promise (what it solves for the client's operation) and the price drivers (third-party integrations, legal obligations, business rules — not screen counts).
+- **Básico** — the minimum legal and operational opening · <total FP> · <price>:
+  - Module / option — <price, FP>
+    - item
+- **Completo (tudo incluso)** — everything from Básico + expansions · <total FP = Básico + expansions> · <price>:
+  - Module / option — <price, FP>
+    - item
 
-## Package items (required block)
+In regulated sectors Básico always includes the mandatory fiscal issuance; convenience items (orders by messaging app, accountant export, services, online payment) live in Completo. Moving an item between packages requires a per-item price (FP × anchor).
 
-Each package declares its items — a package-level summary alone is not accepted. Enumerate per package:
+## Why this schedule
 
-| Item (family when grouped) | What it does for the client | Construction (AI) | External adjustments | Package price |
-|---|---|---|---|---|
+Monthly releases, not a single deadline: one release per month, the client tests and validates each one, and from the first operating release the package is already in operation while the additional releases continue. External prerequisites (sanitary license, fiscal certificate, provider homologation) run in parallel; a third-party delay moves the date, not the price.
 
-Rules:
+## Updates and adjustments
 
-- One row per item the client buys; group by family when the package is large.
-- MVP+ packages also state, per item, when it makes sense for the client.
-- Full-mode increments state what the increment includes and what it unlocks.
-- Close each package with a total row (items, hours, price).
-- Effort per item appears as price transparency; the tier calculation stays in the internal quote skeleton.
+No mandatory monthly: the client pays for updates and adjustments when they request it or when a legal rule changes and they authorize (porte table in Anexo C, confirmed at signing). Remote support is included for <support period parameter> after opening. If a compliance adjustment is refused, the system warns the risk and may stop issuing the affected document — decision and risk are the client's.
 
-## Why this timeline
+Why adjustments exist, in everyday language: the system issues fiscal documents and operates in a regulated sector; tax layouts change (sometimes without notice), certificates expire, regulator rules change, payment providers update their APIs; without updates the system stops issuing valid documents and the store falls out of compliance.
 
-Phases with dependencies, external prerequisites running in parallel (sanitary license, fiscal certificate, provider homologation), and what can delay each phase.
+## Rework commitment
 
-## Why the monthly fee
+If something needs to be redone because of our decision or our error, the cost is ours — never an extra charge for you.
 
-The monthly fee maintains regulatory validity and integrations (fiscal provider, card, updates); it is not optional support.
+## Payment forms
+
+Named by the real mechanism (who receives and when):
+
+- **À vista** — baseline: Pix/transfer.
+- **Parcelado no cartão** — the client pays the issuer in installments and the provider receives everything at once: for the provider it is a one-off purchase, with the same conditions as à vista (includes what is delivered, e.g., source code). Integrated card/acquirer: the provider absorbs the fee.
+- **Parcelamento direto** — the provider receives over time (payment link or monthly Pix, no card): deliveries are conditional (e.g., source code on balance purchase). Down payment <parameter> + <installments> × <installment> — numeric example closing the sum. Gateway on the client's account: the provider's fee is the client's.
+
+"Financing" only when a bank or lender is involved. Mandatory clauses in every form: data export in open format (including on ending or default); access suspension after default with grace period and prior notice; explicit declaration that exclusivity never transfers.
 
 ## Totals per scenario
 
-| Scenario | Meaning | Package price (one-off) | Monthly (recurring) |
-|---|---|---|---|
-| MVP | First slice that opens the operation | | |
-| MVP + contracted MVP+ | Opening with the increment slices the client signs | | |
-| Full mode | Permanent target, closed by increment without rework | | |
-
-## Payment models
-
-Payment variants of the same quoted price — no new calculation. Principle: the source code follows every contracted model (use, modify, self-host — non-exclusive); financing is the cheap exception. All models are non-exclusive. At most three models; outcome or payment variations are paths and parameters of the same model, never sub-models.
-
-- **Model 1 — perpetual license + monthly:** one-off payment of the package price; perpetual, non-exclusive license **with the source code** (use, modify, self-host); the recurring monthly keeps regulatory validity and integrations current.
-- **Model 2 — non-exclusive financing (lower total, the cheap exception):** down payment (<down payment % parameter>) + up to <installments count> monthly installments with support included; total <ratio parameter> of Model 1 — the only model whose source code is not delivered during the term. At term end, two paths: (a) continue with a support-only monthly or end — the code stays with the provider; (b) buyout of the remaining <buyout % parameter> delivers the source code (use, modify, self-host) without exclusivity. The identity financing + buyout = 100% = single model appears once, here.
-- **Dedicated development (exclusivity or dedicated base):** quoted separately; explicitly declared as outside these models.
-
-Worked example (project currency; every model shows its own numbers in the body, sums closing explicitly):
-
-- Model 1: <currency> <base> one-off + <currency> <monthly>/month.
-- Model 2: <currency> <financed total> = the ratio label of the base, closed by the installments: <currency> <down payment> (<down % of the financed total>) + <installments count> × <currency> <monthly installment> = <currency> <financed total>; the buyout of the remaining <currency> <buyout fee> (<buyout % of the base>) closes the sum: <currency> <financed total> + <currency> <buyout> = <currency> <base> = 100%.
-
-Percentages appear only as labels of these numbers, never as loose bases; identities between models stay visible as arithmetic.
-
-Mandatory clauses in Model 2:
-
-- Data export in open format guaranteed, including on ending or default;
-- Access suspension after default, with grace period and prior notice (<grace period parameter>);
-- Explicit declaration that exclusivity never transfers — the code granted is non-exclusive;
-- Percentages and terms are project parameters, never fixed in this document.
+| Scenario | Meaning | Package price |
+|---|---|---|
+| Básico | The minimum legal and operational opening | |
+| Completo (superset of Básico) | Everything included, closed by monthly release | |
 
 ## Assumptions about your business
 
-Facts of the client's business — volume, legacy, channels, team, tooling — each in the form "we assumed X; if not X, then Y (price/schedule adjustment before signing)". Never list the provider's internal parameters (hourly rate, compression factor) here: they grind the internal calculation, not the quoted price — the client confirms their business, not our math.
+Facts of the client's business — volume, legacy, channels, team, tooling — each in the form "we assumed X; if not X, then Y (price/schedule adjustment before signing)". Never list the provider's internal parameters here: the client confirms their business, not our math.
 
-- Recurring monthly: fixed bands with values, fixed at signing.
-- Third-party transitions (homologation, licenses): depend on third parties; a delay moves the date, not the price.
+After signing, nothing changes: scope, price, and adjustment portes are fixed; only pre-signing adjustments move them.
 
-After signing, nothing changes: scope, price, and monthly are fixed; only pre-signing adjustments move them.
+## Anexos
+
+Cited in the body by numbered footnote.
+
+### Anexo A — Hardware and prerequisites
+
+### Anexo B — Levels of size
+
+Levels 2 (very simple) · 3 (simple) · 5 (medium) · 8 (hard) · 13 (very hard) · 21 (complex — requires clarification and definitions before, or slicing). The sequence is not named in the body; the table speaks for itself. A level-21 item is never quoted in the dark.
+
+### Anexo C — Porte of adjustments on demand
+
+P / M / G table tied to the FP anchor (values are project parameters), confirmed at signing.
