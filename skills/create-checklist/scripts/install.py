@@ -26,6 +26,7 @@ STAGING = os.path.dirname(os.path.abspath(__file__))
 # Kept under the earlier package name so existing installations stay owned.
 MANIFEST = os.path.join(HOME, ".local/state/checklist-hooks/manifest.json")
 STAMP = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+AGY_LEGACY_COMMAND = f"python3 {AGY_SCRIPT}"
 
 # Each entry names the shared object containing this installer's event arrays.
 EVENT_CONFIGS = {
@@ -165,7 +166,7 @@ def owns_file(rel, src, dest, entry):
 def command_paths(command):
     """Recognize a verbatim command and literal shell arguments."""
     paths = {command}
-    if command == f"python3 {AGY_SCRIPT}":
+    if command == AGY_LEGACY_COMMAND:
         paths.add(AGY_SCRIPT)
     try:
         words = shlex.shlex(command, posix=True, punctuation_chars=True)
@@ -280,7 +281,8 @@ def read_event_entries(record, name, events, timeout):
     if name == "agy" and record.get("key_state") in ("created", "replaced"):
         old_events = ["Stop"]
         record.update(group_created=True, created_events=old_events)
-    return {event: hook_entry(command, matcher, timeout)
+    return {event: hook_entry(AGY_LEGACY_COMMAND if name == "agy" else command,
+                              matcher, timeout)
             for event, command, matcher in events if event in old_events}
 
 
@@ -397,6 +399,14 @@ def configure_event_hooks(action, edits, record, name, current, configs, kept, k
                 # registering it would run that script and report the guard installed.
                 kept.append(path)
                 continue
+            if (name == "agy" and command != AGY_LEGACY_COMMAND
+                    and added.get(event) == hook_entry(AGY_LEGACY_COMMAND, matcher, timeout)):
+                # Drop the exact owned unquoted entry before adding its replacement.
+                for _, index, _entry in owned_entries(group, added, removed):
+                    del group[event][index]
+                    del added[event]
+                    changed = True
+                    break
             if has_command(group.get(event), command, matcher):
                 continue
             if event not in group and event not in created:
@@ -499,6 +509,26 @@ def target_checks(name):
     return status.TARGETS[name][1]()
 
 
+def refresh_claude_reader(edits, manifest, configs, fingerprints, kept, kept_references):
+    record = manifest.get("claude", {})
+    if CLAUDE_STATUS not in record.get("files", {}) or not os.path.lexists(CLAUDE_STATUS):
+        return
+    group = (configs.get(CLAUDE_JSON) or {}).get("hooks", {})
+    sessions = group.get("SessionStart") if isinstance(group, dict) else None
+    if not isinstance(sessions, list):
+        return
+    owned = record.get("added_entries", {}).get("SessionStart")
+    # Ignore the reader's own managed registration, just as a Claude install does.
+    # Both reference indexing and ownership checks still protect user files.
+    added = {"SessionStart": owned} if owned is not None else {}
+    ignored = {id(entry) for _, _, entry in owned_entries(
+        {"SessionStart": sessions}, added, record.get("removed_entries", []))}
+    references = registration_references(configs, ignored)
+    reader = tuple(file for file in FILES["claude"] if file[1] == CLAUDE_STATUS)
+    configure_files("install", edits, record, reader, kept, references, kept_references,
+                    fingerprints)
+
+
 def change_target(action, name, manifest, current, configs, fingerprints):
     if action == "install" and name == "soho-hooks" and not os.path.isdir(SOHO_HOOKS_DIR):
         return {"installed": False,
@@ -540,6 +570,8 @@ def change_target(action, name, manifest, current, configs, fingerprints):
             if not restored:
                 raise
             result = {"restored_config": str(exc)}
+        if name != "claude":
+            refresh_claude_reader(edits, manifest, configs, fingerprints, kept, kept_references)
         if kept:
             result["kept"] = list(dict.fromkeys(kept))
         if kept_references:
@@ -567,12 +599,12 @@ def main(argv):
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return int(any(info["status"] in ("missing", "modified") for info in result.values()))
     try:
-        fingerprints = bundled_fingerprints() if action == "install" else None
         manifest = read_object(MANIFEST) or {}
         selected = {name: read_target_config(name) for name in names
                     if action == "install" or name in manifest}
         configs = {path: selected[name] if name in selected else read_object(path)
                    for name, path in CONFIG_PATHS.items()} if selected else {}
+        fingerprints = bundled_fingerprints() if selected else None
         result = {}
         for name in names:
             if name not in selected:

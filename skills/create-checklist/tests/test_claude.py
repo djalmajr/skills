@@ -1,10 +1,13 @@
 """Exercise the installed Claude commands using real shell and Python entry points."""
+import hashlib
 import json
 import os
 import shlex
+import shutil
 import subprocess
+from pathlib import Path
 
-from test_install import InstallTest
+from test_install import INSTALL_PY, InstallTest
 
 
 class ClaudeFixture(InstallTest):
@@ -117,6 +120,182 @@ class SessionStartTest(ClaudeFixture):
         result = self.run_install("status")
         self.assertTrue(all(item["status"] == "installed" for item in result.values()))
         self.assertEqual(self.invoke(), "")
+
+    def assert_status_matches_session(self, installer=INSTALL_PY):
+        proc = self.run_cli("status", installer=installer)
+        self.assertEqual(proc.stderr, "")
+        statuses = json.loads(proc.stdout)
+        notices = []
+        for value in ("missing", "modified"):
+            names = [name for name, info in statuses.items() if info["status"] == value]
+            if names:
+                notices.append(f"Checklist guard hooks are {value} for: {', '.join(names)}.")
+        self.assertEqual(proc.returncode, int(bool(notices)))
+        output = self.invoke()
+        if notices:
+            notice = json.loads(output)["hookSpecificOutput"]["additionalContext"]
+            self.assertTrue(notice.startswith(" ".join(notices) + " "), notice)
+        else:
+            self.assertEqual(output, "")
+        return statuses
+
+    def upgrade_bundle(self, *sources):
+        bundle = Path(self._tmp.name) / "release"
+        shutil.copytree(INSTALL_PY.parent, bundle)
+        with (bundle / "legacy_digests.py").open("a") as legacy:
+            for source in sources:
+                script = bundle / source
+                original = script.read_bytes()
+                previous = hashlib.sha256(original).hexdigest()
+                legacy.write(f"\nLEGACY_DIGESTS[{source!r}] = "
+                             f"(*LEGACY_DIGESTS.get({source!r}, ()), {previous!r})\n")
+                comment = b"//" if script.suffix == ".ts" else b"#"
+                script.write_bytes(original + b"\n" + comment + b" new release fixture\n")
+        return bundle / "install.py"
+
+    def test_codex_only_upgrade_refreshes_session_start(self):
+        installer = self.upgrade_bundle("codex/checklist-guard-start.py")
+        self.run_install("install", "claude", "codex")
+        self.assertEqual(self.invoke(), "")
+        self.run_install("install", "codex", installer=installer)
+        self.assertEqual(self.run_install("status", "codex", installer=installer)["codex"]["status"],
+                         "installed")
+        self.assertEqual(self.invoke(), "")
+
+    def test_partial_upgrades_keep_cli_and_session_in_sync_in_both_orders(self):
+        sources = {
+            "codex": "codex/checklist-guard-start.py",
+            "grok": "grok/checklist-guard-start.py",
+            "agy": "agy/checklist-table-guard.py",
+            "opencode": "opencode/checklist-guard.ts",
+            "pi": "pi/checklist-table.ts",
+            "soho-hooks": "soho-hooks",
+            "claude": "claude/checklist-guard.py",
+        }
+        installer = self.upgrade_bundle(*sources.values())
+        original_home = self.home
+        for index, order in enumerate((tuple(sources), tuple(reversed(sources)))):
+            with self.subTest(order=order):
+                self.home = original_home / str(index)
+                self.settings = self.home / ".claude/settings.json"
+                self.reader = self.settings.parent / "hooks/checklist_status.py"
+                (self.home / ".local/bin").mkdir(parents=True)
+                self.run_install("install")
+                self.assert_status_matches_session()
+                for target in order:
+                    self.run_install("install", target, installer=installer)
+                    statuses = self.assert_status_matches_session(installer)
+                    self.assertEqual(statuses[target]["status"], "installed", target)
+                self.run_install("uninstall", "claude", installer=installer)
+                self.assertFalse(self.reader.exists())
+
+    def test_uninstall_refreshes_snapshot_and_preserves_edited_reader(self):
+        installer = self.upgrade_bundle("codex/checklist-guard-start.py")
+        self.run_install("install", "claude", "codex", "grok")
+        self.run_install("uninstall", "grok", installer=installer)
+        statuses = self.assert_status_matches_session(installer)
+        self.assertEqual(statuses["codex"]["issues"][0]["reason"], "outdated")
+        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        record = self.read_json(manifest)["claude"]["files"][str(self.reader)]
+        self.assertEqual(record["installed_digest"],
+                         hashlib.sha256(self.reader.read_bytes()).hexdigest())
+        self.assertEqual(record["installed_mode"], self.reader.stat().st_mode & 0o777)
+        edited = self.reader.read_bytes() + b"\n# owner edit\n"
+        self.reader.write_bytes(edited)
+        result = self.run_install("install", "grok", installer=installer)
+        self.assertIn(str(self.reader), result["grok"]["kept"])
+        self.assertEqual(self.reader.read_bytes(), edited)
+        self.assertEqual(self.read_json(manifest)["claude"]["files"][str(self.reader)], record)
+
+    def test_direct_commands_need_execute_permission(self):
+        (self.home / ".local/bin").mkdir(parents=True)
+        self.run_install("install")
+        configs = {
+            "claude": self.settings,
+            "codex": self.home / ".codex/hooks.json",
+            "grok": self.home / ".grok/hooks/checklist-guard.json",
+        }
+        direct = [("soho-hooks", "", self.home / ".local/bin/soho-hooks")]
+        for target, config in configs.items():
+            for event, entries in self.read_json(config)["hooks"].items():
+                command = entries[0]["hooks"][0]["command"]
+                path = Path(shlex.split(command)[0] if target == "claude" else command)
+                direct.append((target, event, path))
+        for target, event, path in direct:
+            with self.subTest(target=target, event=event):
+                path.chmod(0o644)
+                try:
+                    proc = self.run_command(shlex.quote(str(path)), "{}")
+                    self.assertEqual(proc.returncode, 126, proc.stderr)
+                    if event == "SessionStart":
+                        result = self.run_install("status", target, expected_exit=1)
+                    else:
+                        result = self.assert_status_matches_session()
+                    self.assertEqual(result[target]["status"], "modified")
+                    self.assertEqual(result[target]["issues"], [
+                        {"path": str(path), "reason": "not executable"}])
+                finally:
+                    path.chmod(0o755)
+                self.assert_status_matches_session()
+
+    def test_registration_requires_interpreter_prefix_and_command_type(self):
+        self.run_install("install", "claude", "codex", "agy")
+        config = self.home / ".gemini/config/hooks.json"
+        script = self.home / ".gemini/config/hooks/checklist-table-guard.py"
+        script.chmod(0o644)
+        group = self.read_json(config)
+        hook = group["checklist-table"]["Stop"][0]["hooks"][0]
+        proc = self.run_command(hook["command"], "{}")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.assert_status_matches_session()["agy"]["status"], "installed")
+
+        hook["command"] = shlex.quote(str(script))
+        self.write_json(config, group)
+        self.assertEqual(self.assert_status_matches_session()["agy"]["status"], "missing")
+
+        config = self.home / ".codex/hooks.json"
+        group = self.read_json(config)
+        group["hooks"]["Stop"][0]["hooks"][0]["type"] = "prompt"
+        self.write_json(config, group)
+        self.assertEqual(self.assert_status_matches_session()["codex"]["status"], "missing")
+
+    def test_reinstall_replaces_exact_owned_unquoted_agy_entry(self):
+        # Reconstruct the previous installer's registration and manifest for a shell-unsafe HOME.
+        self.run_install("install", "claude", "agy")
+        config = self.home / ".gemini/config/hooks.json"
+        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        script = self.home / ".gemini/config/hooks/checklist-table-guard.py"
+        group = self.read_json(config)
+        entries = group["checklist-table"]["Stop"]
+        entries[0]["hooks"][0]["command"] = f"python3 {script}"
+        record = self.read_json(manifest)
+        record["agy"]["added_entries"]["Stop"] = entries[0]
+        self.write_json(manifest, record)
+        user = {"hooks": [{"type": "command", "command": "user command"}]}
+        entries.append(user)
+        self.write_json(config, group)
+        self.assertEqual(self.assert_status_matches_session()["agy"]["status"], "missing")
+
+        self.run_install("install", "agy")
+        entries = self.read_json(config)["checklist-table"]["Stop"]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0], user)
+        command = entries[1]["hooks"][0]["command"]
+        self.assertEqual(command, f"python3 {shlex.quote(str(script))}")
+        self.assertEqual(self.run_command(command, "{}").returncode, 0)
+        self.assertEqual(self.assert_status_matches_session()["agy"]["status"], "installed")
+        self.run_install("uninstall", "agy")
+        self.assertEqual(self.read_json(config)["checklist-table"]["Stop"], [user])
+
+    def test_dangling_guard_symlink_is_a_missing_script(self):
+        self.run_install("install", "claude", "codex")
+        path = self.home / ".codex/hooks/checklist-guard-start.py"
+        path.unlink()
+        path.symlink_to(path.with_name("missing.py"))
+        self.assertEqual(self.run_command(shlex.quote(str(path)), "{}").returncode, 127)
+        result = self.assert_status_matches_session()["codex"]
+        self.assertEqual(result["status"], "modified")
+        self.assertEqual(result["issues"], [{"path": str(path), "reason": "missing script"}])
 
     def test_session_start_reports_modified_and_missing_in_one_owner_notice(self):
         self.run_install("install", "claude", "grok")

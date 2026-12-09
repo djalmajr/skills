@@ -11,17 +11,18 @@ and 0 otherwise.
 
 | Status | Meaning |
 |---|---|
-| `installed` | The required registration or discovery file is present, the guard scripts match the bundle, and any required setting is enabled. |
+| `installed` | The required registration or discovery file is present, the guard scripts match the bundle, directly executed scripts are executable, and any required setting is enabled. |
 | `modified` | The registration or discovery file is present, and at least one script needs attention. Each entry in `issues` has a `path` and `reason`. |
 | `missing` | A present target lacks a required registration, discovery file, or setting. |
 | `harness absent` | The target has no configuration footprint. |
 
 Script reasons are `edited` for unrecognized bytes, `outdated` for bytes
-matching a known earlier release, and `missing script` for an unavailable
-script whose registration remains. Claude SessionStart reports missing and
-modified targets in one notice. It compares scripts with the bundle snapshot
-from the last Claude hook install, so include `claude` when upgrading to
-refresh that snapshot.
+matching a known earlier release, `missing script` for an unavailable script
+whose registration remains, and `not executable` for a direct command whose
+script lacks execute permission. Claude SessionStart reports missing and
+modified targets in one notice. When another target is installed or uninstalled,
+the installer refreshes the bundle snapshot in the installed Claude reader
+after checking its manifest ownership.
 
 Install or uninstall selected targets with
 `python3 scripts/install.py install <targets>` or

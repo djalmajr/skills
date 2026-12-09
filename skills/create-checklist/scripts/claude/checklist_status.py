@@ -49,7 +49,7 @@ FILES = {
 
 CODEX_EVENTS = (("Stop", CODEX_STOP, ""), ("PreToolUse", CODEX_START, "apply_patch"))
 GROK_EVENTS = (("Stop", GROK_STOP, None), ("PreToolUse", GROK_START, GROK_EDIT_MATCHER))
-AGY_EVENTS = (("Stop", f"python3 {AGY_SCRIPT}", ""),)
+AGY_EVENTS = (("Stop", f"python3 {quote(AGY_SCRIPT)}", ""),)
 CLAUDE_EVENTS = (
     ("Stop", quote(CLAUDE_STOP), None),
     ("PreToolUse", quote(CLAUDE_START), CLAUDE_EDIT_MATCHER),
@@ -137,7 +137,7 @@ def has_command(entries, command, matcher=None):
         if entry.get("matcher") != matcher:
             continue
         for hook in entry.get("hooks", []):
-            if hook.get("command") == command:
+            if hook.get("type") == "command" and hook.get("command") == command:
                 return True
     return False
 
@@ -162,13 +162,15 @@ def codex_checks():
     hooks = read_json_or_empty(CODEX_JSON).get("hooks", {})
     events = event_checks(hooks, CODEX_EVENTS)
     return {"stop": events["Stop"], "pre_tool_use": events["PreToolUse"],
-            "scripts": all(os.path.isfile(path) for path in (CODEX_STOP, CODEX_START))}
+            "scripts": all(os.path.isfile(path) and os.access(path, os.X_OK)
+                           for path in (CODEX_STOP, CODEX_START))}
 
 
 def grok_checks():
     data = read_event_config(GROK_JSON, "hooks", GROK_EVENTS) or {}
     return {"config": all(event_checks(data.get("hooks", {}), GROK_EVENTS).values()),
-            "scripts": all(os.path.isfile(path) for path in (GROK_STOP, GROK_START))}
+            "scripts": all(os.path.isfile(path) and os.access(path, os.X_OK)
+                           for path in (GROK_STOP, GROK_START))}
 
 
 def pi_checks():
@@ -209,7 +211,7 @@ def digest(path, suffix=b""):
     return sha.hexdigest()
 
 
-def script_issue(name, path, fingerprints, source):
+def script_issue(path, fingerprints, source, directly_executed):
     try:
         mode = os.stat(path).st_mode
         if not stat.S_ISREG(mode):
@@ -217,15 +219,15 @@ def script_issue(name, path, fingerprints, source):
         # This module is a dependency, not an event command. Its installed
         # copy contains the fingerprint snapshot and cannot fingerprint itself.
         if path == CLAUDE_STATUS:
-            return None
+            return None if os.access(path, os.R_OK) else "missing script"
+        if directly_executed and not os.access(path, os.X_OK):
+            return "not executable"
         actual = digest(path)
     except FileNotFoundError:
         return "missing script"
     current, earlier = fingerprints[source]
     if actual != current:
         return "outdated" if actual in earlier else "edited"
-    if name in ("claude", "soho-hooks") and not os.access(path, os.X_OK):
-        return "missing script"
     return None
 
 
@@ -246,8 +248,9 @@ def target_status(name, checks, fingerprints):
     if not registered:
         return {"status": "missing", **checks}
     issues = []
-    for source, path, _ in FILES[name]:
-        reason = script_issue(name, path, fingerprints, source)
+    for source, path, executable in FILES[name]:
+        # Agy passes its script to Python. FILES also records its install mode.
+        reason = script_issue(path, fingerprints, source, executable and name != "agy")
         if reason:
             issues.append({"path": path, "reason": reason})
     if issues:

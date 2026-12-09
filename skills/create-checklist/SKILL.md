@@ -28,7 +28,7 @@ or when checklist hooks are opted out. Workers still use their checklist guards.
 
 If status reports `missing` or `modified`, tell the owner which targets need
 attention. A `modified` result lists each affected script path and its reason
-(`edited`, `outdated`, or `missing script`). Known earlier releases are
+(`edited`, `outdated`, `missing script`, or `not executable`). Known earlier releases are
 `outdated`.
 Wait for the owner's explicit approval before running
 `python3 <skill dir>/scripts/install.py install <targets>`. Only one session

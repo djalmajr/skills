@@ -51,16 +51,16 @@ class InstallTest(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(self.home / ".config"),
                 "TMPDIR": self._tmp.name, "PATH": str(self.bin), **overrides}
 
-    def run_cli(self, *args):
+    def run_cli(self, *args, installer=INSTALL_PY):
         return subprocess.run(
-            [sys.executable, str(INSTALL_PY), *args],
+            [sys.executable, str(installer), *args],
             capture_output=True, text=True,
             env=self.fixture_env(),
             timeout=10,
         )
 
-    def run_install(self, *args, expected_exit=0):
-        proc = self.run_cli(*args)
+    def run_install(self, *args, expected_exit=0, installer=INSTALL_PY):
+        proc = self.run_cli(*args, installer=installer)
         self.assertEqual(proc.returncode, expected_exit, proc.stderr)
         try:
             return json.loads(proc.stdout)
