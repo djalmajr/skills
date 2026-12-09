@@ -25,7 +25,7 @@ GROK_EDIT_MATCHER = "search_replace|apply_patch|write|hashline_edit"
 CLAUDE_JSON = os.path.join(HOME, ".claude/settings.json")
 CLAUDE_STOP = os.path.join(HOME, ".claude/hooks/checklist-guard.py")
 CLAUDE_START = os.path.join(HOME, ".claude/hooks/checklist-start-guard.py")
-CLAUDE_CHECK = os.path.join(HOME, ".claude/hooks/checklist-hooks-check.py")
+CLAUDE_CHECK = os.path.join(HOME, ".claude/hooks/create-checklist-check.py")
 CLAUDE_STATUS = os.path.join(HOME, ".claude/hooks/checklist_status.py")
 CLAUDE_EDIT_MATCHER = "Edit|Write|NotebookEdit"
 

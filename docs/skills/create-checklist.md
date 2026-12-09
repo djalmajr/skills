@@ -1,7 +1,7 @@
-# Checklist hooks
+# Create checklist
 
 These hooks keep pending work in the harness's native checklist or a closing
-status table. See [the skill](../../skills/checklist-hooks/SKILL.md) for
+status table. See [the skill](../../skills/create-checklist/SKILL.md) for
 session startup and opt-out instructions.
 
 From the skill directory, run `python3 scripts/install.py status` to list
@@ -28,7 +28,7 @@ these settings are shared by every session on the machine.
 
 Install validates the selected JSON configuration files before copying any
 hooks. Each target saves its ownership record atomically under
-`.local/state/checklist-hooks/` after its edits complete. If an edit or
+`.local/state/create-checklist/` after its edits complete. If an edit or
 manifest write fails, the installer attempts to roll back that target's edits.
 
 The installer makes dated `.bak-checklist-*` copies before rewriting or
@@ -44,6 +44,6 @@ metacharacters.
 Run the package tests from the repository root:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s skills/checklist-hooks/tests -p 'test_*.py'
-bun test skills/checklist-hooks/tests/checklist/ts
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s skills/create-checklist/tests -p 'test_*.py'
+bun test skills/create-checklist/tests/checklist/ts
 ```

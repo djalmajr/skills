@@ -15,7 +15,7 @@ class ClaudeFixture(InstallTest):
         self.hooks = self.settings.parent / "hooks"
         self.stop = self.hooks / "checklist-guard.py"
         self.start = self.hooks / "checklist-start-guard.py"
-        self.check = self.hooks / "checklist-hooks-check.py"
+        self.check = self.hooks / "create-checklist-check.py"
         self.reader = self.hooks / "checklist_status.py"
 
     def expected_entry(self, path, matcher=None):

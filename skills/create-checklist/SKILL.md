@@ -1,9 +1,9 @@
 ---
-name: checklist-hooks
+name: create-checklist
 description: Check or manage the session hooks that keep pending work in an agent's native checklist or closing status table. Use at main-session startup or when the owner asks to install, troubleshoot, or opt out of the hooks.
 ---
 
-# Checklist hooks
+# Create checklist
 
 Claude Code, Codex, Grok and OpenCode use their native checklists through
 `TaskCreate`, `update_plan`, `todo_write` and `todowrite`, respectively. The
@@ -48,7 +48,7 @@ what is missing and defer installation.
 
 ## Improving this skill
 
-This skill is maintained at https://github.com/djalmajr/skills, in `skills/checklist-hooks/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+This skill is maintained at https://github.com/djalmajr/skills, in `skills/create-checklist/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
 
 - With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
 - Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.

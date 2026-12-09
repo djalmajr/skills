@@ -62,8 +62,8 @@ def main():
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
                 "additionalContext": (
-                    "Checklist hooks are missing for: " + ", ".join(missing) + ". "
-                    "Tell the owner and ask for approval before running the checklist-hooks "
+                    "Checklist guard hooks are missing for: " + ", ".join(missing) + ". "
+                    "Tell the owner and ask for approval before running the create-checklist "
                     "installer. Its settings files are shared by all sessions on this machine."
                 ),
             }

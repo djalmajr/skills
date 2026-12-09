@@ -24,13 +24,13 @@ from claude.checklist_status import (
 )
 
 STAGING = os.path.dirname(os.path.abspath(__file__))
-MANIFEST = os.path.join(HOME, ".local/state/checklist-hooks/manifest.json")
+MANIFEST = os.path.join(HOME, ".local/state/create-checklist/manifest.json")
 STAMP = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 
 FILES = {
     "claude": [("claude/checklist-guard.py", CLAUDE_STOP, True),
                ("claude/checklist-start-guard.py", CLAUDE_START, True),
-               ("claude/checklist-hooks-check.py", CLAUDE_CHECK, True),
+               ("claude/create-checklist-check.py", CLAUDE_CHECK, True),
                ("claude/checklist_status.py", CLAUDE_STATUS, False)],
     "codex": [("codex/checklist-guard-stop.py", CODEX_STOP, True),
               ("codex/checklist-guard-start.py", CODEX_START, True)],

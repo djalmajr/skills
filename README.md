@@ -100,7 +100,7 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 
 | Skill | Purpose |
 |---|---|
-| checklist-hooks | Install and check session checklist guards. See the [usage guide](docs/skills/checklist-hooks.md). |
+| create-checklist | Install and check session checklist guards. See the [usage guide](docs/skills/create-checklist.md). |
 
 The former `herdr-agents` skill moved to
 [djalmajr/herdr-soho](https://github.com/djalmajr/herdr-soho) and is now

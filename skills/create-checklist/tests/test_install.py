@@ -81,7 +81,7 @@ class InstallFreshTest(InstallTest):
         self.assertEqual(hooks["PreToolUse"][0]["matcher"], "apply_patch")
         self.assertEqual(hooks["PreToolUse"][0]["hooks"][0]["command"], str(self.codex_start))
         self.assertTrue(
-            (self.home / ".local/state/checklist-hooks/manifest.json").is_file())
+            (self.home / ".local/state/create-checklist/manifest.json").is_file())
 
     def test_install_agy(self):
         self.run_install("install", "agy")
@@ -223,7 +223,7 @@ class UninstallRestoreTest(InstallTest):
         seeded = {"hooks": {"Stop": [], "PreToolUse": [], "PostToolUse": []}}
         self.write_json(self.codex_json, seeded)
         self.run_install("install", "codex")
-        manifest_path = self.home / ".local/state/checklist-hooks/manifest.json"
+        manifest_path = self.home / ".local/state/create-checklist/manifest.json"
         manifest = self.read_json(manifest_path)
         manifest["codex"].pop("created_events", None)
         manifest["codex"].pop("hooks_key_created", None)
@@ -403,7 +403,7 @@ class InstallOwnershipTest(InstallTest):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         self.assertIn(str(self.codex_json), proc.stderr)
         self.assertFalse(self.codex_stop.exists())
-        self.assertFalse((self.home / ".local/state/checklist-hooks/manifest.json").exists())
+        self.assertFalse((self.home / ".local/state/create-checklist/manifest.json").exists())
         self.run_install("uninstall", "codex")
         self.assertFalse(self.codex_stop.exists())
 
@@ -413,7 +413,7 @@ class InstallOwnershipTest(InstallTest):
         proc = self.run_cli("install", "pi", "codex")
         self.assertEqual(proc.returncode, 1, proc.stderr)
         self.assertIn(str(self.codex_start), proc.stderr)
-        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        manifest = self.home / ".local/state/create-checklist/manifest.json"
         self.assertTrue(manifest.is_file(), "The completed pi target lost its manifest")
         self.assertEqual(set(self.read_json(manifest)), {"pi"})
         self.assertTrue(self.pi_ext.is_file())
@@ -425,7 +425,7 @@ class InstallOwnershipTest(InstallTest):
 
     def test_manifest_replace_failure_rolls_back_target(self):
         self.run_install("install", "pi")
-        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        manifest = self.home / ".local/state/create-checklist/manifest.json"
         before = manifest.read_bytes()
         script = """
 import os
