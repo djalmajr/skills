@@ -42,7 +42,14 @@ To upgrade the earlier checklist-hooks package, run the same install command.
 The installer recognizes recorded files whose bytes match a known release
 and updates them in place. Uninstall also recognizes those releases directly.
 Both operations list unresolved paths under `kept` and retain their ownership
-records. Legacy feedback files, registrations, and records stay with soho.
+records. Before removing, restoring or replacing a script, the installer checks
+the managed JSON files for remaining commands that name it directly or as a
+literal shell argument. An edited registration keeps its record and the script
+it references until the reference is removed and uninstall runs again. An
+upgrade can update scripts used only by their exact installer-owned entries.
+`kept_references` lists the configuration paths holding each script. An
+unreadable managed JSON file stops the operation before any edit. Legacy
+feedback files, registrations, and records stay with soho.
 
 The Codex and agy command format requires home paths with no spaces or shell
 metacharacters.

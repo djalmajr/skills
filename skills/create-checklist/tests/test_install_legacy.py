@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from shlex import quote
 
 from test_install import InstallTest, ROOT
 
@@ -222,6 +223,19 @@ class LegacyInstallerTest(InstallTest):
         self.assertEqual(self.read_json(config), expected)
         self.assertNotIn("added_entries", self.read_json(manifest)["codex"])
 
+    def test_edited_legacy_registrations_hold_script_and_inverse(self):
+        for target in ("codex", "grok", "agy"):
+            for edit in ("matcher", "timeout", "extra-hook"):
+                for upgrade in (False, True):
+                    with self.subTest(target=target, edit=edit, upgrade=upgrade):
+                        self.home = Path(self._tmp.name) / f"{target}-{edit}-{upgrade}"
+                        proc = subprocess.run(
+                            [sys.executable, str(self.packages[COMMITS[-1]] / "install.py"),
+                             "install", target], capture_output=True, text=True,
+                            env=self.fixture_env(), timeout=10)
+                        self.assertEqual(proc.returncode, 0, proc.stderr)
+                        self.exercise_edited_registration(target, edit, upgrade=upgrade)
+
     def test_conflicting_grok_config_keeps_inverse_until_retry(self):
         _paths, config, expected, manifest, prior, _feedback, _flags = self.seed(
             COMMITS[-1], "grok", "clean")
@@ -237,6 +251,42 @@ class LegacyInstallerTest(InstallTest):
         self.run_install("uninstall", "grok")
         self.assertEqual(self.read_json(config), expected)
         self.assertNotIn("grok", self.read_json(manifest))
+
+    def test_restored_legacy_registration_holds_script_until_removed(self):
+        for target, key in (("grok", "hooks"), ("agy", "checklist-table")):
+            with self.subTest(target=target):
+                self.home = Path(self._tmp.name) / target
+                script = self.home / FILES[target][0][0]
+                script.parent.mkdir(parents=True)
+                script.write_bytes(b"preexisting script\n")
+                config = self.home / CONFIGS[target]
+                original = {key: {"Other": [{"hooks": [
+                    {"type": "command", "command": f"python3 {quote(str(script))}"}]}]}}
+                self.write_json(config, original)
+                proc = subprocess.run(
+                    [sys.executable, str(self.packages[COMMITS[-1]] / "install.py"),
+                     "install", target], capture_output=True, text=True,
+                    env=self.fixture_env(), timeout=10)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                installed = script.read_bytes()
+                manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+                prior = self.read_json(manifest)[target]["files"][str(script)]
+                event = "Stop"
+                added = self.read_json(config)[key][event][0]
+                for _attempt in range(2):
+                    result = self.run_install("uninstall", target)[target]
+                    self.assertEqual(result["kept_references"][str(script)], [str(config)])
+                    self.assertEqual(self.read_json(config)[key], original[key])
+                    self.assertEqual(script.read_bytes(), installed)
+                    record = self.read_json(manifest)[target]
+                    self.assertEqual(record["files"][str(script)], prior)
+                    self.assertEqual(record["added_entries"][event], added)
+                data = self.read_json(config)
+                del data[key]
+                self.write_json(config, data)
+                self.run_install("uninstall", target)
+                self.assertEqual(script.read_bytes(), b"preexisting script\n")
+                self.assertNotIn(str(script), self.read_json(manifest).get(target, {}).get("files", {}))
 
     def test_grok_restores_non_json_replacement_backup(self):
         original = b"original non-JSON file\n"

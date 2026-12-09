@@ -8,6 +8,7 @@ import filecmp
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import stat
 import sys
@@ -53,6 +54,8 @@ EVENT_CONFIGS = {
     "grok": (GROK_JSON, "hooks", status.GROK_EVENTS, 15),
     "agy": (AGY_JSON, "checklist-table", status.AGY_EVENTS, 15),
 }
+CONFIG_PATHS = {name: config[0] for name, config in EVENT_CONFIGS.items()}
+CONFIG_PATHS["opencode"] = OC_JSON
 TOOLS = tuple(status.TARGETS)
 
 
@@ -172,16 +175,66 @@ def owns_file(rel, src, dest, entry):
             and stat.S_IMODE(os.stat(dest).st_mode) == entry["installed_mode"])
 
 
-def configure_files(action, edits, record, files, kept):
+def command_paths(command):
+    """Recognize a verbatim command and literal shell arguments."""
+    paths = {command}
+    if command == f"python3 {AGY_SCRIPT}":
+        paths.add(AGY_SCRIPT)
+    try:
+        words = shlex.shlex(command, posix=True, punctuation_chars=True)
+        words.whitespace_split = True
+        words.commenters = ""
+        paths.update(list(words))
+    except ValueError:
+        # No complete shell command can be parsed from an unterminated quote.
+        pass
+    return paths
+
+
+def registration_references(configs, ignored=()):
+    """Index command arguments across managed documents, including other events."""
+    references = {}
+    for path, data in configs.items():
+        nodes = [data]
+        while nodes:
+            node = nodes.pop()
+            if id(node) in ignored:
+                continue
+            if isinstance(node, list):
+                nodes.extend(node)
+            elif isinstance(node, dict):
+                command = node.get("command")
+                if isinstance(command, str):
+                    for argument in command_paths(command):
+                        references.setdefault(argument, set()).add(path)
+                nodes.extend(node.values())
+    # The Claude SessionStart hook imports the installed status reader.
+    if CLAUDE_CHECK in references:
+        references.setdefault(CLAUDE_STATUS, set()).update(references[CLAUDE_CHECK])
+    return references
+
+
+def keep_reference(dest, references, kept, kept_references):
+    paths = references.get(dest)
+    if paths:
+        kept.extend([dest, *sorted(paths)])
+        kept_references[dest] = sorted(paths)
+    return bool(paths)
+
+
+def configure_files(action, edits, record, files, kept, references, kept_references):
     recorded = record.setdefault("files", {})
     for rel, dest, executable in files:
         src = os.path.join(STAGING, rel)
         entry = recorded.get(dest)
+        exists = os.path.lexists(dest)
+        if action == "uninstall" and entry is not None and keep_reference(
+                dest, references, kept, kept_references):
+            continue
         if entry is not None and entry.get("preexisting"):
             if action == "uninstall":
                 del recorded[dest]
             continue
-        exists = os.path.lexists(dest)
         if exists and entry is not None and not owns_file(rel, src, dest, entry):
             kept.append(dest)
             continue
@@ -193,6 +246,8 @@ def configure_files(action, edits, record, files, kept):
                     recorded[dest] = {"preexisting": True}
                     continue
             else:
+                if exists and keep_reference(dest, references, kept, kept_references):
+                    continue
                 previous = edits.change(dest, lambda: copy_file(src, dest, executable))
                 if entry is None:
                     entry = recorded[dest] = {"preexisting": False, "preexisting_backup": previous}
@@ -267,6 +322,10 @@ def restore_legacy_config(edits, record, name, data, path, key):
         # The legacy installer could replace even invalid JSON. Restore its
         # bytes and permissions when there are no later entries to merge.
         edits.change(path, lambda: copy_file(previous, path))
+        try:
+            data.update(read_object(previous) or {})
+        except ValueError:
+            pass  # The restored bytes are not a readable registration document.
         return True, True
     original = read_object(previous)
     if original is None:
@@ -307,19 +366,39 @@ def release_event_config(record, name):
         record.pop("state_preexisting", None)
 
 
-def configure_event_hooks(action, edits, record, name, current, kept):
+def owned_entries(group, added, removed):
+    """Find at most one exact occurrence of each still-owned entry."""
+    for event, entry in added.items():
+        if event in removed:
+            continue
+        for index, candidate in enumerate(group.get(event, [])):
+            if candidate == entry:
+                yield event, index, candidate
+                break
+
+
+def configure_event_hooks(action, edits, record, name, current, configs, kept, kept_references,
+                          references):
     path, key, events, timeout = EVENT_CONFIGS[name]
     added = record["added_entries"] = read_event_entries(record, name, events, timeout)
     if current is None and action == "install":
         record["config_created"] = True
     data = current if current is not None else {}
+    configs[path] = data
     group = data.get(key, {})
     changed = False
     created = record.setdefault("created_events", [])
+    removed = set(record.pop("removed_entries", []))
+    scripts = {event: next(dest for _rel, dest, _executable in FILES[name]
+                           if dest in command_paths(command))
+               for event, command, _matcher in events}
     if action == "install":
         if key not in data:
             record["group_created"] = True
         for event, command, matcher in events:
+            if event in added and keep_reference(scripts[event], references, kept, kept_references):
+                kept.append(path)
+                continue
             if has_command(group.get(event), command, matcher):
                 continue
             if event not in group and event not in created:
@@ -327,40 +406,53 @@ def configure_event_hooks(action, edits, record, name, current, kept):
             entry = hook_entry(command, matcher, timeout)
             group.setdefault(event, []).append(entry)
             added[event] = entry
+            removed.discard(event)
             changed = True
         if changed:
             data[key] = group
     else:
-        for event, entry in list(added.items()):
-            entries = group.get(event, [])
-            if entry in entries:
-                entries.remove(entry)
-                if not entries and event in created:
-                    del group[event]
-                changed = True
-            else:
-                command = entry["hooks"][0]["command"]
-                if has_command(entries, command, entry.get("matcher")):
-                    continue
-            del added[event]
-        if changed and not group and record.get("group_created", record.get("hooks_key_created")):
+        for event, index, _entry in owned_entries(group, added, removed):
+            del group[event][index]
+            if not group[event] and event in created:
+                del group[event]
+            removed.add(event)
+            changed = True
+        if (key in data and not group
+                and record.get("group_created", record.get("hooks_key_created"))):
             del data[key]
+            changed = True
         restored, copied = False, False
-        if added:
-            kept.append(path)
-        else:
+        references = registration_references(configs)
+        if not any(scripts[event] in references for event in added):
             try:
                 restored, copied = restore_legacy_config(edits, record, name, data, path, key)
             except ValueError:
                 # Keep the inverse for a later retry without overwriting user edits.
                 kept.append(path)
+        if restored:
+            # A restored user entry can reference a script too. The inverse was
+            # applied once, so those entries can never be removed on a retry.
+            for field in ("key_state", "key_previous", "config_state", "config_preexisting_backup"):
+                record.pop(field, None)
+            removed.update(added)
+            references = registration_references(configs)
+        for event in list(added):
+            if keep_reference(scripts[event], references, kept, kept_references):
+                kept.append(path)
+            else:
+                del added[event]
+                removed.discard(event)
         if not copied and (changed or restored):
             update_config(edits, path, data, record)
         if path not in kept:
             release_event_config(record, name)
+        if removed:
+            record["removed_entries"] = sorted(removed)
         return restored
     if changed:
         update_config(edits, path, data, record)
+    if removed:
+        record["removed_entries"] = sorted(removed)
 
 
 def configure_opencode(action, edits, record, current, kept):
@@ -409,24 +501,36 @@ def target_checks(name):
     return status.TARGETS[name][1]()
 
 
-def change_target(action, name, manifest, current):
+def change_target(action, name, manifest, current, configs):
     if action == "install" and name == "soho-hooks" and not os.path.isdir(SOHO_HOOKS_DIR):
         return {"installed": False,
                 "missing": "~/.local/bin does not exist: create it and run install again"}
     edits = TargetEdits()
     kept = []
+    kept_references = {}
     record = manifest.setdefault(name, {})
     files = [SOHO_HOOKS_FILE] if name == "soho-hooks" else FILES[name]
     try:
         restored = False
+        references = {}
         if action == "install":
-            configure_files(action, edits, record, files, kept)
+            ignored = set()
+            if name in EVENT_CONFIGS:
+                _path, key, events, timeout = EVENT_CONFIGS[name]
+                added = record["added_entries"] = read_event_entries(record, name, events, timeout)
+                group = (current or {}).get(key, {})
+                ignored = {id(entry) for _, _, entry in
+                           owned_entries(group, added, record.get("removed_entries", []))}
+            references = registration_references(configs, ignored)
+            configure_files(action, edits, record, files, kept, references, kept_references)
         if name in EVENT_CONFIGS:
-            restored = configure_event_hooks(action, edits, record, name, current, kept)
+            restored = configure_event_hooks(
+                action, edits, record, name, current, configs, kept, kept_references, references)
         elif name == "opencode":
             configure_opencode(action, edits, record, current, kept)
         if action == "uninstall":
-            configure_files(action, edits, record, files, kept)
+            references = registration_references(configs)
+            configure_files(action, edits, record, files, kept, references, kept_references)
             if not record:
                 manifest.pop(name)
         try:
@@ -436,7 +540,9 @@ def change_target(action, name, manifest, current):
                 raise
             result = {"restored_config": str(exc)}
         if kept:
-            result["kept"] = kept
+            result["kept"] = list(dict.fromkeys(kept))
+        if kept_references:
+            result["kept_references"] = kept_references
         edits.ensure_parent(MANIFEST)
         write_json(MANIFEST, manifest)
     except BaseException:
@@ -461,14 +567,16 @@ def main(argv):
         return int(bool(status.missing(result)))
     try:
         manifest = read_object(MANIFEST) or {}
-        configs = {name: read_target_config(name) for name in names
-                   if action == "install" or name in manifest}
+        selected = {name: read_target_config(name) for name in names
+                    if action == "install" or name in manifest}
+        configs = {path: selected[name] if name in selected else read_object(path)
+                   for name, path in CONFIG_PATHS.items()} if selected else {}
         result = {}
         for name in names:
-            if name not in configs:
+            if name not in selected:
                 result[name] = "No manifest record: nothing removed"
                 continue
-            result[name] = change_target(action, name, manifest, configs[name])
+            result[name] = change_target(action, name, manifest, selected[name], configs)
     except (OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return 1

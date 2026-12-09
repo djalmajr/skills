@@ -8,9 +8,20 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from shlex import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL_PY = ROOT / "scripts" / "install.py"
+EVENTS = {
+    "claude": (".claude/settings.json", "hooks", "SessionStart",
+               ".claude/hooks/create-checklist-check.py", "claude/create-checklist-check.py"),
+    "codex": (".codex/hooks.json", "hooks", "PreToolUse",
+              ".codex/hooks/checklist-guard-start.py", "codex/checklist-guard-start.py"),
+    "grok": (".grok/hooks/checklist-guard.json", "hooks", "PreToolUse",
+             ".grok/hooks/checklist-guard-start.py", "grok/checklist-guard-start.py"),
+    "agy": (".gemini/config/hooks.json", "checklist-table", "Stop",
+            ".gemini/config/hooks/checklist-table-guard.py", "agy/checklist-table-guard.py"),
+}
 
 
 class InstallTest(unittest.TestCase):
@@ -64,6 +75,47 @@ class InstallTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(data, handle, ensure_ascii=False, indent=2)
+
+    def exercise_edited_registration(self, target, edit, upgrade=False):
+        config_rel, key, event, script_rel, source = EVENTS[target]
+        config, script = self.home / config_rel, self.home / script_rel
+        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        data = self.read_json(config)
+        entry, = data[key][event]
+        original = self.read_json(config)[key][event][0]
+        if edit == "matcher":
+            entry["matcher"] = "user matcher"
+        elif edit == "timeout":
+            entry["hooks"][0]["timeout"] = 99
+        else:
+            entry["hooks"].append({"type": "command", "command": "user command"})
+        self.write_json(config, data)
+        prior = self.read_json(manifest)[target]["files"][str(script)]
+        original_bytes = script.read_bytes()
+        if upgrade:
+            self.assertNotEqual(original_bytes, (ROOT / "scripts" / source).read_bytes())
+        for action in (["install"] if upgrade else []) + ["uninstall", "uninstall"]:
+            with self.subTest(action=action):
+                result = self.run_install(action, target)[target]
+                if action == "install":
+                    self.assertEqual(script.read_bytes(), original_bytes)
+                self.assertEqual(self.read_json(config)[key][event], [entry])
+                record = self.read_json(manifest)[target]
+                self.assertEqual(record.get("added_entries", {}).get(event), original)
+                self.assertIn(str(config), result["kept"])
+                self.assertIn(str(script), result["kept"])
+                self.assertEqual(script.read_bytes(), original_bytes)
+                self.assertEqual(record["files"][str(script)], prior)
+                if target == "claude":
+                    self.assertTrue((script.parent / "checklist_status.py").is_file())
+        data = self.read_json(config)
+        del data[key][event]
+        self.write_json(config, data)
+        self.run_install("uninstall", target)
+        self.assertFalse(script.exists())
+        record = self.read_json(manifest).get(target, {})
+        self.assertNotIn(str(script), record.get("files", {}))
+        self.assertNotIn(event, record.get("added_entries", {}))
 
 
 class InstallFreshTest(InstallTest):
@@ -301,6 +353,77 @@ class UninstallRestoreTest(InstallTest):
 
 
 class InstallOwnershipTest(InstallTest):
+    def test_edited_current_registrations_hold_script_and_inverse(self):
+        previous = Path(self._tmp.name) / "previous-bundle"
+        shutil.copytree(ROOT / "scripts", previous)
+        for _, _, _, _, source in EVENTS.values():
+            script = previous / source
+            script.write_bytes(script.read_bytes() + b"\n# Previous bundle fixture\n")
+        for target in EVENTS:
+            for edit in ("matcher", "timeout", "extra-hook"):
+                for upgrade in (False, True):
+                    with self.subTest(target=target, edit=edit, upgrade=upgrade):
+                        self.home = Path(self._tmp.name) / f"{target}-{edit}-{upgrade}"
+                        installer = previous / "install.py" if upgrade else INSTALL_PY
+                        proc = subprocess.run(
+                            [sys.executable, str(installer), "install", target],
+                            capture_output=True, text=True, env=self.fixture_env(), timeout=10)
+                        self.assertEqual(proc.returncode, 0, proc.stderr)
+                        self.exercise_edited_registration(target, edit, upgrade=upgrade)
+
+    def test_any_harness_can_hold_files_from_other_targets(self):
+        self.home = self.home.with_name("home with 'quotes'")
+        codex_stop = self.home / ".codex/hooks/checklist-guard-stop.py"
+        local_bin = self.home / ".local/bin"
+        scripts = {
+            **{target: self.home / event[3] for target, event in EVENTS.items()},
+            "pi": self.home / ".pi/agent/extensions/checklist-table.ts",
+            "opencode": self.home / ".config/opencode/plugins/checklist-guard.ts",
+            "soho-hooks": local_bin / "soho-hooks",
+        }
+        local_bin.mkdir(parents=True)
+        self.run_install("install")
+        settings = self.home / ".claude/settings.json"
+        data = self.read_json(settings)
+        args = " ".join(quote(str(path)) for path in scripts.values())
+        data["hooks"]["Other"] = [{"hooks": [
+            {"type": "command", "command": f"runner {args}"},
+            {"type": "command", "command": str(codex_stop) + ".other"},
+        ]}]
+        self.write_json(settings, data)
+        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        prior = self.read_json(manifest)
+        for _attempt in range(2):
+            result = self.run_install("uninstall")
+            for target, path in scripts.items():
+                self.assertTrue(path.is_file(), path)
+                self.assertIn(str(path), result[target]["kept"])
+                self.assertIn(str(settings), result[target]["kept"])
+                self.assertEqual(result[target]["kept_references"][str(path)], [str(settings)])
+                self.assertEqual(self.read_json(manifest)[target]["files"][str(path)],
+                                 prior[target]["files"][str(path)])
+            self.assertFalse(codex_stop.exists())
+            self.assertEqual(self.read_json(settings), {"hooks": {"Other": data["hooks"]["Other"]}})
+        settings.unlink()
+        self.run_install("uninstall")
+        self.assertTrue(all(not path.exists() for path in scripts.values()))
+        self.assertEqual(self.read_json(manifest), {})
+
+    def test_unreadable_reference_source_prevents_destructive_changes(self):
+        self.run_install("install", "pi")
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir()
+        settings.write_text("{bad")
+        before = {path: path.read_bytes() for path in self.home.rglob("*") if path.is_file()}
+        proc = self.run_cli("uninstall", "pi")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn(str(settings), proc.stderr)
+        self.assertEqual(
+            {path: path.read_bytes() for path in self.home.rglob("*") if path.is_file()}, before)
+        settings.unlink()
+        self.run_install("uninstall", "pi")
+        self.assertFalse(self.pi_ext.exists())
+
     def test_grok_merges_and_preserves_later_edits(self):
         seeded = {"hooks": {"Other": [{"command": "user"}], "Stop": []}, "user": True}
         self.write_json(self.grok_json, seeded)
@@ -352,8 +475,12 @@ class InstallOwnershipTest(InstallTest):
         different = {"matcher": "user", **stop}
         data["hooks"]["Stop"].extend([stop, different])
         self.write_json(settings, data)
+        for _attempt in range(2):
+            self.assertIn(str(settings), self.run_install("uninstall", "claude")["claude"]["kept"])
+            self.assertEqual(self.read_json(settings), {"hooks": {"Stop": [stop, different]}})
+        settings.unlink()
         self.run_install("uninstall", "claude")
-        self.assertEqual(self.read_json(settings), {"hooks": {"Stop": [stop, different]}})
+        self.assertFalse((self.home / ".claude/hooks/checklist-guard.py").exists())
 
     def test_uninstall_backs_up_before_deleting_created_config(self):
         self.run_install("install", "codex")
