@@ -28,7 +28,7 @@ these settings are shared by every session on the machine.
 
 Install validates the selected JSON configuration files before copying any
 hooks. Each target saves its ownership record atomically under
-`.local/state/create-checklist/` after its edits complete. If an edit or
+`.local/state/checklist-hooks/` after its edits complete. If an edit or
 manifest write fails, the installer attempts to roll back that target's edits.
 
 The installer makes dated `.bak-checklist-*` copies before rewriting or

@@ -24,7 +24,8 @@ from claude.checklist_status import (
 )
 
 STAGING = os.path.dirname(os.path.abspath(__file__))
-MANIFEST = os.path.join(HOME, ".local/state/create-checklist/manifest.json")
+# Kept under the earlier package name so existing installations stay owned.
+MANIFEST = os.path.join(HOME, ".local/state/checklist-hooks/manifest.json")
 STAMP = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 
 FILES = {
