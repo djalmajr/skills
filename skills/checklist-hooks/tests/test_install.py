@@ -40,13 +40,16 @@ class InstallTest(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(self.home / ".config"),
                 "TMPDIR": self._tmp.name, "PATH": str(self.bin), **overrides}
 
-    def run_install(self, *args, expected_exit=0):
-        proc = subprocess.run(
+    def run_cli(self, *args):
+        return subprocess.run(
             [sys.executable, str(INSTALL_PY), *args],
             capture_output=True, text=True,
             env=self.fixture_env(),
-            timeout=120,
+            timeout=10,
         )
+
+    def run_install(self, *args, expected_exit=0):
+        proc = self.run_cli(*args)
         self.assertEqual(proc.returncode, expected_exit, proc.stderr)
         try:
             return json.loads(proc.stdout)
@@ -117,7 +120,7 @@ class InstallFreshTest(InstallTest):
     def test_soho_hooks_install_uninstall(self):
         result = self.run_install("install", "soho-hooks")
         self.assertFalse(result["soho-hooks"]["installed"])
-        (self.soho_hooks_dir).mkdir()
+        self.soho_hooks_dir.mkdir(parents=True)
         result = self.run_install("install", "soho-hooks")
         self.assertTrue(result["soho-hooks"]["installed"])
         self.assertTrue(os.access(self.soho_hooks_bin, os.X_OK))
@@ -132,14 +135,15 @@ class InstallFreshTest(InstallTest):
         self.assertIn("checklist: on (default)", proc.stdout)
         self.run_install("uninstall", "soho-hooks")
         self.assertFalse(self.soho_hooks_bin.exists())
-        self.assertTrue(self.soho_hooks_dir.is_dir())  # o diretório não é nosso
+        self.assertTrue(self.soho_hooks_dir.is_dir())  # The installer does not own the directory.
 
     def test_status_empty_home_reports_absence_without_writing(self):
+        before = set(self.home.iterdir())
         result = self.run_install("status")
         self.assertEqual(set(result), {"claude", "codex", "grok", "pi", "agy",
                                        "opencode", "soho-hooks"})
         self.assertTrue(all(item == {"status": "harness absent"} for item in result.values()))
-        self.assertEqual(os.listdir(self.home), [])
+        self.assertEqual(set(self.home.iterdir()), before)
 
     def test_uninstall_without_install(self):
         result = self.run_install("uninstall", "codex")
@@ -294,6 +298,218 @@ class UninstallRestoreTest(InstallTest):
         self.assertEqual(self.codex_stop.read_text(encoding="utf-8"),
                          "original user script\n")
 
+
+
+class InstallOwnershipTest(InstallTest):
+    def test_grok_merges_and_preserves_later_edits(self):
+        seeded = {"hooks": {"Other": [{"command": "user"}], "Stop": []}, "user": True}
+        self.write_json(self.grok_json, seeded)
+        self.run_install("install", "grok")
+        installed = self.read_json(self.grok_json)
+        self.assertEqual(installed["hooks"]["Other"], seeded["hooks"]["Other"])
+        self.assertIs(installed["user"], True)
+        self.assertEqual(len(installed["hooks"]["Stop"]), 1)
+        self.assertEqual(len(installed["hooks"]["PreToolUse"]), 1)
+        self.assertEqual(self.run_install("status", "grok")["grok"]["status"], "installed")
+        seeded["hooks"]["Other"][0]["command"] = "later"
+        installed["hooks"]["Other"] = seeded["hooks"]["Other"]
+        self.write_json(self.grok_json, installed)
+        self.run_install("uninstall", "grok")
+        self.assertEqual(self.read_json(self.grok_json), seeded)
+
+    def test_grok_keeps_file_created_by_install_if_now_used(self):
+        self.run_install("install", "grok")
+        self.write_json(self.grok_json, {"hooks": {"Other": [{"command": "later"}]}})
+        self.run_install("uninstall", "grok")
+        self.assertEqual(self.read_json(self.grok_json),
+                         {"hooks": {"Other": [{"command": "later"}]}})
+
+    def test_claude_removes_one_exact_entry(self):
+        settings = self.home / ".claude/settings.json"
+        self.run_install("install", "claude")
+        data = self.read_json(settings)
+        stop = data["hooks"]["Stop"][0]
+        different = {"matcher": "user", **stop}
+        data["hooks"]["Stop"].extend([stop, different])
+        self.write_json(settings, data)
+        self.run_install("uninstall", "claude")
+        self.assertEqual(self.read_json(settings), {"hooks": {"Stop": [stop, different]}})
+
+    def test_uninstall_backs_up_before_deleting_created_config(self):
+        self.run_install("install", "codex")
+        original = self.codex_json.read_bytes()
+        self.run_install("uninstall", "codex")
+        self.assertFalse(self.codex_json.exists())
+        backup, = self.codex_json.parent.glob("hooks.json.bak-checklist-*")
+        self.assertEqual(backup.read_bytes(), original)
+
+    def test_install_preflights_all_json_before_any_write(self):
+        for target, path in (("claude", self.home / ".claude/settings.json"),
+                             ("codex", self.codex_json), ("grok", self.grok_json),
+                             ("agy", self.agy_json), ("opencode", self.oc_json)):
+            for content in (b"{bad", b"[]", b'{"user": NaN}', b'{"user": 1, "user": 2}'):
+                with self.subTest(target=target, content=content):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(content)
+                    before = set(self.home.rglob("*"))
+                    proc = self.run_cli("install", "pi", target)
+                    self.assertEqual(proc.returncode, 1, proc.stderr)
+                    self.assertIn(str(path), proc.stderr)
+                    self.assertNotIn("Traceback", proc.stderr)
+                    self.assertEqual(path.read_bytes(), content)
+                    self.assertEqual(set(self.home.rglob("*")), before)
+                    self.assertFalse(self.pi_ext.exists())
+                    path.unlink()
+
+    def test_wrong_config_shapes_refuse_before_any_write(self):
+        cases = [("codex", self.codex_json, {"hooks": {"Stop": [{}, None]}}),
+                 ("grok", self.grok_json, {"hooks": {"Stop": [{"hooks": [None]}]}}),
+                 ("agy", self.agy_json, {"checklist-table": []}),
+                 ("opencode", self.oc_json, {"experimental": []})]
+        for target, path, data in cases:
+            with self.subTest(target=target):
+                self.write_json(path, data)
+                before = set(self.home.rglob("*"))
+                proc = self.run_cli("install", "pi", target)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn(str(path), proc.stderr)
+                self.assertEqual(set(self.home.rglob("*")), before)
+                self.assertEqual(self.read_json(path), data)
+
+    def test_invalid_codex_json_leaves_nothing_to_uninstall(self):
+        self.codex_json.parent.mkdir()
+        self.codex_json.write_text("{bad")
+        proc = self.run_cli("install", "codex")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn(str(self.codex_json), proc.stderr)
+        self.assertFalse(self.codex_stop.exists())
+        self.assertFalse((self.home / ".local/state/checklist-hooks/manifest.json").exists())
+        self.run_install("uninstall", "codex")
+        self.assertFalse(self.codex_stop.exists())
+
+    def test_failure_in_second_target_keeps_first_uninstallable(self):
+        self.codex_start.parent.mkdir(parents=True)
+        self.codex_start.mkdir()  # The second Codex script cannot replace a directory.
+        proc = self.run_cli("install", "pi", "codex")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn(str(self.codex_start), proc.stderr)
+        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        self.assertTrue(manifest.is_file(), "The completed pi target lost its manifest")
+        self.assertEqual(set(self.read_json(manifest)), {"pi"})
+        self.assertTrue(self.pi_ext.is_file())
+        self.assertFalse(self.codex_stop.exists())
+        self.assertTrue(self.codex_start.is_dir())
+        self.assertFalse(self.codex_json.exists())
+        self.run_install("uninstall", "pi")
+        self.assertFalse(self.pi_ext.exists())
+
+    def test_manifest_replace_failure_rolls_back_target(self):
+        self.run_install("install", "pi")
+        manifest = self.home / ".local/state/checklist-hooks/manifest.json"
+        before = manifest.read_bytes()
+        script = """
+import os
+import runpy
+import sys
+
+install = sys.argv[1]
+sys.path.insert(0, os.path.dirname(install))
+sys.argv = [install, "install", "codex"]
+replace = os.replace
+
+def fail_manifest_replace(source, destination):
+    if os.path.basename(destination) == "manifest.json":
+        raise OSError("fixture: manifest replacement refused")
+    replace(source, destination)
+
+os.replace = fail_manifest_replace
+runpy.run_path(install, run_name="__main__")
+"""
+        proc = subprocess.run([sys.executable, "-c", script, str(INSTALL_PY)],
+                              capture_output=True, text=True, env=self.fixture_env(), timeout=10)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("fixture: manifest replacement refused", proc.stderr)
+        self.assertEqual(manifest.read_bytes(), before)
+        self.assertFalse(self.codex_stop.exists())
+        self.assertFalse(self.codex_start.exists())
+        self.assertFalse(self.codex_json.exists())
+        self.assertFalse(self.codex_json.parent.exists())
+        self.assertTrue(self.pi_ext.is_file())
+        self.assertEqual(list(manifest.parent.iterdir()), [manifest])
+        self.run_install("uninstall", "pi")
+        self.assertFalse(self.pi_ext.exists())
+
+    def test_failed_target_restores_a_replaced_script(self):
+        self.codex_start.parent.mkdir(parents=True)
+        self.codex_stop.write_text("original")
+        self.codex_start.mkdir()
+        proc = self.run_cli("install", "codex")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertEqual(self.codex_stop.read_text(), "original")
+        self.codex_start.rmdir()
+        self.run_install("install", "codex")
+        self.run_install("uninstall", "codex")
+        self.assertEqual(self.codex_stop.read_text(), "original")
+
+    def test_uninstall_preserves_replaced_script_edited_after_install(self):
+        self.codex_stop.parent.mkdir(parents=True)
+        self.codex_stop.write_text("original")
+        self.run_install("install", "codex")
+        self.codex_stop.write_text("later edit")
+        self.run_install("uninstall", "codex")
+        self.assertEqual(self.codex_stop.read_text(), "later edit")
+
+    def test_reinstall_preserves_edited_script(self):
+        self.codex_stop.parent.mkdir(parents=True)
+        self.run_install("install", "codex")
+        self.codex_stop.write_text("later edit")
+        self.run_install("install", "codex")
+        self.assertEqual(self.codex_stop.read_text(), "later edit")
+
+    def test_agy_merges_shared_group_and_keeps_runtime_state(self):
+        user_stop = {"hooks": [{"command": "user-stop"}]}
+        seeded = {"checklist-table": {"Stop": [user_stop], "Other": []}}
+        self.write_json(self.agy_json, seeded)
+        self.run_install("install", "agy")
+        data = self.read_json(self.agy_json)
+        self.assertEqual(data["checklist-table"]["Stop"][0], user_stop)
+        self.assertEqual(len(data["checklist-table"]["Stop"]), 2)
+        self.assertEqual(self.run_install("status", "agy")["agy"]["status"], "installed")
+        data["checklist-table"]["Other"].append(user_stop)
+        self.write_json(self.agy_json, data)
+        state = self.agy_script.parent / ".checklist-state/user-data"
+        state.parent.mkdir()
+        state.write_text("keep")
+        self.run_install("uninstall", "agy")
+        seeded["checklist-table"]["Other"].append(user_stop)
+        self.assertEqual(self.read_json(self.agy_json), seeded)
+        self.assertTrue(state.is_file(), "Uninstall removed user data from the state directory")
+        self.assertEqual(state.read_text(), "keep")
+
+    def test_opencode_preserves_edits_to_todo_and_other_keys(self):
+        self.write_json(self.oc_json, {"experimental": {"todo": False}})
+        self.run_install("install", "opencode")
+        updated = {"experimental": {"todo": "later", "other": True}, "theme": "later"}
+        self.write_json(self.oc_json, updated)
+        self.run_install("uninstall", "opencode")
+        self.assertEqual(self.read_json(self.oc_json), updated)
+
+    def test_opencode_preexisting_true_is_not_claimed(self):
+        self.write_json(self.oc_json, {"experimental": {"todo": True}})
+        self.run_install("install", "opencode")
+        data = {"theme": "later"}
+        self.write_json(self.oc_json, data)
+        self.run_install("install", "opencode")
+        self.assertEqual(self.read_json(self.oc_json), data)
+        self.run_install("uninstall", "opencode")
+        self.assertEqual(self.read_json(self.oc_json), data)
+
+    def test_opencode_reinstall_does_not_overwrite_later_edit(self):
+        self.run_install("install", "opencode")
+        updated = {"experimental": {"todo": False, "other": True}}
+        self.write_json(self.oc_json, updated)
+        self.run_install("install", "opencode")
+        self.assertEqual(self.read_json(self.oc_json), updated)
 
 
 if __name__ == "__main__":

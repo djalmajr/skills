@@ -31,6 +31,8 @@ CLAUDE_EDIT_MATCHER = "Edit|Write|NotebookEdit"
 
 
 CODEX_EVENTS = (("Stop", CODEX_STOP, ""), ("PreToolUse", CODEX_START, "apply_patch"))
+GROK_EVENTS = (("Stop", GROK_STOP, None), ("PreToolUse", GROK_START, GROK_EDIT_MATCHER))
+AGY_EVENTS = (("Stop", f"python3 {AGY_SCRIPT}", ""),)
 CLAUDE_EVENTS = (
     ("Stop", quote(CLAUDE_STOP), None),
     ("PreToolUse", quote(CLAUDE_START), CLAUDE_EDIT_MATCHER),
@@ -51,6 +53,57 @@ def read_json_or_empty(path):
         return {}
 
 
+def config_error(path, message):
+    return ValueError(f"{path}: {message}")
+
+
+def reject_json_constant(value):
+    raise ValueError(f"Unexpected constant {value}")
+
+
+def unique_json_keys(pairs):
+    data = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError(f"Duplicate key {key!r}")
+        data[key] = value
+    return data
+
+
+def read_object(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle, parse_constant=reject_json_constant,
+                             object_pairs_hook=unique_json_keys)
+    except FileNotFoundError:
+        return None
+    except ValueError as exc:
+        raise config_error(path, f"Invalid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise config_error(path, "Expected a JSON object")
+    return data
+
+
+def read_event_config(path, key, events):
+    data = read_object(path)
+    if data is None:
+        return None
+    group = data.get(key, {})
+    if not isinstance(group, dict):
+        raise config_error(path, f"Expected an object at {key}")
+    for event, _command, _matcher in events:
+        entries = group.get(event, [])
+        if not isinstance(entries, list):
+            raise config_error(path, f"Expected an array at {key}.{event}")
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise config_error(path, f"Expected an object in {key}.{event}")
+            hooks = entry.get("hooks", [])
+            if not isinstance(hooks, list) or any(not isinstance(hook, dict) for hook in hooks):
+                raise config_error(path, f"Invalid hooks in {key}.{event}")
+    return data
+
+
 def hook_entry(command, matcher=None, timeout=15):
     entry = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
     if matcher is not None:
@@ -66,32 +119,32 @@ def has_command(entries, command):
     return False
 
 
-GROK_CONFIG = {"hooks": {"Stop": [hook_entry(GROK_STOP)],
-                         "PreToolUse": [hook_entry(GROK_START, GROK_EDIT_MATCHER)]}}
-AGY_CONFIG = {"Stop": [hook_entry(f"python3 {AGY_SCRIPT}", "")]}
+AGY_CONFIG = {event: [hook_entry(command, matcher)] for event, command, matcher in AGY_EVENTS}
 
 
-def event_checks(path, events):
-    hooks = read_json_or_empty(path).get("hooks", {})
+def event_checks(hooks, events):
     return {event: has_command(hooks.get(event), command)
             for event, command, _matcher in events}
 
 
 def claude_checks():
-    return {**event_checks(CLAUDE_JSON, CLAUDE_EVENTS),
+    hooks = read_json_or_empty(CLAUDE_JSON).get("hooks", {})
+    return {**event_checks(hooks, CLAUDE_EVENTS),
             "scripts": all(os.path.isfile(path) and os.access(path, os.X_OK)
                            for path in (CLAUDE_STOP, CLAUDE_START, CLAUDE_CHECK)),
             "status_reader": os.path.isfile(CLAUDE_STATUS)}
 
 
 def codex_checks():
-    events = event_checks(CODEX_JSON, CODEX_EVENTS)
+    hooks = read_json_or_empty(CODEX_JSON).get("hooks", {})
+    events = event_checks(hooks, CODEX_EVENTS)
     return {"stop": events["Stop"], "pre_tool_use": events["PreToolUse"],
             "scripts": all(os.path.isfile(path) for path in (CODEX_STOP, CODEX_START))}
 
 
 def grok_checks():
-    return {"config": read_json_or_empty(GROK_JSON) == GROK_CONFIG,
+    data = read_event_config(GROK_JSON, "hooks", GROK_EVENTS) or {}
+    return {"config": all(event_checks(data.get("hooks", {}), GROK_EVENTS).values()),
             "scripts": all(os.path.isfile(path) for path in (GROK_STOP, GROK_START))}
 
 
@@ -100,7 +153,8 @@ def pi_checks():
 
 
 def agy_checks():
-    return {"config": read_json_or_empty(AGY_JSON).get("checklist-table") == AGY_CONFIG,
+    data = read_event_config(AGY_JSON, "checklist-table", AGY_EVENTS) or {}
+    return {"config": all(event_checks(data.get("checklist-table", {}), AGY_EVENTS).values()),
             "script": os.path.isfile(AGY_SCRIPT)}
 
 

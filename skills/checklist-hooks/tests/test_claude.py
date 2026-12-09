@@ -118,6 +118,39 @@ class SessionStartTest(ClaudeFixture):
         self.assertTrue(all(item["status"] == "installed" for item in result.values()))
         self.assertEqual(self.invoke(), "")
 
+    def test_merged_grok_and_agy_are_installed_and_session_start_is_silent(self):
+        other = {"hooks": [{"type": "command", "command": "user-hook"}]}
+        targets = (("grok", self.home / ".grok/hooks/checklist-guard.json",
+                    "hooks", ("Stop", "PreToolUse")),
+                   ("agy", self.home / ".gemini/config/hooks.json",
+                    "checklist-table", ("Stop",)))
+        for _, path, key, events in targets:
+            self.write_json(path, {key: {event: [other] for event in (*events, "Other")}})
+
+        self.run_install("install", "claude", "grok", "agy")
+        result = self.run_install("status", "grok", "agy")
+        for target, path, key, events in targets:
+            self.assertEqual(result[target]["status"], "installed")
+            hooks = self.read_json(path)[key]
+            self.assertEqual(hooks["Other"], [other])
+            for event in events:
+                self.assertEqual(len(hooks[event]), 2)
+                self.assertEqual(hooks[event][0], other)
+        self.assertEqual(self.invoke(), "")
+
+        for target, path, key, events in targets:
+            merged = self.read_json(path)
+            for event in events:
+                with self.subTest(target=target, missing_event=event):
+                    self.write_json(path, {key: {**merged[key], event: [other]}})
+                    try:
+                        result = self.run_install("status", "grok", "agy", expected_exit=1)
+                        self.assertEqual(result[target]["status"], "missing")
+                        message = json.loads(self.invoke())["hookSpecificOutput"]
+                        self.assertIn(f"missing for: {target}.", message["additionalContext"])
+                    finally:
+                        self.write_json(path, merged)
+
     def test_worker_is_silent_even_with_empty_value(self):
         self.missing_codex()
         for value in ("worker", ""):

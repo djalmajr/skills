@@ -26,12 +26,20 @@ these settings are shared by every session on the machine.
 | `opencode` | `.config/opencode/opencode.json` and `.config/opencode/plugins/`. Enables `experimental.todo`. |
 | `soho-hooks` | `.local/bin/soho-hooks`. Installation requires an existing `.local/bin/`. |
 
-The installer keeps its ownership manifest under
-`.local/state/checklist-hooks/` and makes dated `.bak-checklist-*` backups
-before rewriting existing shared config files. Uninstall uses the manifest to
-remove the installed entries and restore replaced files. The port retains the
-existing Codex and agy command format, which requires home paths with no
-spaces or shell metacharacters.
+Install validates the selected JSON configuration files before copying any
+hooks. Each target saves its ownership record atomically under
+`.local/state/checklist-hooks/` after its edits complete. If an edit or
+manifest write fails, the installer attempts to roll back that target's edits.
+
+The installer makes dated `.bak-checklist-*` copies before rewriting or
+deleting existing settings files or hook scripts. Uninstall removes one exact match per recorded hook
+entry and preserves other entries. It deletes installer-created settings
+files only when empty. It reverts OpenCode's prior `experimental.todo`
+value only while that setting still has the installed value. It restores a
+replaced hook script only while the installed copy is unchanged.
+
+The Codex and agy command format requires home paths with no spaces or shell
+metacharacters.
 
 Run the package tests from the repository root:
 
