@@ -6,9 +6,22 @@ session startup and opt-out instructions.
 
 From the skill directory, run `python3 scripts/install.py status` to list
 all targets. Status uses the target's configuration footprint under the
-current user's home. It exits 1 if a present target is missing hooks and 0
-if every present target has its hooks. A target with no configuration
-footprint is reported as `harness absent`.
+current user's home. It exits 1 if any target is `missing` or `modified`,
+and 0 otherwise.
+
+| Status | Meaning |
+|---|---|
+| `installed` | The required registration or discovery file is present, the guard scripts match the bundle, and any required setting is enabled. |
+| `modified` | The registration or discovery file is present, and at least one script needs attention. Each entry in `issues` has a `path` and `reason`. |
+| `missing` | A present target lacks a required registration, discovery file, or setting. |
+| `harness absent` | The target has no configuration footprint. |
+
+Script reasons are `edited` for unrecognized bytes, `outdated` for bytes
+matching a known earlier release, and `missing script` for an unavailable
+script whose registration remains. Claude SessionStart reports missing and
+modified targets in one notice. It compares scripts with the bundle snapshot
+from the last Claude hook install, so include `claude` when upgrading to
+refresh that snapshot.
 
 Install or uninstall selected targets with
 `python3 scripts/install.py install <targets>` or

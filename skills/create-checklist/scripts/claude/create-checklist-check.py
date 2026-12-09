@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report missing checklist hooks as Claude Code SessionStart context."""
+"""Report missing or modified checklist hooks as Claude Code SessionStart context."""
 import json
 import os
 import re
@@ -53,16 +53,21 @@ def main():
         sys.dont_write_bytecode = True
         import checklist_status
 
-        missing = checklist_status.missing(
-            checklist_status.report(checklist_status.TARGETS, strict=True)
+        result = checklist_status.report(
+            checklist_status.TARGETS, checklist_status.BUNDLED_FINGERPRINTS, strict=True
         )
-        if not missing:
+        notices = []
+        for value in ("missing", "modified"):
+            targets = checklist_status.targets_with_status(result, value)
+            if targets:
+                notices.append(f"Checklist guard hooks are {value} for: {', '.join(targets)}.")
+        if not notices:
             return
         print(json.dumps({
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
                 "additionalContext": (
-                    "Checklist guard hooks are missing for: " + ", ".join(missing) + ". "
+                    " ".join(notices) + " "
                     "Tell the owner and ask for approval before running the create-checklist "
                     "installer. Its settings files are shared by all sessions on this machine."
                 ),

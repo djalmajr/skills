@@ -26,7 +26,10 @@ can run the same read-only check through its installed SessionStart hook.
 Skip the startup check when `SOHO_AGENT` is present, including an empty value,
 or when checklist hooks are opted out. Workers still use their checklist guards.
 
-If status reports missing hooks, tell the owner which targets need attention.
+If status reports `missing` or `modified`, tell the owner which targets need
+attention. A `modified` result lists each affected script path and its reason
+(`edited`, `outdated`, or `missing script`). Known earlier releases are
+`outdated`.
 Wait for the owner's explicit approval before running
 `python3 <skill dir>/scripts/install.py install <targets>`. Only one session
 per machine may edit the shared settings at a time. Use

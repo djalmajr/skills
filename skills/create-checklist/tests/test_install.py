@@ -440,6 +440,64 @@ class InstallOwnershipTest(InstallTest):
                 self.assertEqual(self.read_json(other)["hooks"]["Stop"],
                                  reference["hooks"]["Stop"])
 
+    def test_matching_user_registration_is_modified_and_preserved(self):
+        for target, (config_rel, _key, _event, script_rel, _source) in EVENTS.items():
+            with self.subTest(target=target), tempfile.TemporaryDirectory(dir=self._tmp.name) as home:
+                self.home = Path(home)
+                self.run_install("install", target)
+                self.assertEqual(self.run_install("status", target)[target]["status"], "installed")
+                (self.home / ".local/state/checklist-hooks/manifest.json").unlink()
+                script = self.home / script_rel
+                user_bytes = b"#!/bin/sh\necho user\n"
+                script.write_bytes(user_bytes)
+                other = self.home / (".codex/hooks.json" if target == "claude"
+                                     else ".claude/settings.json")
+                reference = {"hooks": {"Stop": [{"hooks": [{"command": str(script)}]}]}}
+                self.write_json(other, reference)
+                config = self.home / config_rel
+                original_config = config.read_bytes()
+
+                install = self.run_install("install", target)[target]
+                result = self.run_install("status", target, expected_exit=1)[target]
+                expected = [{"path": str(script), "reason": "edited"}]
+                self.assertEqual(result["status"], "modified")
+                self.assertEqual(result["issues"], expected)
+                self.assertEqual(install["status"], "modified")
+                self.assertEqual(install["issues"], expected)
+                self.run_install("uninstall", target)
+                self.assertEqual(script.read_bytes(), user_bytes)
+                self.assertEqual(config.read_bytes(), original_config)
+                self.assertEqual(self.read_json(other), reference)
+
+    def test_status_lists_all_changed_or_deleted_registered_scripts(self):
+        self.run_install("install", "codex")
+        self.codex_stop.unlink()
+        self.codex_start.write_bytes(b"#!/bin/sh\necho edited\n")
+
+        result = self.run_install("status", "codex", expected_exit=1)["codex"]
+        self.assertEqual(result["status"], "modified")
+        self.assertEqual(result["issues"], [
+            {"path": str(self.codex_stop), "reason": "missing script"},
+            {"path": str(self.codex_start), "reason": "edited"},
+        ])
+
+    def test_status_checks_discovered_guard_files(self):
+        self.soho_hooks_dir.mkdir(parents=True)
+        for target, script in (("opencode", self.oc_plugin), ("pi", self.pi_ext),
+                               ("soho-hooks", self.soho_hooks_bin)):
+            with self.subTest(target=target):
+                self.run_install("install", target)
+                self.assertEqual(self.run_install("status", target)[target]["status"], "installed")
+                script.write_bytes(b"// user edit\n")
+                result = self.run_install("status", target, expected_exit=1)[target]
+                self.assertEqual(result["status"], "modified")
+                self.assertEqual(result["issues"], [{"path": str(script), "reason": "edited"}])
+                self.run_install("install", target)
+                self.assertEqual(script.read_bytes(), b"// user edit\n")
+                script.unlink()
+                self.assertEqual(self.run_install("status", target, expected_exit=1)[target]["status"],
+                                 "missing")
+
     def test_unreadable_reference_source_prevents_destructive_changes(self):
         self.run_install("install", "pi")
         settings = self.home / ".claude/settings.json"

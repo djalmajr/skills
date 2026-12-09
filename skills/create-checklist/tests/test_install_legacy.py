@@ -202,6 +202,20 @@ class LegacyInstallerTest(InstallTest):
                           "preexisting, backed-up"
                           + (", later-config" if target in {"grok", "agy"} else ""), flush=True)
 
+    def test_status_reports_outdated_guards_until_upgrade(self):
+        paths, *_ = self.seed(COMMITS[-1], "codex", "clean")
+        result = self.run_install("status", "codex", expected_exit=1)["codex"]
+        expected = [{"path": str(path), "reason": "outdated"} for path, source in paths
+                    if path.read_bytes() != (ROOT / "scripts" / source).read_bytes()]
+        self.assertTrue(expected, "The legacy fixture needs at least one outdated guard")
+        self.assertEqual(result["status"], "modified")
+        self.assertEqual(result["issues"], expected)
+
+        self.run_install("install", "codex")
+        upgraded = self.run_install("status", "codex")["codex"]
+        self.assertEqual(upgraded["status"], "installed")
+        self.assertNotIn("issues", upgraded)
+
     def test_edited_config_entry_is_kept_until_resolved(self):
         _paths, config, expected, manifest, prior, _feedback, _flags = self.seed(
             COMMITS[-1], "codex", "clean")

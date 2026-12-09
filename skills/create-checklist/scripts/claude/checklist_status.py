@@ -1,6 +1,8 @@
 """Read-only checklist hook inventory shared by the CLI and Claude SessionStart."""
+import hashlib
 import json
 import os
+import stat
 from shlex import quote
 
 HOME = os.path.expanduser("~")
@@ -28,6 +30,21 @@ CLAUDE_START = os.path.join(HOME, ".claude/hooks/checklist-start-guard.py")
 CLAUDE_CHECK = os.path.join(HOME, ".claude/hooks/create-checklist-check.py")
 CLAUDE_STATUS = os.path.join(HOME, ".claude/hooks/checklist_status.py")
 CLAUDE_EDIT_MATCHER = "Edit|Write|NotebookEdit"
+
+FILES = {
+    "claude": (("claude/checklist-guard.py", CLAUDE_STOP, True),
+               ("claude/checklist-start-guard.py", CLAUDE_START, True),
+               ("claude/create-checklist-check.py", CLAUDE_CHECK, True),
+               ("claude/checklist_status.py", CLAUDE_STATUS, False)),
+    "codex": (("codex/checklist-guard-stop.py", CODEX_STOP, True),
+              ("codex/checklist-guard-start.py", CODEX_START, True)),
+    "grok": (("grok/checklist-guard-stop.py", GROK_STOP, True),
+             ("grok/checklist-guard-start.py", GROK_START, True)),
+    "pi": (("pi/checklist-table.ts", PI_EXT, False),),
+    "agy": (("agy/checklist-table-guard.py", AGY_SCRIPT, True),),
+    "opencode": (("opencode/checklist-guard.ts", OC_PLUGIN, False),),
+    "soho-hooks": (("soho-hooks", SOHO_HOOKS_BIN, True),),
+}
 
 
 CODEX_EVENTS = (("Stop", CODEX_STOP, ""), ("PreToolUse", CODEX_START, "apply_patch"))
@@ -185,7 +202,60 @@ TARGETS = {
 }
 
 
-def report(names, *, strict=False):
+def digest(path, suffix=b""):
+    with open(path, "rb") as handle:
+        sha = hashlib.sha256(handle.read())
+    sha.update(suffix)
+    return sha.hexdigest()
+
+
+def script_issue(name, path, fingerprints, source):
+    try:
+        mode = os.stat(path).st_mode
+        if not stat.S_ISREG(mode):
+            return "missing script"
+        # This module is a dependency, not an event command. Its installed
+        # copy contains the fingerprint snapshot and cannot fingerprint itself.
+        if path == CLAUDE_STATUS:
+            return None
+        actual = digest(path)
+    except FileNotFoundError:
+        return "missing script"
+    current, earlier = fingerprints[source]
+    if actual != current:
+        return "outdated" if actual in earlier else "edited"
+    if name in ("claude", "soho-hooks") and not os.access(path, os.X_OK):
+        return "missing script"
+    return None
+
+
+def target_status(name, checks, fingerprints):
+    if name == "claude":
+        registered = all(checks[event] for event, _, _ in CLAUDE_EVENTS)
+    elif name == "codex":
+        registered = checks["stop"] and checks["pre_tool_use"]
+    elif name in ("grok", "agy"):
+        registered = checks["config"]
+    elif name == "opencode":
+        registered = checks["plugin"]
+    elif name == "pi":
+        registered = checks["extension"]
+    else:
+        registered = os.path.isfile(SOHO_HOOKS_BIN)
+
+    if not registered:
+        return {"status": "missing", **checks}
+    issues = []
+    for source, path, _ in FILES[name]:
+        reason = script_issue(name, path, fingerprints, source)
+        if reason:
+            issues.append({"path": path, "reason": reason})
+    if issues:
+        return {"status": "modified", "issues": issues, **checks}
+    return {"status": "installed" if all(checks.values()) else "missing", **checks}
+
+
+def report(names, fingerprints, *, strict=False):
     result = {}
     for name in names:
         footprint, check = TARGETS[name]
@@ -195,15 +265,14 @@ def report(names, *, strict=False):
             except FileNotFoundError:
                 result[name] = {"status": "harness absent"}
                 continue
-            checks = check()
+            result[name] = target_status(name, check(), fingerprints)
         except (OSError, ValueError, AttributeError, TypeError):
             if strict:
                 raise
             result[name] = {"status": "missing", "error": "Could not read hook configuration"}
             continue
-        result[name] = {"status": "installed" if all(checks.values()) else "missing", **checks}
     return result
 
 
-def missing(result):
-    return [name for name, info in result.items() if info["status"] == "missing"]
+def targets_with_status(result, value):
+    return [name for name, info in result.items() if info["status"] == value]

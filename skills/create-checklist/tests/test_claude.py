@@ -118,6 +118,25 @@ class SessionStartTest(ClaudeFixture):
         self.assertTrue(all(item["status"] == "installed" for item in result.values()))
         self.assertEqual(self.invoke(), "")
 
+    def test_session_start_reports_modified_and_missing_in_one_owner_notice(self):
+        self.run_install("install", "claude", "grok")
+        (self.home / ".codex").mkdir()
+        (self.home / ".grok/hooks/checklist-guard-start.py").write_text("# user edit\n")
+        output = json.loads(self.invoke())["hookSpecificOutput"]
+        self.assertEqual(output["hookEventName"], "SessionStart")
+        notice = output["additionalContext"]
+        self.assertIn("missing for: codex.", notice)
+        self.assertIn("modified for: grok.", notice)
+        self.assertIn("ask for approval before", notice)
+        self.assertNotIn("claude", notice)
+        for value in ("worker", ""):
+            with self.subTest(worker=value):
+                self.assertEqual(self.invoke(SOHO_AGENT=value), "")
+        self.assertEqual(self.invoke(SOHO_HOOKS_OFF="checklist"), "")
+        (self.home / ".codex").rmdir()
+        self.assertIn("modified for: grok.",
+                      json.loads(self.invoke())["hookSpecificOutput"]["additionalContext"])
+
     def test_merged_grok_and_agy_are_installed_and_session_start_is_silent(self):
         other = {"hooks": [{"type": "command", "command": "user-hook"}]}
         targets = (("grok", self.home / ".grok/hooks/checklist-guard.json",

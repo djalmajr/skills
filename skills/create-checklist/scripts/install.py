@@ -4,8 +4,6 @@
 Usage: install.py install|uninstall|status [target ...]  (default: all)
 """
 import datetime
-import filecmp
-import hashlib
 import json
 import os
 import shlex
@@ -19,33 +17,15 @@ from claude import checklist_status as status
 from legacy_digests import LEGACY_DIGESTS
 
 from claude.checklist_status import (
-    AGY_JSON, AGY_SCRIPT, CLAUDE_CHECK, CLAUDE_JSON, CLAUDE_START,
-    CLAUDE_STATUS, CLAUDE_STOP, CODEX_JSON, CODEX_START, CODEX_STOP, GROK_JSON,
-    GROK_START, GROK_STOP, HOME, OC_JSON, OC_PLUGIN, PI_EXT, SOHO_HOOKS_BIN,
-    SOHO_HOOKS_DIR, config_error, has_command, hook_entry, read_event_config, read_object,
+    AGY_JSON, AGY_SCRIPT, CLAUDE_CHECK, CLAUDE_JSON, CLAUDE_STATUS, CODEX_JSON, FILES, GROK_JSON,
+    HOME, OC_JSON, SOHO_HOOKS_DIR, config_error, digest, has_command, hook_entry,
+    read_event_config, read_object,
 )
 
 STAGING = os.path.dirname(os.path.abspath(__file__))
 # Kept under the earlier package name so existing installations stay owned.
 MANIFEST = os.path.join(HOME, ".local/state/checklist-hooks/manifest.json")
 STAMP = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-
-FILES = {
-    "claude": [("claude/checklist-guard.py", CLAUDE_STOP, True),
-               ("claude/checklist-start-guard.py", CLAUDE_START, True),
-               ("claude/create-checklist-check.py", CLAUDE_CHECK, True),
-               ("claude/checklist_status.py", CLAUDE_STATUS, False)],
-    "codex": [("codex/checklist-guard-stop.py", CODEX_STOP, True),
-              ("codex/checklist-guard-start.py", CODEX_START, True)],
-    "grok": [("grok/checklist-guard-stop.py", GROK_STOP, True),
-             ("grok/checklist-guard-start.py", GROK_START, True)],
-    "pi": [("pi/checklist-table.ts", PI_EXT, False)],
-    "agy": [("agy/checklist-table-guard.py", AGY_SCRIPT, True)],
-    "opencode": [("opencode/checklist-guard.ts", OC_PLUGIN, False)],
-}
-
-SOHO_HOOKS_FILE = ("soho-hooks", SOHO_HOOKS_BIN, True)
-
 
 # Each entry names the shared object containing this installer's event arrays.
 EVENT_CONFIGS = {
@@ -57,6 +37,15 @@ EVENT_CONFIGS = {
 CONFIG_PATHS = {name: config[0] for name, config in EVENT_CONFIGS.items()}
 CONFIG_PATHS["opencode"] = OC_JSON
 TOOLS = tuple(status.TARGETS)
+
+
+def bundled_fingerprints():
+    return {
+        source: (digest(os.path.join(STAGING, source)), LEGACY_DIGESTS.get(source, ()))
+        for files in FILES.values()
+        for source, path, _ in files
+        if path != CLAUDE_STATUS
+    }
 
 
 def read_target_config(name):
@@ -112,9 +101,12 @@ def write_json(path, data):
     atomic_write(path, encode)
 
 
-def copy_file(source, dest, executable=False):
+def copy_file(source, dest, executable=False, suffix=b""):
     def copy(temp):
         shutil.copy2(source, temp)
+        if suffix:
+            with open(temp, "ab") as handle:
+                handle.write(suffix)
         if executable:
             os.chmod(temp, 0o755)
 
@@ -158,11 +150,6 @@ class TargetEdits:
             except OSError as exc:
                 errors.append(str(exc))
         return errors
-
-
-def digest(path):
-    with open(path, "rb") as handle:
-        return hashlib.sha256(handle.read()).hexdigest()
 
 
 def owns_file(rel, src, dest, entry):
@@ -222,7 +209,8 @@ def keep_reference(dest, references, kept, kept_references):
     return bool(paths)
 
 
-def configure_files(action, edits, record, files, kept, references, kept_references):
+def configure_files(action, edits, record, files, kept, references, kept_references,
+                    fingerprints=None):
     recorded = record.setdefault("files", {})
     for rel, dest, executable in files:
         src = os.path.join(STAGING, rel)
@@ -239,8 +227,13 @@ def configure_files(action, edits, record, files, kept, references, kept_referen
             kept.append(dest)
             continue
         if action == "install":
+            suffix = b""
+            if dest == CLAUDE_STATUS:
+                # SessionStart runs independently of the skill directory.
+                suffix = f"\n\nBUNDLED_FINGERPRINTS = {fingerprints!r}\n".encode()
+            expected = digest(src, suffix)
             same = (exists and not os.path.islink(dest) and os.path.isfile(dest)
-                    and filecmp.cmp(src, dest, shallow=False))
+                    and digest(dest) == expected)
             if same:
                 if entry is None:
                     recorded[dest] = {"preexisting": True}
@@ -248,10 +241,10 @@ def configure_files(action, edits, record, files, kept, references, kept_referen
             else:
                 if exists and keep_reference(dest, references, kept, kept_references):
                     continue
-                previous = edits.change(dest, lambda: copy_file(src, dest, executable))
+                previous = edits.change(dest, lambda: copy_file(src, dest, executable, suffix))
                 if entry is None:
                     entry = recorded[dest] = {"preexisting": False, "preexisting_backup": previous}
-            entry["installed_digest"] = digest(src)
+            entry["installed_digest"] = expected
             entry["installed_mode"] = stat.S_IMODE(os.stat(dest).st_mode)
         elif entry is not None:
             previous = entry.get("preexisting_backup")
@@ -506,7 +499,7 @@ def target_checks(name):
     return status.TARGETS[name][1]()
 
 
-def change_target(action, name, manifest, current, configs):
+def change_target(action, name, manifest, current, configs, fingerprints):
     if action == "install" and name == "soho-hooks" and not os.path.isdir(SOHO_HOOKS_DIR):
         return {"installed": False,
                 "missing": "~/.local/bin does not exist: create it and run install again"}
@@ -514,7 +507,7 @@ def change_target(action, name, manifest, current, configs):
     kept = []
     kept_references = {}
     record = manifest.setdefault(name, {})
-    files = [SOHO_HOOKS_FILE] if name == "soho-hooks" else FILES[name]
+    files = FILES[name]
     try:
         restored = False
         references = {}
@@ -527,7 +520,8 @@ def change_target(action, name, manifest, current, configs):
                 ignored = {id(entry) for _, _, entry in
                            owned_entries(group, added, record.get("removed_entries", []))}
             references = registration_references(configs, ignored)
-            configure_files(action, edits, record, files, kept, references, kept_references)
+            configure_files(action, edits, record, files, kept, references, kept_references,
+                            fingerprints)
         if name in EVENT_CONFIGS:
             restored = configure_event_hooks(
                 action, edits, record, name, current, configs, kept, kept_references, references)
@@ -539,7 +533,9 @@ def change_target(action, name, manifest, current, configs):
             if not record:
                 manifest.pop(name)
         try:
-            result = target_checks(name)
+            checks = target_checks(name)
+            result = (status.target_status(name, checks, fingerprints) if action == "install"
+                      else checks)
         except ValueError as exc:
             if not restored:
                 raise
@@ -567,10 +563,11 @@ def main(argv):
         print(f"Unknown target: {', '.join(unknown)}", file=sys.stderr)
         return 2
     if action == "status":
-        result = status.report(names)
+        result = status.report(names, bundled_fingerprints())
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return int(bool(status.missing(result)))
+        return int(any(info["status"] in ("missing", "modified") for info in result.values()))
     try:
+        fingerprints = bundled_fingerprints() if action == "install" else None
         manifest = read_object(MANIFEST) or {}
         selected = {name: read_target_config(name) for name in names
                     if action == "install" or name in manifest}
@@ -581,7 +578,8 @@ def main(argv):
             if name not in selected:
                 result[name] = "No manifest record: nothing removed"
                 continue
-            result[name] = change_target(action, name, manifest, selected[name], configs)
+            result[name] = change_target(action, name, manifest, selected[name], configs,
+                                         fingerprints)
     except (OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return 1
