@@ -241,7 +241,7 @@ def configure_event_hooks(action, edits, record, name, current):
         if key not in data:
             record["group_created"] = True
         for event, command, matcher in events:
-            if has_command(group.get(event), command):
+            if has_command(group.get(event), command, matcher):
                 continue
             if event not in group and event not in created:
                 created.append(event)

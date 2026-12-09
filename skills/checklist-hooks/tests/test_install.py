@@ -324,6 +324,26 @@ class InstallOwnershipTest(InstallTest):
         self.assertEqual(self.read_json(self.grok_json),
                          {"hooks": {"Other": [{"command": "later"}]}})
 
+    def test_a_nonmatching_entry_with_the_command_is_not_a_registration(self):
+        stop = str(self.home / ".grok/hooks/checklist-guard-stop.py")
+        start = str(self.home / ".grok/hooks/checklist-guard-start.py")
+        never = [{"matcher": "never-match", "hooks": [{"type": "command", "command": stop}]}]
+        never_start = [{"matcher": "never-match", "hooks": [{"type": "command", "command": start}]}]
+        self.write_json(self.grok_json, {"hooks": {"Stop": never, "PreToolUse": never_start}})
+        self.assertEqual(self.run_install("status", "grok", expected_exit=1)["grok"]["status"],
+                         "missing")
+        self.run_install("install", "grok")
+        installed = self.read_json(self.grok_json)["hooks"]
+        self.assertEqual(installed["Stop"][0], never[0])
+        self.assertEqual(installed["PreToolUse"][0], never_start[0])
+        self.assertEqual(len(installed["Stop"]), 2)
+        self.assertEqual(len(installed["PreToolUse"]), 2)
+        self.assertNotEqual(installed["PreToolUse"][1].get("matcher"), "never-match")
+        self.assertEqual(self.run_install("status", "grok")["grok"]["status"], "installed")
+        self.run_install("uninstall", "grok")
+        self.assertEqual(self.read_json(self.grok_json),
+                         {"hooks": {"Stop": never, "PreToolUse": never_start}})
+
     def test_claude_removes_one_exact_entry(self):
         settings = self.home / ".claude/settings.json"
         self.run_install("install", "claude")

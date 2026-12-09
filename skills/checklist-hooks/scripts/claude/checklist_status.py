@@ -111,8 +111,14 @@ def hook_entry(command, matcher=None, timeout=15):
     return entry
 
 
-def has_command(entries, command):
+def has_command(entries, command, matcher=None):
+    """True when one entry runs the command for the expected matcher.
+
+    An entry with the right command but another matcher does not fire on the
+    intended events, so it does not count as a registration."""
     for entry in entries or []:
+        if entry.get("matcher") != matcher:
+            continue
         for hook in entry.get("hooks", []):
             if hook.get("command") == command:
                 return True
@@ -123,8 +129,8 @@ AGY_CONFIG = {event: [hook_entry(command, matcher)] for event, command, matcher 
 
 
 def event_checks(hooks, events):
-    return {event: has_command(hooks.get(event), command)
-            for event, command, _matcher in events}
+    return {event: has_command(hooks.get(event), command, matcher)
+            for event, command, matcher in events}
 
 
 def claude_checks():
