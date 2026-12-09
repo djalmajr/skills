@@ -15,6 +15,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from claude import checklist_status as status
+from legacy_digests import LEGACY_DIGESTS
 
 from claude.checklist_status import (
     AGY_JSON, AGY_SCRIPT, CLAUDE_CHECK, CLAUDE_JSON, CLAUDE_START,
@@ -161,43 +162,54 @@ def digest(path):
         return hashlib.sha256(handle.read()).hexdigest()
 
 
-def owns_file(src, dest, entry):
+def owns_file(rel, src, dest, entry):
     if not os.path.isfile(dest) or os.path.islink(dest):
         return False
+    installed = digest(dest)
     if "installed_digest" not in entry:
-        # For older manifests, compare against the bundled file conservatively.
-        return filecmp.cmp(src, dest, shallow=False)
-    return (digest(dest) == entry["installed_digest"]
+        return installed == digest(src) or installed in LEGACY_DIGESTS.get(rel, ())
+    return (installed == entry["installed_digest"]
             and stat.S_IMODE(os.stat(dest).st_mode) == entry["installed_mode"])
 
 
-def configure_files(action, edits, record, files):
+def configure_files(action, edits, record, files, kept):
     recorded = record.setdefault("files", {})
     for rel, dest, executable in files:
         src = os.path.join(STAGING, rel)
         entry = recorded.get(dest)
-        if entry and entry.get("preexisting"):
+        if entry is not None and entry.get("preexisting"):
+            if action == "uninstall":
+                del recorded[dest]
+            continue
+        exists = os.path.lexists(dest)
+        if exists and entry is not None and not owns_file(rel, src, dest, entry):
+            kept.append(dest)
             continue
         if action == "install":
-            exists = os.path.lexists(dest)
-            if exists and entry and not owns_file(src, dest, entry):
-                # Preserve edits made after the first installation.
-                continue
-            if exists and os.path.isfile(dest) and filecmp.cmp(src, dest, shallow=False):
+            same = (exists and not os.path.islink(dest) and os.path.isfile(dest)
+                    and filecmp.cmp(src, dest, shallow=False))
+            if same:
                 if entry is None:
                     recorded[dest] = {"preexisting": True}
-                continue
-            previous = edits.change(dest, lambda: copy_file(src, dest, executable))
-            if entry is None:
-                entry = recorded[dest] = {"preexisting": False, "preexisting_backup": previous}
-            entry["installed_digest"] = digest(dest)
+                    continue
+            else:
+                previous = edits.change(dest, lambda: copy_file(src, dest, executable))
+                if entry is None:
+                    entry = recorded[dest] = {"preexisting": False, "preexisting_backup": previous}
+            entry["installed_digest"] = digest(src)
             entry["installed_mode"] = stat.S_IMODE(os.stat(dest).st_mode)
-        elif entry and owns_file(src, dest, entry):
+        elif entry is not None:
             previous = entry.get("preexisting_backup")
             if previous:
+                if not os.path.isfile(previous) or os.path.islink(previous):
+                    kept.append(dest)
+                    continue
                 edits.change(dest, lambda: copy_file(previous, dest))
-            else:
+            elif exists:
                 edits.change(dest, lambda: os.remove(dest))
+            del recorded[dest]
+    if not recorded:
+        record.pop("files")
 
 
 def update_config(edits, path, data, record):
@@ -214,31 +226,97 @@ def read_event_entries(record, name, events, timeout):
     old_events = record.get("added_events", [])
     if name == "grok" and record.get("config_state") in ("created", "replaced"):
         old_events = [event for event, _command, _matcher in events]
+        record.update(group_created=True, created_events=old_events)
         if record["config_state"] == "created":
-            record.update(config_created=True, group_created=True, created_events=old_events)
+            record["config_created"] = True
     if name == "agy" and record.get("key_state") in ("created", "replaced"):
         old_events = ["Stop"]
-        if record["key_state"] == "created":
-            record.update(group_created=True, created_events=old_events)
+        record.update(group_created=True, created_events=old_events)
     return {event: hook_entry(command, matcher, timeout)
             for event, command, matcher in events if event in old_events}
 
 
-def configure_event_hooks(action, edits, record, name, current):
+def restore_entries(previous, later):
+    """Merge displaced event arrays with later user entries."""
+    if not later:
+        return previous
+    if not isinstance(previous, dict):
+        raise ValueError("Previous event group is not an object")
+    restored = dict(previous)
+    for event, entries in later.items():
+        if event not in restored:
+            restored[event] = entries
+        elif isinstance(restored[event], list) and isinstance(entries, list):
+            restored[event] = restored[event] + entries
+        elif restored[event] != entries:
+            raise ValueError(f"Conflicting event {event}")
+    return restored
+
+
+def restore_legacy_config(edits, record, name, data, path, key):
+    """Restore a legacy replacement after removing its exact registrations."""
+    if name == "agy" and record.get("key_state") == "replaced":
+        data[key] = restore_entries(record["key_previous"], data.get(key, {}))
+        return True, False
+    if name != "grok" or record.get("config_state") != "replaced":
+        return False, False
+    previous = record.get("config_preexisting_backup")
+    if not previous or not os.path.isfile(previous) or os.path.islink(previous):
+        raise ValueError("Missing previous config backup")
+    if not data:
+        # The legacy installer could replace even invalid JSON. Restore its
+        # bytes and permissions when there are no later entries to merge.
+        edits.change(path, lambda: copy_file(previous, path))
+        return True, True
+    original = read_object(previous)
+    if original is None:
+        raise ValueError("Missing previous config backup")
+    merged = dict(original)
+    for field, value in data.items():
+        if field == key and key in original:
+            merged[key] = restore_entries(original[key], value)
+        elif field not in original or original[field] == value:
+            merged[field] = value
+        else:
+            raise ValueError(f"Conflicting config field {field}")
+    data.clear()
+    data.update(merged)
+    return True, False
+
+
+def release_event_config(record, name):
+    for field in ("added_entries", "added_events", "group_created"):
+        record.pop(field, None)
+    # Codex and agy used these fields for the shared feedback config too.
+    if record.get("feedback_entry_added"):
+        if "created_events" in record:
+            managed_events = {event for event, _command, _matcher in EVENT_CONFIGS[name][2]}
+            record["created_events"] = [event for event in record["created_events"]
+                                        if event not in managed_events]
+    else:
+        record.pop("created_events", None)
+        record.pop("hooks_key_created", None)
+    if not (record.get("feedback_entry_added") or record.get("feedback_key_added")):
+        record.pop("config_created", None)
+    if name == "grok":
+        record.pop("config_state", None)
+        record.pop("config_preexisting_backup", None)
+    if name == "agy":
+        record.pop("key_state", None)
+        record.pop("key_previous", None)
+        record.pop("state_preexisting", None)
+
+
+def configure_event_hooks(action, edits, record, name, current, kept):
     path, key, events, timeout = EVENT_CONFIGS[name]
     added = record["added_entries"] = read_event_entries(record, name, events, timeout)
-    if current is None:
-        if action == "uninstall":
-            return
+    if current is None and action == "install":
         record["config_created"] = True
     data = current if current is not None else {}
     group = data.get(key, {})
     changed = False
     created = record.setdefault("created_events", [])
     if action == "install":
-        if name == "agy" and record.get("key_state") == "replaced" and group == status.AGY_CONFIG:
-            # A legacy replacement is still installed. Keep its scoped inverse.
-            return
         if key not in data:
             record["group_created"] = True
         for event, command, matcher in events:
@@ -252,24 +330,40 @@ def configure_event_hooks(action, edits, record, name, current):
             changed = True
         if changed:
             data[key] = group
-    elif name == "agy" and record.get("key_state") == "replaced" and group == status.AGY_CONFIG:
-        data[key] = record["key_previous"]
-        changed = True
     else:
-        for event, entry in added.items():
+        for event, entry in list(added.items()):
             entries = group.get(event, [])
             if entry in entries:
                 entries.remove(entry)
                 if not entries and event in created:
                     del group[event]
                 changed = True
+            else:
+                command = entry["hooks"][0]["command"]
+                if has_command(entries, command, entry.get("matcher")):
+                    continue
+            del added[event]
         if changed and not group and record.get("group_created", record.get("hooks_key_created")):
             del data[key]
+        restored, copied = False, False
+        if added:
+            kept.append(path)
+        else:
+            try:
+                restored, copied = restore_legacy_config(edits, record, name, data, path, key)
+            except ValueError:
+                # Keep the inverse for a later retry without overwriting user edits.
+                kept.append(path)
+        if not copied and (changed or restored):
+            update_config(edits, path, data, record)
+        if path not in kept:
+            release_event_config(record, name)
+        return restored
     if changed:
         update_config(edits, path, data, record)
 
 
-def configure_opencode(action, edits, record, current):
+def configure_opencode(action, edits, record, current, kept):
     data = current if current is not None else {}
     experimental = data.get("experimental", {})
     previous = record.get("todo_previous")
@@ -286,15 +380,26 @@ def configure_opencode(action, edits, record, current):
             return
         experimental["todo"] = True
         data["experimental"] = experimental
-    elif (previous is None or experimental.get("todo") is not True
-          or previous.get("value") is True):
-        return
-    elif previous["present"]:
-        experimental["todo"] = previous["value"]
     else:
-        del experimental["todo"]
-        if not experimental and not previous["experimental_present"]:
-            del data["experimental"]
+        if previous is None:
+            return
+        old_value = previous.get("value")
+        todo = experimental.get("todo")
+        if todo is True and old_value is not True:
+            if previous["present"]:
+                experimental["todo"] = old_value
+            else:
+                del experimental["todo"]
+                if not experimental and not previous["experimental_present"]:
+                    del data["experimental"]
+            update_config(edits, OC_JSON, data, record)
+        elif old_value is not True and "todo" in experimental and (
+                not previous["present"] or type(todo) is not type(old_value) or todo != old_value):
+            kept.append(OC_JSON)
+            return
+        record.pop("todo_previous")
+        record.pop("config_created", None)
+        return
     update_config(edits, OC_JSON, data, record)
 
 
@@ -309,19 +414,29 @@ def change_target(action, name, manifest, current):
         return {"installed": False,
                 "missing": "~/.local/bin does not exist: create it and run install again"}
     edits = TargetEdits()
+    kept = []
     record = manifest.setdefault(name, {})
     files = [SOHO_HOOKS_FILE] if name == "soho-hooks" else FILES[name]
     try:
+        restored = False
         if action == "install":
-            configure_files(action, edits, record, files)
+            configure_files(action, edits, record, files, kept)
         if name in EVENT_CONFIGS:
-            configure_event_hooks(action, edits, record, name, current)
+            restored = configure_event_hooks(action, edits, record, name, current, kept)
         elif name == "opencode":
-            configure_opencode(action, edits, record, current)
+            configure_opencode(action, edits, record, current, kept)
         if action == "uninstall":
-            configure_files(action, edits, record, files)
-            manifest.pop(name)
-        result = target_checks(name)
+            configure_files(action, edits, record, files, kept)
+            if not record:
+                manifest.pop(name)
+        try:
+            result = target_checks(name)
+        except ValueError as exc:
+            if not restored:
+                raise
+            result = {"restored_config": str(exc)}
+        if kept:
+            result["kept"] = kept
         edits.ensure_parent(MANIFEST)
         write_json(MANIFEST, manifest)
     except BaseException:

@@ -38,6 +38,12 @@ files only when empty. It reverts OpenCode's prior `experimental.todo`
 value only while that setting still has the installed value. It restores a
 replaced hook script only while the installed copy is unchanged.
 
+To upgrade the earlier checklist-hooks package, run the same install command.
+The installer recognizes recorded files whose bytes match a known release
+and updates them in place. Uninstall also recognizes those releases directly.
+Both operations list unresolved paths under `kept` and retain their ownership
+records. Legacy feedback files, registrations, and records stay with soho.
+
 The Codex and agy command format requires home paths with no spaces or shell
 metacharacters.
 
