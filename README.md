@@ -49,7 +49,7 @@ These skills are written for the common `SKILL.md` format used by `skills.sh`, C
 
 Keep frontmatter portable. Avoid agent-specific fields unless the skill truly needs them and the behavior is documented in `SKILL.md`.
 
-## Skills (21)
+## Skills (22)
 
 ### Agile (14)
 
@@ -97,6 +97,10 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | plan-goal | One plan with checklist + clipboard copy + paste-ready goal prompt |
 
 ### Orchestration
+
+| Skill | Purpose |
+|---|---|
+| checklist-hooks | Install and check session checklist guards. See the [usage guide](docs/skills/checklist-hooks.md). |
 
 The former `herdr-agents` skill moved to
 [djalmajr/herdr-soho](https://github.com/djalmajr/herdr-soho) and is now

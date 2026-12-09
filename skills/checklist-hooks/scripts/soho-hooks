@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""soho-hooks: turn the soho checklist/feedback hooks off or on for this session.
+
+The hooks read the same opt-out rule (SPEC-optout.md) on every call. The
+session marker lives in ~/.local/state/soho-hooks/<HC_TERMINAL_ID>.off, one
+hook name per line; SOHO_HOOKS_OFF in the environment is the other source and
+`all` turns both hooks off.
+
+Usage:
+  soho-hooks off <checklist|feedback|all>...
+  soho-hooks on [checklist|feedback|all]...   # no names: remove the marker
+  soho-hooks status
+"""
+import os
+import re
+import sys
+import tempfile
+
+HOOKS = ("checklist", "feedback")
+ALL = "all"
+TERMINAL_ID = re.compile(r"^t[0-9a-z]{1,16}$")
+LIMIT = 4096
+
+USAGE = (
+    "usage: soho-hooks off <checklist|feedback|all>...\n"
+    "       soho-hooks on [checklist|feedback|all]...\n"
+    "       soho-hooks status"
+)
+NO_TERMINAL = (
+    "soho-hooks: no Herdr Core terminal; start the session with "
+    "SOHO_HOOKS_OFF=<names> instead"
+)
+WORKER_REFUSAL = (
+    "soho-hooks: a soho worker does not change its own hooks; the orchestrator "
+    "sets SOHO_HOOKS_OFF in the worker environment"
+)
+
+
+def fail(message, code=2):
+    sys.stderr.write(message + "\n")
+    return code
+
+
+def marker_path(terminal):
+    return os.path.join(
+        os.path.expanduser("~/.local/state/soho-hooks"), terminal + ".off"
+    )
+
+
+def expand(names):
+    """`all` means both hooks; the expanded names keep `on <name>` effective."""
+    result = set()
+    for name in names:
+        if name == ALL:
+            result.update(HOOKS)
+        else:
+            result.add(name)
+    return {name for name in HOOKS if name in result}
+
+
+def read_marker(path):
+    """Effective names in the marker, or None when it is missing/unreadable/big."""
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read(LIMIT + 1)
+    except OSError:
+        return None
+    if len(raw) > LIMIT:
+        return None
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    return expand({line.strip().lower() for line in text.splitlines() if line.strip()})
+
+
+def write_marker(path, names):
+    """Atomic write: directory 0700, file 0600, no partial marker."""
+    directory = os.path.dirname(path)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(directory, 0o700)
+    except OSError:
+        pass
+    fd, tmp = tempfile.mkstemp(prefix=".soho-hooks-", suffix=".tmp", dir=directory)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            for name in HOOKS:
+                if name in names:
+                    handle.write(name + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def source_for(name, env_names, marker_names):
+    if name in env_names or ALL in env_names:
+        return "SOHO_HOOKS_OFF"
+    if marker_names and (name in marker_names or ALL in marker_names):
+        return "marker"
+    return "default"
+
+
+def parse_names(tokens, required):
+    if required and not tokens:
+        fail(USAGE)
+        return None
+    names = []
+    for token in tokens:
+        name = token.lower()
+        if name != ALL and name not in HOOKS:
+            fail("soho-hooks: unknown hook name: %s\n%s" % (token, USAGE))
+            return None
+        names.append(name)
+    return names
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        return fail(USAGE) if not argv else 0
+    command, rest = argv[0], argv[1:]
+    if command not in ("off", "on", "status"):
+        return fail("soho-hooks: unknown command: %s\n%s" % (command, USAGE))
+    if command == "status" and rest:
+        return fail(USAGE)
+    names = parse_names(rest, required=command == "off")
+    if names is None:
+        return 2
+
+    terminal = os.environ.get("HC_TERMINAL_ID") or ""
+    has_terminal = bool(TERMINAL_ID.fullmatch(terminal))
+    if not has_terminal and command != "status":
+        return fail(NO_TERMINAL)
+
+    path = marker_path(terminal) if has_terminal else None
+    if command == "status":
+        env_names = {
+            part.lower()
+            for part in re.split(r"[,\s]+", os.environ.get("SOHO_HOOKS_OFF") or "")
+            if part
+        }
+        marker_names = read_marker(path) if path else None
+        for name in HOOKS:
+            source = source_for(name, env_names, marker_names)
+            state = "off" if source != "default" else "on"
+            print("%s: %s (%s)" % (name, state, source))
+        print("marker: " + (path or "none (no Herdr Core terminal; only SOHO_HOOKS_OFF applies)"))
+        return 0
+
+    # Presence, not value: an exported empty SOHO_AGENT is still a worker
+    # environment (review F1).
+    if "SOHO_AGENT" in os.environ:
+        return fail(WORKER_REFUSAL)
+
+    current = read_marker(path) or set()
+    if command == "off":
+        write_marker(path, expand(current | set(names)))
+        return 0
+    if not names:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        return 0
+    remaining = current - set(expand(names))
+    if remaining:
+        write_marker(path, remaining)
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
