@@ -409,6 +409,37 @@ class InstallOwnershipTest(InstallTest):
         self.assertTrue(all(not path.exists() for path in scripts.values()))
         self.assertEqual(self.read_json(manifest), {})
 
+    def test_a_kept_user_script_at_a_guard_destination_is_not_registered(self):
+        cases = [
+            ("codex", self.codex_start, self.codex_json, self.home / ".claude/settings.json"),
+            ("grok", self.home / ".grok/hooks/checklist-guard-start.py", self.grok_json,
+             self.home / ".claude/settings.json"),
+            ("claude", self.home / ".claude/hooks/checklist-start-guard.py",
+             self.home / ".claude/settings.json", self.codex_json),
+            ("agy", self.agy_script, self.agy_json, self.codex_json),
+        ]
+        for target, script, config, other in cases:
+            with self.subTest(target=target):
+                for path in self.home.iterdir():
+                    shutil.rmtree(path) if path.is_dir() else path.unlink()
+                script.parent.mkdir(parents=True, exist_ok=True)
+                script.write_text("#!/bin/sh\necho user\n")
+                script.chmod(0o755)
+                reference = {"hooks": {"Stop": [{"hooks": [
+                    {"type": "command", "command": str(script)}]}]}}
+                self.write_json(other, reference)
+                self.run_install("install", target)
+                self.assertEqual(script.read_text(), "#!/bin/sh\necho user\n")
+                registered = config.read_text() if config.exists() else ""
+                self.assertNotIn(str(script), registered)
+                self.assertEqual(
+                    self.run_install("status", target, expected_exit=1)[target]["status"],
+                    "missing")
+                self.run_install("uninstall", target)
+                self.assertEqual(script.read_text(), "#!/bin/sh\necho user\n")
+                self.assertEqual(self.read_json(other)["hooks"]["Stop"],
+                                 reference["hooks"]["Stop"])
+
     def test_unreadable_reference_source_prevents_destructive_changes(self):
         self.run_install("install", "pi")
         settings = self.home / ".claude/settings.json"

@@ -399,6 +399,11 @@ def configure_event_hooks(action, edits, record, name, current, configs, kept, k
             if event in added and keep_reference(scripts[event], references, kept, kept_references):
                 kept.append(path)
                 continue
+            if event not in added and scripts[event] in kept_references:
+                # A user script kept at the guard's destination is not the guard:
+                # registering it would run that script and report the guard installed.
+                kept.append(path)
+                continue
             if has_command(group.get(event), command, matcher):
                 continue
             if event not in group and event not in created:
