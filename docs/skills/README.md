@@ -45,6 +45,10 @@ Human-facing notes moved out of individual skill folders.
 
 ## Orchestration
 
+| Skill | Purpose |
+|---|---|
+| [create-checklist](create-checklist.md) | Install and check session checklist guards |
+
 `herdr-agents` moved to [djalmajr/herdr-soho](https://github.com/djalmajr/herdr-soho)
 as `herdr-soho`; see [herdr-agents.md](herdr-agents.md).
 
