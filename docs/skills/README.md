@@ -4,7 +4,7 @@ Human-facing notes moved out of individual skill folders.
 
 `SKILL.md` remains the agent entrypoint and source of truth for invocation behavior. These pages are for humans who want to understand the workflow before using or changing a skill. Conventions that span every skill (Project root, Prompting, samples) are documented once at [`../conventions.md`](../conventions.md) — not duplicated here.
 
-## Agile (14)
+## Agile (15)
 
 | Skill | One-liner |
 |---|---|
@@ -16,6 +16,7 @@ Human-facing notes moved out of individual skill folders.
 | [agile-refinement](agile-refinement.md) | Validate planning artifacts + review code |
 | [agile-status](agile-status.md) | Checkpoint / consolidation / closure modes |
 | [agile-sprint](agile-sprint.md) | Plan a sprint: objective, items, capacity |
+| [agile-reconcile](agile-reconcile.md) | Planned vs done: added value outside the scope, mapped to cards |
 | [agile-review](agile-review.md) | Sprint review, metrics, and demo for stakeholders |
 | [agile-retro](agile-retro.md) | Retrospective with improvement actions |
 | [agile-router](agile-router.md) | Decide which skill to invoke |

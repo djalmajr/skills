@@ -74,6 +74,7 @@ Gather information from:
 - Status closure reports generated
 - Status checkpoints and consolidation reports from the period
 - Registered scope changes
+- The reconciliation artifact from `/agile-reconcile`, when it exists: its *added value outside the scope* section goes into the scope changes of the review
 
 Count an item as delivered only when its closure state is **done** (as defined by `/agile-status`: every applicable per-change item PASS or N/A with reason, review `ok`). Items closed as **partial** are shown as partial, with what is missing; items with FAIL, NOT RUN, or BLOCKED verdicts are not presented as delivered.
 

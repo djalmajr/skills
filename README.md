@@ -49,9 +49,9 @@ These skills are written for the common `SKILL.md` format used by `skills.sh`, C
 
 Keep frontmatter portable. Avoid agent-specific fields unless the skill truly needs them and the behavior is documented in `SKILL.md`.
 
-## Skills (22)
+## Skills (23)
 
-### Agile (14)
+### Agile (15)
 
 | Skill | Purpose |
 |-------|---------|
@@ -62,6 +62,7 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | agile-refinement | Validate planning artifacts + review code |
 | agile-status | Track progress: checkpoint, consolidation, or closure |
 | agile-sprint | Plan a sprint: objective, items, capacity |
+| agile-reconcile | Planned scope vs work actually done, added value outside the plan, card map |
 | agile-review | Sprint review, metrics, and demo for stakeholders |
 | agile-retro | Retrospective with improvement actions |
 | agile-router | Guidance on which agile skill to use |

@@ -1,0 +1,100 @@
+# Scope Reconciliation: <Cycle>
+
+**Reference scope:** <sprint / milestone / epic / label> — source: <document or tracker query>
+**Period:** <start> to <end> (refs: <base ref> → <head ref>)
+**Repositories:** <list>
+
+## Summary
+
+| Group | Items | With card | Without card |
+|---|---|---|---|
+| Planned | | | |
+| Consequence of the plan | | | |
+| Added value outside the scope | | | |
+| Pending on third parties | | | |
+| **Total** | | | |
+
+Key points (three lines at most): what the cycle delivered beyond the plan, and what still has no card.
+
+## Planned
+
+| Item | Repository | Change | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+| | | | | | merged / in review / in progress |
+
+## Consequence of the plan
+
+| Item | Repository | What the plan broke and how it was fixed | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+## Added value outside the scope
+
+### Pre-existing product defects
+
+| Item | Repository | What was fixed | Proof it predates the cycle | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|---|
+
+### Security
+
+| Item | Repository | What was fixed | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+### Quality and tests
+
+| Item | Repository | What was fixed | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+### Operations and CI
+
+| Item | Repository | What was fixed | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+### Documentation
+
+| Item | Repository | What was fixed | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+### Validation infrastructure
+
+| Item | Repository | What was built | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+### Technical debt
+
+| Item | Repository | What was paid | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|
+
+## Work in flight
+
+| Item | Repository | Branch / worktree | Group | Card(s) | Next step |
+|---|---|---|---|---|---|
+
+## Pending on third parties
+
+| Finding | Owner | What they need to do | Reference | Card(s) |
+|---|---|---|---|---|
+
+## Tracker hygiene
+
+### Items without card (proposed)
+
+| Item | Proposed title | Proposed description | Repository | Labels |
+|---|---|---|---|---|
+
+### Cards claimed as done without a change
+
+| Card | Claimed status | What is missing |
+|---|---|---|
+
+### Desirable cards left out (open, outside the scope, untouched)
+
+| Card | Title | Why it matters |
+|---|---|---|
+
+## Ruled out
+
+- What was checked and left out of the tables, and why.
+
+## Open questions
+
+- Decisions this reconciliation could not make.

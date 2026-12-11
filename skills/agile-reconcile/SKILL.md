@@ -1,0 +1,160 @@
+---
+name: agile-reconcile
+description: Reconciles the work actually done in a sprint, milestone, or initiative with its planned scope. Classifies every change as planned, consequence of the plan, added value outside the scope, or pending on third parties, maps each one to its tracker card, and proposes cards for the ones without. Use when a cycle ends or a stakeholder asks what was done beyond the plan, what has no card, or what valuable work fell outside the sprint.
+compatibility: opencode
+metadata:
+  audience: engineering
+  workflow: tracking
+---
+
+# Scope Reconciliation
+
+Use this skill to compare what a cycle planned with what the team actually changed, and to keep a record of the valuable work that happened outside the plan: pre-existing defects fixed on the way, security and quality work, test infrastructure, operations. Every item ends up mapped to a tracker card, or flagged as missing one.
+
+Initial context received via slash: $ARGUMENTS
+
+## Language
+
+Write the artifact in the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+
+## Project root
+
+This skill writes artifacts at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
+
+- If invoked from inside the project, use the relative paths shown in this skill.
+- If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- When the work spans several repositories, save the artifact in the repository or documents folder the user names; confirm it with the harness question tool when it is ambiguous.
+
+## Prompting
+
+Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below. Use free-form text only where a path/name/value cannot be enumerated.
+
+| Decision point | Why structured | Suggested options |
+|---|---|---|
+| Reference scope | Defines what counts as planned | Sprint · Milestone · Epic · Tracker label |
+| Test and validation tooling | Changes which group it lands in | Separate group (recommended) · Part of the plan |
+| Unmapped items | Writing to the tracker is outward-facing | Propose only (recommended) · Create cards after approval |
+
+Free-form prompts (no structured tool):
+
+- Repositories and branches to read
+- Period (start and end dates or refs)
+- Where to save the artifact
+
+No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Open questions*, and proceed without blocking. Never create tracker cards in no-pause mode.
+
+## Improving this skill
+
+This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile-reconcile/`. When using it reveals a gap, a wrong instruction or a better default, propose the change upstream instead of editing the installed copy:
+
+- With the user's approval, open a draft pull request with the smallest change that fixes it, the evidence (what happened, the command and its output) and how you validated it. When the fix is unclear, open an issue instead.
+- Keep the proposal generic: no secrets, credentials, customer data, private project names, internal URLs or local paths. Usage metrics and model comparisons stay in the project's own notes, not in the skill.
+- Follow the repository's `AGENTS.md`: English, `npm test` before the pull request.
+
+## Objective
+
+- Make the planned scope explicit and measurable
+- Account for every change of the period, with its evidence
+- Make visible the value delivered outside the plan, so it is neither lost nor mistaken for scope creep
+- Keep the tracker honest: every relevant change has a card, and every card claimed as done has a change
+- Separate what the team can still do from what depends on third parties
+
+## When to use
+
+- At the end of a sprint, milestone, or initiative, before `/agile-review`
+- When a stakeholder asks "what did you do beyond the plan?" or "what has no card?"
+- When a long migration or refactor fixed things along the way and the history needs to be recorded
+- Before planning the next cycle, to turn unmapped work and findings into backlog items
+
+## When NOT to use
+
+- Progress of work in flight → `/agile-status`
+- Scope drift of a single story against its acceptance criteria → `/agile-status` (closure mode)
+- Presenting deliveries and metrics to stakeholders → `/agile-review` (it consumes this artifact)
+- Reflecting on process → `/agile-retro`
+
+## Process
+
+### 1. Fix the reference scope
+
+Name what counts as planned, and where that definition lives: the sprint plan, the milestone, the epic overview, or a tracker label. Quote the source. When the scope document and the tracker disagree, record the disagreement instead of picking one silently.
+
+### 2. Collect the evidence of the period
+
+Read, without changing anything:
+
+- Version control: commits and merged or open merge/pull requests of every repository involved, between the cycle's start and end refs (for example, the release branch against the main branch).
+- Tracker: cards of the period, open and closed, with labels and milestones.
+- Planning and status artifacts: closures, consolidations, follow-up lists, findings logs.
+- Work in flight: branches and worktrees not merged yet, in a separate list.
+
+Group commits by merge/pull request when one exists; a direct commit is its own item.
+
+### 3. Classify each item
+
+Every item lands in exactly one group:
+
+| Group | What goes in |
+|---|---|
+| **Planned** | Implements the reference scope |
+| **Consequence of the plan** | Fixes something the planned work itself broke (a regression of the upgrade, a test the migration made flaky) |
+| **Added value outside the scope** | Was not planned and would have been worth doing anyway. Subgroups: *pre-existing product defect*, *security*, *quality and tests*, *operations and CI*, *documentation*, *validation infrastructure* (local stacks, end-to-end suites, seeds), *technical debt* |
+| **Pending on third parties** | A finding or change whose next step belongs to someone outside the team (credential revocation, a product decision, access) |
+
+Rules for borderline cases:
+
+- A fix for a defect that existed before the cycle is *added value*, even if found while doing planned work. Prove it predates the cycle (the defect is reachable on the baseline ref).
+- A fix that only exists because planned work broke something is a *consequence*, not added value.
+- Validation infrastructure is its own subgroup: it was built to prove the plan, but it stays as an asset. Ask whether the user counts it as planned (decision point above).
+
+### 4. Map to cards
+
+For each item, find its card in the tracker by reference in the commit or merge request, by link, or by matching title and content. Cite cards with the tracker's own numbering (for example `repo#12`, merge requests as `repo!7`); never invent a number. Then:
+
+- **Item without card:** propose a title and a short description, ready to create.
+- **Card claimed as done without a change:** flag it.
+- **Open card that is outside the scope and untouched:** list it as desirable work left out.
+
+### 5. Write the artifact
+
+Use `templates/reconcile.md` from this skill. Save to `planning/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. Every row carries its evidence: commit hash or merge/pull request, and the card.
+
+### 6. Hand off
+
+- The *added value* section feeds the *scope changes* part of `/agile-review`.
+- Proposed cards and untouched desirable cards feed `/agile-sprint` or the backlog.
+- *Pending on third parties* becomes the list to send to them; keep it free of secret values.
+
+## Reference template
+
+Use `templates/reconcile.md` from this skill as base.
+
+## Rules
+
+- Read-only by default. Creating, labelling, or commenting on tracker cards is outward-facing: propose, and act only after explicit approval.
+- Every item needs evidence. No commit or merge request, no row.
+- Never cite a card number you did not find. "No card" is a valid answer.
+- Never print secret values when a finding involves credentials: cite file and line.
+- Classify by what the change does, not by who asked for it or when.
+- Added value is not scope creep by default. Record why it was worth doing (risk removed, defect fixed, time saved); if it displaced planned work, say so.
+- Counts in the summary must match the tables.
+
+## Chaining
+
+- Cycle ended → run this skill, then `/agile-review`, then `/agile-retro`.
+- `/agile-status` closure (cycle-end) can call this skill when the delivery touched more than its stories.
+- Proposed cards approved → create them, then plan with `/agile-sprint`.
+
+## Relationship with the flow
+
+```mermaid
+flowchart LR
+    A["/agile-sprint"] --> B[execution]
+    B --> C["/agile-status"]
+    C --> D["/agile-reconcile"]
+    D --> E["/agile-review"]
+    E --> F["/agile-retro"]
+    D -.proposed cards.-> A
+```
+
+Reconciliation sits between tracking and the review: status says how the planned work went, reconciliation says what else changed and where it is recorded, and the review presents both.

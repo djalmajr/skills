@@ -143,7 +143,7 @@ Formal delivery closure — plan vs result, verification, remaining risks, hando
 - Checkpoint: if critical blocker → escalate or adjust the plan. If delivery closing → switch to closure mode.
 - Consolidation: if period closed a delivery → suggest closure mode. If sprint ended → suggest `/agile-review` or `/agile-retro`.
 - Closure (per-story): suggest the next `/agile-story` or a consolidation later. Do **not** trigger `/agile-retro` for a single story.
-- Closure (cycle-end): suggest `/agile-review` and then `/agile-retro`. If part of an epic, also update the story status in the epic overview.
+- Closure (cycle-end): suggest `/agile-reconcile` when the cycle changed more than its stories, then `/agile-review` and `/agile-retro`. If part of an epic, also update the story status in the epic overview.
 
 ## Reference template
 
