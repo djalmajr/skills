@@ -9,9 +9,12 @@ Tear complements the native runner; it does not replace it. A click sequence wit
 Tear changes quickly. Do not write a test from remembered API: before each test, read the guide that matches the version the project has installed.
 
 - Installed in the project: `node_modules/@anomaly/tear/skills/tear/SKILL.md`, or `npx tear skill`.
-- Not installed yet: `npx -y @anomaly/tear skill` prints the current guide; the browser chapter is in the repository's book (`web/book/src/content/docs/mbt/browser.mdx` and `components.mdx`).
+- Not installed yet: `npx -y @anomaly/tear skill` prints the current guide.
+- The guide does not cover browser tests in depth. For the shape of a test, read the repository's book and examples **at the tag of the installed version**: `web/book/src/content/docs/mbt/browser.mdx`, `components.mdx` and `systems.mdx` (system tests: `browser()` with `js()` nodes, links, `env.advance`, the server clock), and `examples/component-app` and `examples/browser-chat`.
 
-Add `@anomaly/tear` and `@anomaly/tear-browser` as development dependencies; the lockfile keeps CI on the same version. The browser adapter drives a headless Chromium through its own pinned `playwright-core`: install that build once with `npx playwright-core install chromium-headless-shell` from the project.
+Add `@anomaly/tear` and `@anomaly/tear-browser` as development dependencies; generate the lockfile with the package manager version CI uses, so CI stays on the same Tear.
+
+**Install the right Chromium.** The browser adapter nests its own pinned `playwright-core`, which can differ from the project's Playwright. Running `npx playwright-core install chromium-headless-shell` at the project root installs the project's build, and the test then fails to launch. Run it inside `node_modules/@anomaly/tear-browser` instead, and keep it as a script (for example `test:tear:install`).
 
 ## Pick the shape
 
@@ -22,22 +25,38 @@ Add `@anomaly/tear` and `@anomaly/tear-browser` as development dependencies; the
 
 The test lists the actions a user can take now (read from the page), performs one at a time, and asserts the **correct** behavior in `check` after every step. Keep state only where it is the oracle, such as the newest search sent or the notes the page should show.
 
-## From finding to card
+### Making a real app testable
+
+These came up when adopting Tear in real projects (React, and Angular served as a system test):
+
+- **Prove the setup first.** Before the real race, make a minimal test green on the original code, red with a defect planted in a copy, and green again after reverting.
+- **API on the same origin or baked into the build** (`/v1`, `localhost:8080`): Tear serves the page's origin as files. Rewrite `fetch` and XHR to the stand-in service's URL in `initScript`, which runs before `document.head` exists.
+- **Assets from an external CDN** (a design system stylesheet) are refused as undeclared traffic. Remove them from the copy of the build the test serves, never from the source.
+- **Stale build:** a test against an old build passes for the wrong reason. Rebuild before the run, or make the gate refuse a build older than the source.
+- **Offer only actions the page allows:** a control that starts disabled, or a full-screen loading overlay that intercepts the pointer, makes an early action time out. Offer the action only when the snapshot shows it is possible; if you move an overlay out of the way, say so in the review, since it may hide real behavior.
+- **Browser hosts do not take `concurrency`;** the search explores orders between steps.
+- **`reply()` does not run before the `check` of an `env/advance` step:** read counts from the page (the snapshot) rather than from state that `reply()` updates.
+
+## From finding to pinned regression
 
 1. Write the test so it fails while the defect is present. Run the search until it finds the failure; the shrunk output is the minimal sequence of steps.
-2. Copy the replay command Tear prints (`tear test <file> --test <name> --replay tpbt1_…`) into the card as the proof. When the screens help, add the recording: the same command with `--record <dir>`, then `tear view <dir> --video <file>.mp4` (browser nodes record their screens; other hosts record steps only).
-3. Keep the regression title convention: the test name starts with the flow `id`, `<flow-id>: <criterion> [finding <n>]`, so the coverage audit still matches it.
-4. After the fix, the same test passes. Keep the replay token as a pinned case in the test or the regression suite.
+2. Keep the proof in the project, not in the tracker: pin the replay token (`tpbt1_…`) in the test or in the regression gate, and write how to run it (install, the test, the replay, the long search) in a README next to the test. Do not paste replay commands or run instructions into card comments or issues.
+3. Keep the regression title convention: the test name starts with the flow `id`, `<flow-id>: <criterion> [finding <n>]`. That title and the pinned case are what link the finding to its card and to the coverage audit.
+4. After the fix, the same test passes. On the fixed code the replay can end as `stale token` instead of passing: the cancelled request no longer becomes a choice, so the recorded path does not exist. Let the gate accept a pass or `stale` and fail on any other error.
+5. If the defect was already fixed when you wrote the test, prove the test with a negative control: plant the defect back in a copy, show the red, and restore.
 
 ## Gates
 
-- **Per change:** the pinned replay of each fixed race and a short run (tens of runs). These are fast and deterministic.
-- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) belong in CI on a schedule, nightly, or at release. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
+Race tests run locally by default; add them to CI only when the project decides to.
+
+- **Per change, local gate:** the pinned replay of each fixed race and a short run (tens of runs). In the first projects this took 20 to 60 seconds.
+- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) run locally before a release, or wherever the project schedules heavy checks. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
+- When the screens help a reviewer, record a run locally (`--record <dir>`, then `tear view <dir> --video <file>.mp4`) and keep it with the project's local evidence, not in the tracker.
 
 ## Limits
 
 - The page does not run against a live development or staging server. Tear serves the page's files, stands in for the backend and external services, and fails the step on any undeclared request.
 - Chromium only, with timezone `UTC` and locale `en-US` fixed. Service workers are blocked.
 - A web view inside a native app (Tauri, Electron, a Rust or Swift host): Tear models the page and JavaScript services, not the native host. Only the interface enters the test, with the bridge to the host replaced by stand-in services; races inside the host stay with its own tests.
-- Frameworks: component tests document React, Preact, Vue, Svelte, and plain DOM, with Bun, Vite, or a custom build command. Another framework (Angular, for example) is not documented upstream: serve its built app as a system test (`dir`, `spa: true`) or try a custom build, and prove the setup with a planted bug before relying on it.
+- Frameworks: component tests document React, Preact, Vue, Svelte, and plain DOM, with Bun, Vite, or a custom build command. Angular is not documented upstream but works as a system test: serve its built app with `browser({ dir, spa: true })` and replace the API with a stand-in service. Prove the setup with a planted bug before relying on it.
 - Each test needs a small model of the component or system. It pays off for order and timing defects, not for flows without concurrency.
