@@ -13,7 +13,8 @@ flowchart TD
     E --> F["/agile-status<br>(checkpoint)"]
     F --> G["/agile-status<br>(consolidation)"]
     G --> H["/agile-status<br>(closure)"]
-    H --> I["/agile-review"]
+    H --> R["/agile-reconcile"]
+    R --> I["/agile-review"]
     I --> J["/agile-retro"]
     J --> K["/agile-sprint"]
     K --> D
@@ -69,6 +70,7 @@ Each skill README contains full documentation with examples, tips, and chaining 
 | Skill | Usage |
 |-------|-------|
 | [planning](../skills/agile-sprint.md) | Plan cycle: objective, items, capacity |
+| [reconcile](../skills/agile-reconcile.md) | Planned scope vs work done, added value outside the plan, card map |
 | [review](../skills/agile-review.md) | Review, metrics, and demo for stakeholders |
 | [retro](../skills/agile-retro.md) | Retrospective with improvement actions |
 

@@ -52,6 +52,7 @@ This skill knows only the `agile-*` skills. Requests outside them (UX walkthroug
 | What to create | What planning artifact fits this work? | `/agile-intake`, `/agile-roadmap`, `/agile-epic`, `/agile-story` |
 | What ceremony to run | Where are we in the sprint cycle? | `/agile-sprint`, `/agile-review`, `/agile-retro` |
 | What to track | How should I report progress? | `/agile-status` (checkpoint, consolidation, closure) |
+| What changed beyond the plan | What did we do outside the scope, and does it have cards? | `/agile-reconcile` |
 
 ## Decision tree
 
@@ -88,7 +89,7 @@ flowchart TD
 ### Ceremonies: Where am I in the cycle?
 
 - **Starting a sprint?** → `/agile-sprint`
-- **Sprint just ended?** → `/agile-review` (demo deliveries) then `/agile-retro` (reflect on process)
+- **Sprint just ended?** → `/agile-reconcile` (planned vs done, cards) then `/agile-review` (demo deliveries) then `/agile-retro` (reflect on process)
 - **Backlog items unclear?** → `/agile-epic` (decompose) or run `/agile-refinement` (validate)
 - **Need metrics?** → `/agile-review` (metrics are a section of the review artifact)
 
@@ -97,6 +98,7 @@ flowchart TD
 - **Quick daily checkpoint?** → `/agile-status` (checkpoint mode)
 - **Period or milestone consolidation?** → `/agile-status` (consolidation mode)
 - **Delivery finished?** → `/agile-status` (closure mode)
+- **What was done outside the plan, and which of it has no card?** → `/agile-reconcile`
 
 ## Light sizing
 
@@ -154,6 +156,7 @@ Sizing alone is not enough to decide between roadmap and epic. Use this checklis
 | `/agile-refinement` | Validate planning artifacts and review code |
 | `/agile-status` | Track progress (checkpoint, consolidation, closure) |
 | `/agile-sprint` | Sprint planning ceremony |
+| `/agile-reconcile` | Planned scope vs work done, added value, card map |
 | `/agile-review` | Sprint review, metrics, and demo |
 | `/agile-retro` | Retrospective with improvement actions |
 | `/agile-tdd` | TDD coaching and optional enforcement |
