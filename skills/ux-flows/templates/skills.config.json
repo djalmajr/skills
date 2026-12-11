@@ -12,13 +12,11 @@
     },
     "regression": {
       "tool": "playwright",
-      "root": "e2e",
-      "heavyRuns": "ci"
+      "root": "e2e"
     },
     "races": {
       "tool": "tear",
-      "requirement": "optional",
-      "heavyRuns": "ci"
+      "requirement": "optional"
     }
   }
 }

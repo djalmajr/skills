@@ -17,7 +17,7 @@ const toolsByMode = {
 }
 const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
 const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear", "@anomaly/tear-browser"] }
-const tearBrowserHint = "; then install the headless Chromium its own playwright-core expects, from inside node_modules/@anomaly/tear-browser: npx playwright-core install chromium-headless-shell (at the project root it installs the project's Playwright build instead)"
+const tearBrowserHint = "; then install the headless Chromium for the playwright-core version that @anomaly/tear-browser pins in its package.json: npx playwright-core@<that version> install chromium-headless-shell (without the version, it installs the project's own Playwright build)"
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isDirectory = (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory()
@@ -182,7 +182,7 @@ function doctor(root) {
     inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
     const { heavyRuns, heavyRunsDeclared } = settings[mode]
     if (heavyRuns === "local") report("INFO", mode + ": heavy runs stay local (ux." + mode + ".heavyRuns); keep the fast gate per change")
-    else if (heavyRuns === "ci") report("INFO", mode + ": heavy runs go to CI" + (heavyRunsDeclared ? " (ux." + mode + ".heavyRuns)" : " by default; set ux." + mode + ".heavyRuns to local if the developer prefers this machine"))
+    else if (heavyRuns === "ci") report("INFO", mode + ": heavy runs go to CI" + (heavyRunsDeclared ? " (ux." + mode + ".heavyRuns)" : " by default; set ux." + mode + ".heavyRuns to local if the developer prefers to run them locally"))
   }
   for (const [index, item] of settings.requirements.entries()) {
     const name = item.command ?? item.file

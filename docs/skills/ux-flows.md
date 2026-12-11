@@ -62,13 +62,11 @@ A project can create `skills.config.json` at its root. The file is optional and 
     },
     "regression": {
       "tool": "playwright",
-      "root": "e2e",
-      "heavyRuns": "ci"
+      "root": "e2e"
     },
     "races": {
       "tool": "tear",
-      "requirement": "optional",
-      "heavyRuns": "ci"
+      "requirement": "optional"
     }
   }
 }

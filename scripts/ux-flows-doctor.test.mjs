@@ -314,7 +314,7 @@ test("fails when tear is required and missing, and skips it when disabled", () =
 test("reports where heavy runs go: CI by default, local when the project says so", () => {
   const byDefault = fixture({ "e2e/flows/login.md": loginFlow })
   const out = output(run(byDefault, "/usr/bin:/bin"))
-  assert.match(out, /INFO\s+races: heavy runs go to CI by default; set ux\.races\.heavyRuns to local/)
+  assert.match(out, /INFO\s+races: heavy runs go to CI by default; set ux\.races\.heavyRuns to local if the developer prefers to run them locally/)
   assert.match(out, /INFO\s+regression: heavy runs go to CI by default/)
   const local = fixture({
     "e2e/flows/login.md": loginFlow,
@@ -339,9 +339,9 @@ test("rejects an unknown heavy-run place and heavyRuns on modes without heavy ru
   assert.match(output(other), /ux\.walkthrough\.heavyRuns is only valid for regression and races/)
 })
 
-test("tells to install tear's Chromium from inside the tear-browser package", () => {
+test("tells to install the Chromium for the playwright-core version tear-browser pins", () => {
   const root = fixture({ "e2e/flows/login.md": loginFlow })
-  assert.match(output(run(root, "/usr/bin:/bin")), /inside node_modules\/@anomaly\/tear-browser: npx playwright-core install chromium-headless-shell/)
+  assert.match(output(run(root, "/usr/bin:/bin")), /version that @anomaly\/tear-browser pins in its package\.json: npx playwright-core@<that version> install chromium-headless-shell/)
 })
 
 test("rejects another tool for races", () => {
