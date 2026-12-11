@@ -32,11 +32,11 @@ another kind does not satisfy it; report the real check as `NOT RUN` or
 `BLOCKED`.
 
 **Blocked on the owner.** Some layers can only run with the owner: an approval
-on their device, an exclusive session, infrastructure only the owner can open. When such an item
-is `BLOCKED` only for that reason, the owner may accept the block for this
-change. The closure records who accepted it, when, and what stays unproven; the
-item stays listed as open until it runs. An accepted block never covers a
-`FAIL`, and nobody but the owner can accept it.
+on their device, an exclusive session, infrastructure only the owner can open.
+When such an item is `BLOCKED` only for that reason, the owner may accept the
+block for this change. The closure records who accepted it, when, and what stays
+unproven; the item stays listed as open until it runs. An accepted block never
+covers a `FAIL`, and nobody but the owner can accept it.
 
 ## Test layers
 
