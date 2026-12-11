@@ -287,10 +287,16 @@ test("suggests tear for order and timing regressions when it is missing", () => 
   assert.match(output(result), /chromium-headless-shell/)
 })
 
-test("reports tear as available when the package is installed", () => {
+test("reports tear as available only when both packages are installed", () => {
+  const half = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "node_modules/@anomaly/tear/package.json": "{}",
+  })
+  assert.match(output(run(half, "/usr/bin:/bin")), /WARN\s+races: tear is missing/)
   const root = fixture({
     "e2e/flows/login.md": loginFlow,
     "node_modules/@anomaly/tear/package.json": "{}",
+    "node_modules/@anomaly/tear-browser/package.json": "{}",
   })
   const result = run(root, "/usr/bin:/bin")
   assert.equal(result.status, 0)

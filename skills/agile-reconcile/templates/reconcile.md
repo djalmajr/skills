@@ -9,6 +9,7 @@
 | Group | Items | With card | Without card |
 |---|---|---|---|
 | Planned | | | |
+| Planned without change | | | |
 | Consequence of the plan | | | |
 | Added value outside the scope | | | |
 | Pending on third parties | | | |
@@ -22,6 +23,13 @@ Key points (three lines at most): what the cycle delivered beyond the plan, and 
 | Item | Repository | Change | MR / commit | Card(s) | Status |
 |---|---|---|---|---|---|
 | | | | | | merged / in review / in progress |
+
+### Planned without change
+
+Planned items with no commit or merge request in the period.
+
+| Item | Scope source | Card(s) | Where it went (next cycle, dropped, waiting) |
+|---|---|---|---|
 
 ## Consequence of the plan
 

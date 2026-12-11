@@ -1,6 +1,6 @@
 ---
 name: agile-release
-description: Writes the release record of a version for the client, from the scope reconciliation of its range. Separates the planned scope from what entered during the work — QA returns, pre-existing defects fixed, technical and test improvements — and lists impediments with third parties and business decisions still open, each item with its card and merge request, in neutral wording. Use when a version is tagged or about to be, and the project needs a versioned release document that the release page on the tag can point to.
+description: Writes the release record of a version for the client, from the scope reconciliation of its range. Separates the planned scope from what entered during the work — fixes to planned stories (QA returns and regressions), pre-existing defects fixed, technical and test improvements — and lists impediments with third parties and business decisions still open, each item with its card and merge request, in neutral wording. Use when a version is tagged or about to be, and the project needs a versioned release document that the release page on the tag can point to.
 compatibility: opencode
 metadata:
   audience: engineering
@@ -77,7 +77,7 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ### 1. Fix the version and its range
 
-Name the version, the release date, and the refs of its range: the previous release tag against the new tag or the release branch. Name the planned scope the same way `/agile-reconcile` does (sprint, milestone, epic, or label) and quote its source.
+Name the version, the release date, and the refs of its range: the previous release tag against the new tag, or against the release branch while the tag does not exist yet (update the header when it is created). Name the planned scope the same way `/agile-reconcile` does (sprint, milestone, epic, or label) and quote its source.
 
 ### 2. Load the reconciliation
 
@@ -87,14 +87,16 @@ Use the `/agile-reconcile` artifact that covers exactly this range and scope. Wh
 
 | Release section | Comes from the reconciliation |
 |---|---|
-| Planned scope | *Planned* |
-| QA returns on planned items | *Consequence of the plan → QA returns* and *regressions* |
+| Planned scope | *Planned* and *Planned without change* |
+| Fixes to planned work | *Consequence of the plan*: *QA returns* and *regressions*, each with its origin |
 | Pre-existing defects found and fixed | *Added value → pre-existing product defect* |
 | Technical and test improvements | *Added value*: security, quality and tests, operations and CI, documentation, validation infrastructure, technical debt |
 | Impediments and pending on third parties | *Pending on third parties* |
 | Open business decisions | *Open business decisions* |
 
-Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, and the ruled-out list. An item with a merge request but no card keeps its merge request and shows no card; it is not flagged here.
+List every story of the planned scope, delivered or not, so the client sees what was requested. Map the statuses: *merged* → delivered; *in review* or *in progress* at the release ref → partially delivered or moved, as the scope source says; *Planned without change* → moved to the version the scope source names, or not delivered when it names none.
+
+Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, the ruled-out list, and the open questions. A question the client must answer belongs in *Open business decisions*: move it there in the reconciliation first. An item with a merge request but no card keeps its merge request and shows no card; it is not flagged here.
 
 ### 4. Write the record
 
@@ -104,7 +106,7 @@ Use `templates/release.md` from this skill. Save it where the project keeps rele
 
 Before handing off, read the record once against these rules:
 
-- Each item says what changed and its origin (planned story, QA return, pre-existing defect, technical improvement). No item says who found, proposed, or asked for it, and no item praises or blames a person or a team.
+- Each item says what changed and its origin (planned story, QA return, regression, pre-existing defect, technical improvement). No item says who found, proposed, or asked for it, and no item praises or blames a person or a team.
 - No secret values, internal hostnames, or customer data beyond what the client already has.
 - Counts in the summary match the tables.
 
@@ -122,7 +124,7 @@ Use `templates/release.md` from this skill as base.
 
 - Read-only by default. Tags, release pages, and tracker changes are outward-facing: propose, and act only after explicit approval.
 - Build from the reconciliation of the same range. Never classify an item differently from it.
-- Every item needs its evidence: merge request or commit, and the card when there is one. Never cite a number you did not find.
+- Every item needs its evidence: merge request or commit, and the card when there is one. A planned story without change cites the scope source; impediments and open business decisions cite the card, merge request thread, or meeting note where they were raised. Never cite a number you did not find.
 - Neutral wording: what was done and where it came from, never who took the initiative.
 - Never print secret values: cite the card instead.
 - One record per version. A later fix to a released version gets its own record.

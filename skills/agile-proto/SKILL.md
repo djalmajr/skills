@@ -31,7 +31,7 @@ Use the same `--agent` flags used to install this package when the machine has s
 
 ## Language
 
-Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are. Product UI copy, sample data, text quoted from the product and the locale of a recorded app follow the product's locale.
 
 ## Project root
 

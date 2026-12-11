@@ -136,7 +136,7 @@ Use `templates/reconcile.md` from this skill as base.
 ## Rules
 
 - Read-only by default. Creating, labelling, or commenting on tracker cards is outward-facing: propose, and act only after explicit approval.
-- Every item needs evidence. No commit or merge request, no row. Pending items and open business decisions cite the card, merge request thread, or meeting note where they were raised.
+- Every item needs evidence. No commit or merge request, no row. Pending items and open business decisions cite the card, merge request thread, or meeting note where they were raised; a planned item with no change in the period goes to *Planned without change* and cites the scope source.
 - Never cite a card number you did not find. "No card" is a valid answer.
 - Never print secret values when a finding involves credentials: cite file and line.
 - Classify by what the change does, not by who asked for it or when. Describe each item by what changed and where it came from (planned item, QA return, pre-existing defect), never by who proposed it.

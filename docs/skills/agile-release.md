@@ -1,6 +1,6 @@
 # agile-release
 
-Writes the release record of one version for the client. It starts from the `/agile-reconcile` artifact of the release range and separates the planned scope from what entered during the work: QA returns on planned stories, pre-existing defects found and fixed, and technical and test improvements. It also lists impediments with third parties and business decisions still open. Every item carries its card and merge request.
+Writes the release record of one version for the client. It starts from the `/agile-reconcile` artifact of the release range and separates the planned scope from what entered during the work: fixes to planned stories (QA returns and regressions), pre-existing defects found and fixed, and technical and test improvements. It also lists impediments with third parties and business decisions still open. Every item carries its card and merge request.
 
 The record is neutral: it says what was done and where each item came from, never who proposed it. It lives in the repository, goes through a merge request like code, and the release page on the tag points to it.
 
@@ -27,7 +27,7 @@ The record is neutral: it says what was done and where each item came from, neve
 A project ships version 1.1.0 at the end of a sprint whose stories were requested by the client.
 
 1. Run `/agile-reconcile` over the range `v1.0.0` → `v1.1.0`, with the sprint as the planned scope.
-2. Run `/agile-release 1.1.0`. The skill reads the reconciliation and maps its groups: planned stories, QA returns, pre-existing defects, technical and test improvements, pending on third parties, open business decisions.
+2. Run `/agile-release 1.1.0`. The skill reads the reconciliation and maps its groups: planned stories (delivered or not), fixes to planned work, pre-existing defects, technical and test improvements, pending on third parties, open business decisions.
 3. It writes `docs/releases/1.1.0.md` from the template, leaves out internal items (proposed cards, work in flight), and checks the wording for neutrality.
 4. The record goes through a merge request. After the merge, the skill proposes the release page on the tag with a link to the record; it creates it only after approval.
 

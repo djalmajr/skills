@@ -14,7 +14,7 @@ The OpenCode edit guard requires `CHECKLIST_GUARD_OPENCODE_GATE=1`.
 
 ## Language
 
-Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are, and so do the column names the guards require (`Issue` or `Card`, `Situação`).
 
 ## Project root
 

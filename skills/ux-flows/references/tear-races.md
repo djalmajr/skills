@@ -32,7 +32,7 @@ The test lists the actions a user can take now (read from the page), performs on
 ## Gates
 
 - **Per change:** the pinned replay of each fixed race and a short run (tens of runs). These are fast and deterministic.
-- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) belong in CI on a schedule, nightly, or at release. A race can need many runs before it shows: an example race took 56 runs to appear.
+- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) belong in CI on a schedule, nightly, or at release. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
 
 ## Limits
 

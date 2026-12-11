@@ -166,7 +166,8 @@ function doctor(root) {
     }
     const packages = packagesByTool[tool]
     const packageName = packages[0]
-    const available = tool === "e2e" ? hasE2E : roots.some((dir) => isFile(join(dir, "node_modules", packageName, "package.json")))
+    const installed = (name) => roots.some((dir) => isFile(join(dir, "node_modules", name, "package.json")))
+    const available = tool === "e2e" ? hasE2E : tool === "tear" ? packages.every(installed) : installed(packageName)
     const declaringDir = roots.find((dir) => {
       const manifest = packageInfo(dir)
       return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]

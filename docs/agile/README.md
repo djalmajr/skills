@@ -71,6 +71,7 @@ Each skill README contains full documentation with examples, tips, and chaining 
 |-------|-------|
 | [planning](../skills/agile-sprint.md) | Plan cycle: objective, items, capacity |
 | [reconcile](../skills/agile-reconcile.md) | Planned scope vs work done, added value outside the plan, card map |
+| [release](../skills/agile-release.md) | Client-facing release record of a version, built from the reconciliation |
 | [review](../skills/agile-review.md) | Review, metrics, and demo for stakeholders |
 | [retro](../skills/agile-retro.md) | Retrospective with improvement actions |
 
