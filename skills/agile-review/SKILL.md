@@ -13,7 +13,7 @@ Use this skill to consolidate sprint deliveries into a clear, objective review/d
 
 ## Language
 
-Write the artifact in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 
@@ -76,7 +76,7 @@ Gather information from:
 - Registered scope changes
 - The reconciliation artifact from `/agile-reconcile`, when it exists: its *added value outside the scope* section goes into the scope changes of the review
 
-Count an item as delivered only when its closure state is **done** (as defined by `/agile-status`: every applicable per-change item PASS or N/A with reason, review `ok`). Items closed as **partial** are shown as partial, with what is missing; items with FAIL, NOT RUN, or BLOCKED verdicts are not presented as delivered.
+Count an item as delivered only when its closure state is **done** (as defined by `/agile-status`: every applicable per-change item PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run, as defined in the validation contract), review `ok`). Items closed as **partial** are shown as partial, with what is missing; items with FAIL, NOT RUN, or BLOCKED without the owner's recorded acceptance are not presented as delivered. List each accepted block with what stays unproven. A partial item the owner accepted with one criterion pending, recorded on its card, appears in `/agile-release` as *delivered with a caveat*.
 
 For each delivered item, register:
 - What was expected (from sprint planning)

@@ -35,7 +35,9 @@ The agile skills share one way to say whether work is proven:
 - **Validation contract:** each project keeps `VALIDATION.md` (or an equivalent it already uses) listing test layers with their commands, per-change checks, and manual checks. `agile-tdd` creates it from its template.
 - **Verdicts:** every verification item ends in `PASS`, `FAIL`, `NOT RUN` (with why), `BLOCKED` (with what is missing), or `N/A` (with why it does not apply). Not proven is never `PASS`.
 - **Applicable items:** chosen when the change is planned, in proportion to its size. Layers gated at release are reported at release, not per story.
-- **Done vs partial:** done only when every applicable item is `PASS` or `N/A` on the final code (planning-only commits don't count); otherwise partial, listing what is missing (`agile-status`, `agile-review`).
+- **Evidence kind:** each `PASS` says whether it rests on `real`, `simulated`, `fixture`, or `manual` evidence; a fixture or simulation does not prove the real path.
+- **Blocked on the owner:** an item that only the owner can run (approval on their device, an exclusive session) may stay `BLOCKED` with the owner's recorded acceptance: who, when, and what stays unproven. It never covers a `FAIL`.
+- **Done vs partial:** done only when every applicable item is `PASS`, `N/A`, or `BLOCKED` with the owner's recorded acceptance (a layer only the owner can run) on the final code (planning-only commits don't count); otherwise partial, listing what is missing (`agile-status`, `agile-review`).
 - **Proof per acceptance criterion:** a command, test name, or checkable result (`agile-story`, `agile-epic`).
 - **Independent review:** by a fresh session, another agent, or a person. Findings are `blocker` (security, in-scope correctness, acceptance without proof) or `minor`; verdict `ok` means no open blocker; every finding answered (`fixed`, `declined: <reason>`, or `backlog: <item>`) (`agile-refinement`).
 - **Decisions:** decision, why, alternatives, cost to reverse, status (`agile-story`, `agile-epic`).
@@ -85,7 +87,7 @@ A few patterns recur across real sessions:
 
 - **Pass enough context up front.** Each skill accepts `$ARGUMENTS`. The richer the args, the fewer back-and-forth questions. For most skills, an args block of 3–6 lines covering project path, goal, constraints, and output language is the sweet spot.
 - **State the project root in the args** when the active CWD differs from the project (e.g., `Project root: /abs/path/to/project`). Avoids the silent-misplace failure mode the `## Project root` section was added to prevent.
-- **Artifacts follow your language.** Every skill writes its artifacts in the language you write in, even though the skills themselves are in English. Ask explicitly for another language when you need one (for example, `Output language: English`).
+- **Artifacts follow your language.** Every skill writes its artifacts in the language you write in, even though the skills themselves are in English. Two things override it: an explicit request (for example, `Output language: English`), and a language rule the project documents in `AGENTS.md`, `CLAUDE.md`, or its writing guide for committed files or for documents addressed to its client or users.
 - **Pick `plan-only` vs `plan-then-implement`** for `/agile-story` based on the surrounding workflow. Plan-only when refining ahead of execution; plan-then-implement when ready to code in the same session.
 
 ## Chain of skills, by entry point

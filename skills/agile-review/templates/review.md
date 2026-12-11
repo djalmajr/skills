@@ -13,6 +13,7 @@
 - **Planned:** (from sprint planning)
 - **Delivered:** (actual result)
 - **Deviations:** (if any)
+- **Blocks accepted by the owner:** (layer, what stays unproven; or none)
 - **Demo:** (how to demonstrate)
 
 ## Items not delivered

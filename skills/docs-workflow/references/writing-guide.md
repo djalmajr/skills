@@ -100,7 +100,7 @@ shows; the diagram sits where it helps.
 
 ## Style
 
-Short sentences, active voice, the user's language unless they ask for another. Explain an acronym at
+Short sentences, active voice, the user's language unless they ask for another or the project documents a language rule, which wins. Explain an acronym at
 its first use. Code identifiers in backticks. A glob inside code needs
 protection (`+{be}/rest/**+` in AsciiDoc) or the renderer turns it into bold.
 Every paragraph, list item, definition term, and table cell sits on one line,

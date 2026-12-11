@@ -18,7 +18,7 @@ If empty, ask which backlog or initiative will be planned.
 
 ## Language
 
-Write the artifact in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 
@@ -93,7 +93,7 @@ Each item must have:
 
 If an item doesn't have DoR, it doesn't enter the sprint — needs decomposition via `/agile-epic` or validation via `/agile-refinement`.
 
-**Definition of Done (DoD):** every applicable per-change item of the project's validation contract (`VALIDATION.md` or equivalent) is PASS, or N/A with reason, on the final code (planning-only commits don't count), and the independent review verdict is `ok`. Release-gate layers are reported at release and do not hold a sprint item. An item closed with anything less counts as partial in `/agile-review`, not as delivered. If the project has no contract, agree on the DoD in the sprint plan and suggest `/agile-tdd` to write one.
+**Definition of Done (DoD):** every applicable per-change item of the project's validation contract (`VALIDATION.md` or equivalent) is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run, as defined in the validation contract), on the final code (planning-only commits don't count), and the independent review verdict is `ok`. Release-gate layers are reported at release and do not hold a sprint item. An item closed with anything less counts as partial in `/agile-review`, not as delivered. If the project has no contract, agree on the DoD in the sprint plan and suggest `/agile-tdd` to write one.
 
 ### 5. Order execution
 

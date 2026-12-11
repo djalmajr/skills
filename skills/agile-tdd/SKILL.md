@@ -18,7 +18,7 @@ If empty, ask what will be tested.
 
 ## Language
 
-Write artifacts and test descriptions in the user's language. Use another language only when the user explicitly asks for it. When in doubt, ask. Test code itself (function names, assertions) stays in English.
+Write artifacts and test descriptions in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. When in doubt, ask. Test code itself (function names, assertions) stays in English.
 
 ## Project root
 
@@ -86,7 +86,7 @@ Each project keeps one contract of what must be proven before a change is done: 
   2. write one layer row per check, with its command and any flag that makes it strict (for example an env var that turns skips into failures);
   3. mark each row `per change` or `release`, choosing layers with `references/by-project-type.md`;
   4. write the per-change checks in the project's own terms (screens, endpoints, commands, documents).
-- Every item ends in **PASS, FAIL, NOT RUN, BLOCKED**, or **N/A** with the reason. Not proven is never PASS. A change is done only when every applicable per-change item is PASS (or N/A) on the final code; otherwise it is partial. Layers marked as release gates are reported at release, not per change.
+- Every item ends in **PASS, FAIL, NOT RUN, BLOCKED**, or **N/A** with the reason. Not proven is never PASS. A change is done only when every applicable per-change item is PASS, N/A, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run) on the final code; otherwise it is partial. Each PASS names its evidence kind (real, simulated, fixture, manual); a fixture or simulation does not prove the real path. Layers marked as release gates are reported at release, not per change.
 - `/agile-story` copies its Verification items from the contract; `/agile-status` (closure) reports one verdict per item.
 
 ## Choosing test layers

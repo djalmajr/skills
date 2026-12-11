@@ -64,7 +64,8 @@ retrospectively.
 -->
 
 ### Delivery state
-- **State:** done (every applicable item PASS or N/A with reason) / partial (list what is missing)
+- **State:** done (every applicable item PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance) / partial (list what is missing)
+- **Blocks accepted by the owner:** item, who accepted, when, what stays unproven (or none)
 - **Commit verified:** `<sha>`
 - **Evidence reused vs rerun:** what was reused (and why it is still valid) and what was rerun
 
@@ -76,14 +77,14 @@ Epic closure: list each story's closure state and each epic acceptance criterion
 Report real results with counts. Say what was proven, no more.
 -->
 
-| Item | Command / check | Verdict | Evidence |
-|---|---|---|---|
-| <item from VALIDATION.md, e.g. lint> | `<command>` | | |
-| <item from VALIDATION.md, e.g. tests> | `<command>` | | X of Y passed |
-| Acceptance criteria proofs | per criterion | | |
-| Real user path on existing state | what was exercised | | |
-| Manual checks | viewports / devices | | |
-| Docs | updated / N/A (reason) | | |
+| Item | Command / check | Verdict | Evidence kind | Evidence |
+|---|---|---|---|---|
+| <item from VALIDATION.md, e.g. lint> | `<command>` | | real / simulated / fixture / manual | |
+| <item from VALIDATION.md, e.g. tests> | `<command>` | | | X of Y passed |
+| Acceptance criteria proofs | per criterion | | | |
+| Real user path on existing state | what was exercised | | | |
+| Manual checks | viewports / devices | | manual | |
+| Docs | updated / N/A (reason) | | | |
 
 **Automated vs manual:** which checks are automated, which stay manual and why. A regression found manually gets an automated test before closing.
 
