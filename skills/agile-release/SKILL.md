@@ -150,7 +150,7 @@ Use `templates/release.md` from this skill as base.
 
 ## Rules
 
-- Read-only by default. Tags, release pages, and tracker changes are outward-facing: propose, and act only after explicit approval.
+- Read-only by default. Tags, release pages, comments, and tracker changes are never automatic: propose them and act only on what the developer approves, item by item.
 - Build from the reconciliation of the same range. Never classify an item differently from it.
 - Every item needs its evidence: change request or commit, and the card when there is one. A planned story without change cites the scope source (and, when accepted in this version, the commit that carried its code); known defects cite where they were found and their card; impediments and open business decisions cite the card, change request thread, or meeting note where they were raised. Never cite a number you did not find.
 - Neutral wording: what was done and where it came from, never who took the initiative.

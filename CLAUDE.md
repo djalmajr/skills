@@ -6,6 +6,10 @@ Write public repository content in English, including skill instructions, guides
 
 The artifacts a skill generates for its user follow the user's language, not the repository's: every `SKILL.md` has a `## Language` section saying to write in the user's language, and to use another language only when the user explicitly asks for it or when the project documents a language rule (for committed files or documents addressed to its client or users), which then wins.
 
+## Publishing
+
+Skills never publish on their own to a tracker or code host (GitLab, GitHub, Jira, Linear, or similar). They map findings and draft cards, comments, issues, and release pages; the developer decides, item by item, what gets published.
+
 ## Validation
 
 Run `npm test` before every PR; CI runs the same command plus the media and excalidraw smoke tests. It checks that:

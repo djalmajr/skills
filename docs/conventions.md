@@ -41,6 +41,7 @@ The agile skills share one way to say whether work is proven:
 - **Proof per acceptance criterion:** a command, test name, or checkable result (`agile-story`, `agile-epic`).
 - **Independent review:** by a fresh session, another agent, or a person. Findings are `blocker` (security, in-scope correctness, acceptance without proof) or `minor`; verdict `ok` means no open blocker; every finding answered (`fixed`, `declined: <reason>`, or `backlog: <item>`) (`agile-refinement`).
 - **Decisions:** decision, why, alternatives, cost to reverse, status (`agile-story`, `agile-epic`).
+- **Publishing:** skills map findings and draft cards, comments, and release pages, but never publish to a tracker or code host (GitLab, GitHub, Jira, Linear, or similar) on their own. The developer decides, item by item, what gets published.
 
 ## Project tracker — optional
 

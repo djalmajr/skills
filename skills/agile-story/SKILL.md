@@ -119,7 +119,7 @@ When the story file already exists from `/agile-epic`, this skill **adds executi
 - Story-time adds **per-task `Done when:` criteria**, the **`Test-first plan`**, and concrete **verification commands**.
 - Story-time records choices in the **`Decisions`** table inside `Approach` and keeps it updated during execution.
 - Story-time may fill or sharpen the **proof** of each existing acceptance criterion and move the criteria into the story's own `Acceptance criteria` section, without changing the criteria themselves.
-- If the initiative records a project tracker (in the intake, or in the epic overview when there is no intake), update the story's item there with the plan's acceptance criteria and status.
+- If the initiative records a project tracker (in the intake, or in the epic overview when there is no intake), draft the update of the story's item there (acceptance criteria and status). Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item.
 
 ## Where to save
 

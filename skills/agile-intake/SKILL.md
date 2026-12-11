@@ -127,7 +127,7 @@ Register the recommendation in the intake and confirm with the user.
 - Ask for the initiative name (e.g., `component-tests`, `auth-refactor`, `mvp-reserva`). Pick a **kebab-case slug** describing the initiative (not the artifact). Avoid sequential numbers, dates, or labels like `intake-1`; pick a slug stable enough to survive scope evolution.
 - Save at `planning/<initiative>/intake.md`
 - If the user prefers not to save, present inline
-- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: create or update the matching item with the problem, scope, and open questions, and link it from the intake. The file under `planning/` stays the default; ask once per initiative and do not assume a specific tool.
+- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: draft the matching item with the problem, scope, and open questions, and link it from the intake once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under `planning/` stays the default; ask once per initiative and do not assume a specific tool.
 
 ### 5. Chain
 

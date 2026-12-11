@@ -176,7 +176,7 @@ A finding is a hypothesis until it is reproduced deterministically. Reproduce it
 
 ### Reproducing a finding
 
-Write each reproduction as a deterministic test that asserts the **correct** behavior, so it is red while the defect is present and green once it is fixed. A red reproduction is the proof for the card, and the same test becomes the card's regression test after the fix.
+Write each reproduction as a deterministic test that asserts the **correct** behavior, so it is red while the defect is present and green once it is fixed. A red reproduction is the proof for the finding, and the same test becomes the card's regression test after the fix.
 
 - **Own data.** Each test creates the records it needs with a unique suffix (a timestamp or a random token in the name) and reads the period it checks (month, date) from the screen or the clock. It never depends on seed values or on the state an exploration left behind, so it can run again.
 - **Contradiction between two screens.** Read the value on each screen and assert that they agree; put both values in the assertion message. One capture cannot show both sides, so the message is the evidence.
@@ -216,7 +216,7 @@ Pass `--session <persona>` with the session the flow's setup test saved under th
 ### Outputs, in this order
 
 1. **Flow refinement.** A step, state, error or variation that the run observed and confirmed goes into the flow file: a step's wording, a missing intermediate screen, an error the flow did not name, a variation the flow should carry. A divergence between the script and the screen is either a correction of the flow (the script was wrong) or a defect (the screen is wrong); decide from the evidence and the persona's goal, and record it. Refining the flow is the default result of any run, even when no defect appears.
-2. **Card.** A confirmed bug or incoherence becomes one card: the flow `id`, a capture in the state the finding describes (theme, viewport), the steps that reproduce it and the expected result from the flow. A finding without a capture in the state it names stays a hypothesis and becomes no card until that capture exists ([Known false positives and traps](#known-false-positives-and-traps)). Reproduce the finding deterministically first.
+2. **Card draft.** A confirmed bug or incoherence becomes one card draft, kept in the project's findings until the developer decides whether to publish it (publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item): the flow `id`, a capture in the state the finding describes (theme, viewport), the steps that reproduce it and the expected result from the flow. A finding without a capture in the state it names stays a hypothesis and becomes no card until that capture exists ([Known false positives and traps](#known-false-positives-and-traps)). Reproduce the finding deterministically first.
 3. **Regression test.** Each corrected card gets one deterministic test in the project's regression runner (`ux.regression`), with a title that starts with the flow `id` and a negative control that fails while the defect is present. Update the coverage map that records which flows have a regression test in the same PR, so the flow, the card and the test point at each other.
 
 ### Area sweep

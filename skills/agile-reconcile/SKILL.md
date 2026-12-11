@@ -141,7 +141,7 @@ Use `templates/reconcile.md` from this skill as base.
 
 ## Rules
 
-- Read-only by default. Creating, labelling, or commenting on tracker cards is outward-facing: propose, and act only after explicit approval.
+- Read-only by default. Map every finding, but never publish it on your own: creating, labelling, or commenting on tracker cards is outward-facing. Propose the drafts and act only on the ones the developer approves, item by item.
 - Every item needs evidence. No commit or merge request, no row, except in the tables without changes: pending items and open business decisions cite the card, change request thread, or meeting note where they were raised; *Planned without change* cites the scope source (and, for *accepted in this cycle*, the earlier commit); *Found, not fixed* cites where it was found and the card.
 - Never cite a card number you did not find. "No card" is a valid answer. Numbers from a local checklist or list are not cards.
 - Never print secret values when a finding involves credentials: cite file and line.
