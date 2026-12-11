@@ -42,17 +42,18 @@ item stays listed as open until it runs. An accepted block never covers a
 
 Pick the layers that fit the project type (the agile-tdd skill ships a guide,
 `references/by-project-type.md`, inside the skill). Keep a row that does not
-apply to this repository with `N/A: <reason>`; delete only rows that can never apply. **Gate** says when the layer must pass: `per change`
-layers are reported by every story closure; `release` layers are reported when
-releasing and do not make a single story partial. **Required evidence** is `any`, or `real` when only the real dependency, device,
-or service proves the layer.
+apply to this repository with `N/A: <reason>`; delete only rows that can never
+apply. **Gate** says when the layer must pass: `per change` layers are reported
+by every story closure; `release` layers are reported when releasing and do not
+make a single story partial. **Required evidence** is `any`, or `real` when only
+the real dependency, device, or service proves the layer.
 
 | Layer | Command | Gate | Required evidence | Applies? / why not |
 |---|---|---|---|---|
 | Typecheck | `<command>` | per change | any | |
 | Lint (code, docs, or structure) | `<command>` | per change | any | |
 | Unit | `<command>` | per change | any | |
-| Integration (real dependency: DB, HTTP, filesystem) | `<command>` | per change | any | |
+| Integration (real dependency: DB, HTTP, filesystem) | `<command>` | per change | real | |
 | Contract (API / schema in sync on both sides) | `<command>` | per change | any | |
 | End to end (critical flows only) | `<command>` | per change or release | any | |
 | Mutation (critical module) | `<command>` | release | any | |

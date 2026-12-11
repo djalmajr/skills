@@ -103,6 +103,7 @@ List every story of the planned scope, delivered or not, so the client sees what
 Map the statuses, reading the tracker's own status field or labels (including localized labels) and recording the mapping in *Notes* when it is not obvious:
 
 - *merged* and closed as done → **delivered**;
+- *merged* with no closure state or tracker status → **delivered**, noting the missing closure in *Notes*;
 - closed as partial, but the owner accepted it with one acceptance criterion pending, recorded on its card → **delivered with a caveat**: name the criterion; the pending work stays on the story's own card, never on a new card. Without that acceptance it is **partially delivered**;
 - *in review* or *in progress* at the release ref → **partially delivered** or **moved**, as the scope source says;
 - *Planned without change*, by its "Where it went" column (this takes precedence over the merge state): *accepted in this cycle* → **delivered, accepted in this version**, naming the version that carried the code; next cycle → moved to the version a document names for it, or **moved to the next cycle**; waiting → **moved**, saying on what; dropped → **not delivered**.
