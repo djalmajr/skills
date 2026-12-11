@@ -39,7 +39,7 @@ releasing and do not make a single story partial.
 | Contract (API / schema in sync on both sides) | `<command>` | per change | |
 | End to end (critical flows only) | `<command>` | per change or release | |
 | Mutation (critical module) | `<command>` | release | |
-| Other (property-based, fuzzing, visual, performance) | `<command>` | | |
+| Other (property-based, fuzzing, simulation of races, visual, performance) | `<command>` | | |
 
 ## Per-change checks
 

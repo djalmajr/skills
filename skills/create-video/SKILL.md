@@ -13,6 +13,10 @@ Initial context via slash: `$ARGUMENTS`
 
 Parse `--type=` and the optional screencast argument `--recorder=browse|playwright` from `$ARGUMENTS`.
 
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+
 ## Project root
 
 - Screencast: `<project-root>/tmp/screencast/<module>/`

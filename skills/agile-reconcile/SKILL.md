@@ -1,6 +1,6 @@
 ---
 name: agile-reconcile
-description: Reconciles the work actually done in a sprint, milestone, or initiative with its planned scope. Classifies every change as planned, consequence of the plan, added value outside the scope, or pending on third parties, maps each one to its tracker card, and proposes cards for the ones without. Use when a cycle ends or a stakeholder asks what was done beyond the plan, what has no card, or what valuable work fell outside the sprint.
+description: Reconciles the work actually done in a sprint, milestone, or initiative with its planned scope. Classifies every change as planned, consequence of the plan (including QA returns), added value outside the scope, or pending on third parties, records the business decisions still open, maps each item to its tracker card, and proposes cards for the ones without. Use when a cycle ends or a stakeholder asks what was done beyond the plan, what has no card, or what valuable work fell outside the sprint.
 compatibility: opencode
 metadata:
   audience: engineering
@@ -15,7 +15,7 @@ Initial context received via slash: $ARGUMENTS
 
 ## Language
 
-Write the artifact in the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 
@@ -57,7 +57,7 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 - Account for every change of the period, with its evidence
 - Make visible the value delivered outside the plan, so it is neither lost nor mistaken for scope creep
 - Keep the tracker honest: every relevant change has a card, and every card claimed as done has a change
-- Separate what the team can still do from what depends on third parties
+- Separate what the team can still do from what depends on third parties, and from the business decisions still open
 
 ## When to use
 
@@ -97,14 +97,16 @@ Every item lands in exactly one group:
 | Group | What goes in |
 |---|---|
 | **Planned** | Implements the reference scope |
-| **Consequence of the plan** | Fixes something the planned work itself broke (a regression of the upgrade, a test the migration made flaky) |
+| **Consequence of the plan** | Fixes a defect of the planned work itself. Subgroups: *QA return* (a planned item that failed its acceptance in QA or review and was fixed in the cycle) and *regression* (something the planned work broke elsewhere: a regression of the upgrade, a test the migration made flaky) |
 | **Added value outside the scope** | Was not planned and would have been worth doing anyway. Subgroups: *pre-existing product defect*, *security*, *quality and tests*, *operations and CI*, *documentation*, *validation infrastructure* (local stacks, end-to-end suites, seeds), *technical debt* |
-| **Pending on third parties** | A finding or change whose next step belongs to someone outside the team (credential revocation, a product decision, access) |
+| **Pending on third parties** | An impediment or a finding whose next step belongs to someone outside the team (credential revocation, access, an external system or vendor) |
+| **Open business decisions** | A question about the product that only the client or the product owner can answer, which blocks or shapes an item (a rule, a priority, an expected behavior). It records the question, not a change |
 
 Rules for borderline cases:
 
 - A fix for a defect that existed before the cycle is *added value*, even if found while doing planned work. Prove it predates the cycle (the defect is reachable on the baseline ref).
-- A fix that only exists because planned work broke something is a *consequence*, not added value.
+- A fix that only exists because planned work broke something, or because a planned item failed QA, is a *consequence*, not added value.
+- A product question waiting on the client is an *open business decision*; an action waiting on someone outside the team (access, a credential, a vendor fix) is *pending on third parties*.
 - Validation infrastructure is its own subgroup: it was built to prove the plan, but it stays as an asset. Ask whether the user counts it as planned (decision point above).
 
 ### 4. Map to cards
@@ -124,6 +126,8 @@ Use `templates/reconcile.md` from this skill. Save to `planning/<initiative>/rec
 - The *added value* section feeds the *scope changes* part of `/agile-review`.
 - Proposed cards and untouched desirable cards feed `/agile-sprint` or the backlog.
 - *Pending on third parties* becomes the list to send to them; keep it free of secret values.
+- *Open business decisions* go to the client or product owner, and to the next `/agile-sprint`.
+- At a release, `/agile-release` turns this artifact into the release record for the client.
 
 ## Reference template
 
@@ -132,16 +136,17 @@ Use `templates/reconcile.md` from this skill as base.
 ## Rules
 
 - Read-only by default. Creating, labelling, or commenting on tracker cards is outward-facing: propose, and act only after explicit approval.
-- Every item needs evidence. No commit or merge request, no row.
+- Every item needs evidence. No commit or merge request, no row. Pending items and open business decisions cite the card, merge request thread, or meeting note where they were raised.
 - Never cite a card number you did not find. "No card" is a valid answer.
 - Never print secret values when a finding involves credentials: cite file and line.
-- Classify by what the change does, not by who asked for it or when.
+- Classify by what the change does, not by who asked for it or when. Describe each item by what changed and where it came from (planned item, QA return, pre-existing defect), never by who proposed it.
 - Added value is not scope creep by default. Record why it was worth doing (risk removed, defect fixed, time saved); if it displaced planned work, say so.
 - Counts in the summary must match the tables.
 
 ## Chaining
 
 - Cycle ended → run this skill, then `/agile-review`, then `/agile-retro`.
+- Version released → run this skill over the release range, then `/agile-release`.
 - `/agile-status` closure (cycle-end) can call this skill when the delivery touched more than its stories.
 - Proposed cards approved → create them, then plan with `/agile-sprint`.
 
@@ -154,6 +159,7 @@ flowchart LR
     C --> D["/agile-reconcile"]
     D --> E["/agile-review"]
     E --> F["/agile-retro"]
+    D --> G["/agile-release"]
     D -.proposed cards.-> A
 ```
 

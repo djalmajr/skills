@@ -19,6 +19,10 @@ text. Do not implement. Do not start execution.
 `$ARGUMENTS` is the objective. If it is empty, ask in one sentence what to
 plan and wait.
 
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+
 ## Project root
 
 Write artifacts in the repo where the work will happen, not the agent's current

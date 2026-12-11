@@ -254,6 +254,10 @@ export function validate(root) {
     else if (fm.description.length > MAX_DESCRIPTION)
       err(where, `description has ${fm.description.length} chars (max ${MAX_DESCRIPTION})`)
 
+    const language = sectionText(text, "Language")
+    if (language === null) err(where, "missing ## Language section")
+    else if (!/user's language/.test(language) || !/explicitly asks/.test(language))
+      err(where, "Language section must default to the user's language and allow another only when the user explicitly asks")
     if (sectionText(text, "Prompting") === null) err(where, "missing ## Prompting section")
     if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")

@@ -12,8 +12,7 @@ description: >-
   cited code changed since the verified stamp and refresh just those
   chapters), --mode=convert (move docs between AsciiDoc and Markdown in a
   staging tree: citation set and gate proven, anchors/links/diagrams
-  inventoried for review). Triggers:
-  "document this codebase", "backfill ADRs", "adopt our existing docs",
+  inventoried for review). Triggers: "document this codebase", "backfill ADRs", "adopt our existing docs",
   "convert the docs to Markdown", "verify the doc citations", "docs lint in
   CI". Invoke it with /docs-workflow.
 argument-hint: "[--mode=write|adopt|lint|update|convert] [repo-path]"
@@ -47,6 +46,10 @@ Modes share the same scripts (`scripts/`), the same output structure, and the
 same citation discipline. `lint` is what the other modes end every step with;
 `update` is `lint` plus a drift report read from `git` history, and `convert`
 is a rewrite of the tree that the same gate and citation checker must bless.
+
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
 
 ## Project root
 
@@ -84,8 +87,8 @@ artifact:
   already in the other format is not rewritten on this answer's authority:
   conversion is `--mode=convert`, offered as its own question, and never run
   without confirmation.
-- **Output language** when the repository gives no clue (existing docs, team
-  language): offer the repo's language and English.
+- **Output language** only when existing docs use another language than the
+  user's: offer the user's language (recommended) and the docs' language.
 - **Chapter scope** (multi-select) when more than one area could be the first
   slice: offer the areas the survey found, biggest-coupling first.
 - **ADRs yes or no** when the brief does not ask for architecture records.

@@ -18,7 +18,7 @@ If empty, ask what will be tested.
 
 ## Language
 
-Write artifacts and test descriptions in the user's language. When in doubt, ask. Test code itself (function names, assertions) stays in English.
+Write artifacts and test descriptions in the user's language. Use another language only when the user explicitly asks for it. When in doubt, ask. Test code itself (function names, assertions) stays in English.
 
 ## Project root
 
@@ -162,6 +162,7 @@ Use the project's contract and `references/by-project-type.md` as guide:
 - Service that talks to DB or external API? Integration test.
 - Critical user flow that spans multiple systems? E2E test.
 - Front-end behavior with validation, API contract, permission, optimistic update, or offline/sync state? Integration test.
+- Behavior that depends on the order things arrive (a late response, a debounce, a push event crossing a request, async tasks racing)? A deterministic simulation test with Tear, which controls the clock, timers and message order; see `references/by-project-type.md`.
 - Static copy, simple rendering, or visual-only detail with no rule? Usually no test unless it protects a known regression.
 
 For local-first products, give priority to tests that cover command validation, optimistic state, offline queue persistence, reconciliation, conflict handling, permissions, and audit events.

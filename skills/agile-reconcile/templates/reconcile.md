@@ -12,6 +12,7 @@
 | Consequence of the plan | | | |
 | Added value outside the scope | | | |
 | Pending on third parties | | | |
+| Open business decisions | | | |
 | **Total** | | | |
 
 Key points (three lines at most): what the cycle delivered beyond the plan, and what still has no card.
@@ -23,6 +24,13 @@ Key points (three lines at most): what the cycle delivered beyond the plan, and 
 | | | | | | merged / in review / in progress |
 
 ## Consequence of the plan
+
+### QA returns
+
+| Item | Repository | Planned item and the acceptance it failed | How it was fixed | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|---|
+
+### Regressions
 
 | Item | Repository | What the plan broke and how it was fixed | MR / commit | Card(s) | Status |
 |---|---|---|---|---|---|
@@ -72,6 +80,11 @@ Key points (three lines at most): what the cycle delivered beyond the plan, and 
 ## Pending on third parties
 
 | Finding | Owner | What they need to do | Reference | Card(s) |
+|---|---|---|---|---|
+
+## Open business decisions
+
+| Question | Who decides | What it blocks or shapes | Where it was raised | Card(s) |
 |---|---|---|---|---|
 
 ## Tracker hygiene
