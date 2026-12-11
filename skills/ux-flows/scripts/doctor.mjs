@@ -6,9 +6,17 @@ const defaults = {
   walkthrough: { tool: "session-browser", requirement: "required" },
   exploration: { tool: "e2e", requirement: "optional" },
   regression: { tool: "playwright", requirement: "optional", root: "e2e" },
+  races: { tool: "tear", requirement: "optional" },
 }
-const toolsByMode = { walkthrough: ["session-browser", "e2e"], exploration: ["e2e"], regression: ["playwright", "e2e"] }
+const toolsByMode = {
+  walkthrough: ["session-browser", "e2e"],
+  exploration: ["e2e"],
+  regression: ["playwright", "e2e"],
+  races: ["tear"],
+}
 const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
+const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear", "@anomaly/tear-browser"] }
+const tearBrowserHint = "; then install the headless Chromium its playwright-core expects: npx playwright-core install chromium-headless-shell"
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isDirectory = (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory()
@@ -156,16 +164,18 @@ function doctor(root) {
       report("INFO", mode + ": session-browser selected; verify the live browser in the agent session")
       continue
     }
-    const packageName = tool === "playwright" ? "@playwright/test" : "e2e"
-    const packages = tool === "playwright" ? ["@playwright/test"] : e2ePackages
-    const available = tool === "e2e" ? hasE2E : roots.some((dir) => isFile(join(dir, "node_modules", packageName, "package.json")))
+    const packages = packagesByTool[tool]
+    const packageName = packages[0]
+    const installed = (name) => roots.some((dir) => isFile(join(dir, "node_modules", name, "package.json")))
+    const available = tool === "e2e" ? hasE2E : tool === "tear" ? packages.every(installed) : installed(packageName)
     const declaringDir = roots.find((dir) => {
       const manifest = packageInfo(dir)
       return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]
     })
     const configDir = roots.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
-    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
+    const extraHint = tool === "tear" ? tearBrowserHint : ""
+    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
   }
   for (const [index, item] of settings.requirements.entries()) {
     const name = item.command ?? item.file

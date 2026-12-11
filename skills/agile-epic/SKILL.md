@@ -18,7 +18,7 @@ If empty, ask which initiative will be structured.
 
 ## Language
 
-Write the artifact in the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 

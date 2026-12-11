@@ -29,6 +29,10 @@ Use the same `--agent` flags used to install this package when the machine has s
 
 4. Without the skill installed, do not block the prototype in this session: use the live docs at `https://djalmajr.github.io/htm-ui/` and the CDN modules. Official examples: [`apps/docs`](https://github.com/djalmajr/htm-ui/tree/main/apps/docs) and [`apps/todo`](https://github.com/djalmajr/htm-ui/tree/main/apps/todo). Do not copy the component catalog into the prototype.
 
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are. Product UI copy, sample data, text quoted from the product and the locale of a recorded app follow the product's locale.
+
 ## Project root
 
 Resolve all paths from the repository where the prototype lives, not from the skills repository. If the active directory is a sibling repository, prepend the explicit project root. Ask only when the target is genuinely ambiguous.

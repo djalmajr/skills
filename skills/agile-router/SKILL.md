@@ -16,6 +16,10 @@ Initial context received via slash: $ARGUMENTS
 If `$ARGUMENTS` is filled, use as context to determine the right skill.
 If empty, ask the user what they need help with.
 
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+
 ## Prompting
 
 Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below.
@@ -53,6 +57,7 @@ This skill knows only the `agile-*` skills. Requests outside them (UX walkthroug
 | What ceremony to run | Where are we in the sprint cycle? | `/agile-sprint`, `/agile-review`, `/agile-retro` |
 | What to track | How should I report progress? | `/agile-status` (checkpoint, consolidation, closure) |
 | What changed beyond the plan | What did we do outside the scope, and does it have cards? | `/agile-reconcile` |
+| What a version contains | Need the release record of a version for the client? | `/agile-release` |
 
 ## Decision tree
 
@@ -99,6 +104,7 @@ flowchart TD
 - **Period or milestone consolidation?** → `/agile-status` (consolidation mode)
 - **Delivery finished?** → `/agile-status` (closure mode)
 - **What was done outside the plan, and which of it has no card?** → `/agile-reconcile`
+- **Version tagged, and the client needs its release record?** → `/agile-reconcile` over the release range, then `/agile-release`
 
 ## Light sizing
 
@@ -157,6 +163,7 @@ Sizing alone is not enough to decide between roadmap and epic. Use this checklis
 | `/agile-status` | Track progress (checkpoint, consolidation, closure) |
 | `/agile-sprint` | Sprint planning ceremony |
 | `/agile-reconcile` | Planned scope vs work done, added value, card map |
+| `/agile-release` | Client-facing release record of a version |
 | `/agile-review` | Sprint review, metrics, and demo |
 | `/agile-retro` | Retrospective with improvement actions |
 | `/agile-tdd` | TDD coaching and optional enforcement |

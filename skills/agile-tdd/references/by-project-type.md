@@ -40,6 +40,7 @@ extra techniques earn their cost.
   smaller child or a pure function when the host is too heavy to mount.
 - **Watch for shared module state:** mount two instances to catch cross-instance coupling.
 - **Add:** fault injection for async I/O; end to end for the golden path only, asserting content.
+- **Order and timing races** (an older response replacing a newer one, a cancel while a submit is in flight, a push event crossing a response): a Tear component test (`*.tear.tsx`) mounts the real component in a headless browser under a controlled clock and network, tries many delivery orders, shrinks a failure, and replays it from a token. Use Playwright for flows with no ordering in them.
 - **Avoid:** "it renders" tests without assertions, large snapshots, testing library internals.
 
 ## 4. Concurrent core / desktop / CLI
@@ -47,6 +48,7 @@ extra techniques earn their cost.
 - **High value:** stateful property-based tests for stores and state machines;
   race and schedule exploration for shared state behind locks; memory-safety tools
   for unsafe or FFI code.
+- **Races between processes or apps** (a client and its server, workers and their store): a Tear system test (`*.system.ts`) runs them with Tear as their network, clock and scheduler, so a message ordering replays exactly.
 - **Long-running processes:** soak and leak tests, nightly.
 - **Performance-sensitive paths:** benchmark baselines with a regression gate.
 - **CLI:** golden tests on stdout, stderr, and exit codes; property tests on argument parsing.
@@ -68,6 +70,9 @@ external tool (a CLI, an API, a code generator).
 
 - Pin every counterexample a property test finds as a permanent regression.
 - Keep a fast pre-commit gate (typecheck, unit, lint) and move heavy gates
-  (mutation, end to end, soak) to CI, nightly, or release.
+  (mutation, end to end, soak, simulation searches with hundreds of runs) to CI,
+  nightly, or release. A pinned replay of a fixed race is fast and stays per change.
+- Tear changes quickly: before writing a Tear test, read the guide of the installed
+  version (`npx tear skill`) instead of relying on remembered API.
 - Confirm a test hook actually fires by feeding it a real payload.
 - Avoid shell tooling that works on one platform only (`sed -i`, `readlink -f`, `grep -P`).

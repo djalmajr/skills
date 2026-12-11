@@ -4,6 +4,8 @@ This file holds the project rules for the skills package. `AGENTS.md` is a symli
 
 Write public repository content in English, including skill instructions, guides, examples, templates, code comments, and diagnostics. Use English for commit messages, pull request titles, and pull request descriptions.
 
+The artifacts a skill generates for its user follow the user's language, not the repository's: every `SKILL.md` has a `## Language` section saying to write in the user's language and to use another language only when the user explicitly asks for it.
+
 ## Validation
 
 Run `npm test` before every PR; CI runs the same command plus the media and excalidraw smoke tests. It checks that:
@@ -11,6 +13,7 @@ Run `npm test` before every PR; CI runs the same command plus the media and exca
 - every `skills/<name>/SKILL.md` has frontmatter whose `name` matches the folder and a description up to 1024 characters;
 - `SKILL.md` stays within 500 lines (move detail to `references/`);
 - every `SKILL.md` has `## Prompting`, and `## Project root` unless it writes no artifacts (`agile-onboarding`, `agile-router`);
+- every `SKILL.md` has `## Language`, defaulting to the user's language and allowing another only when the user explicitly asks;
 - every `SKILL.md` has `## Improving this skill`, naming this repository and the skill's own folder;
 - bundled paths cited in `SKILL.md` (`templates/`, `references/`, `scripts/`, `assets/`) exist;
 - every `agile-*` or `ux-*` name mentioned is a real skill;

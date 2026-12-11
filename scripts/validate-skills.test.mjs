@@ -7,7 +7,19 @@ import { MAX_SKILL_LINES, sectionText, validate } from "./validate-skills.mjs"
 
 let root
 
+const LANGUAGE = "## Language\n\nWrite every artifact in the user's language. Use another language only when the user explicitly asks for it.\n\n"
+
+// Writes a fixture file. A SKILL.md fixture that declares ## Prompting but no
+// ## Language gets the canonical Language section, so tests about other rules
+// stay focused; writeRaw skips that.
 function write(rel, text) {
+  const withLanguage = rel.endsWith("SKILL.md") && !text.includes("## Language") && text.includes("## Prompting")
+    ? text.replace("## Prompting", LANGUAGE + "## Prompting")
+    : text
+  writeRaw(rel, withLanguage)
+}
+
+function writeRaw(rel, text) {
   const p = join(root, rel)
   mkdirSync(dirname(p), { recursive: true })
   writeFileSync(p, text)
@@ -106,6 +118,7 @@ test("convention sections are required, project root only where artifacts are wr
   write("skills/agile-router/SKILL.md", `---\nname: agile-router\ndescription: x\n---\n## Prompting\nUse \`/agile-story\`.\n\n${improving("agile-router")}\n`)
   assert.deepEqual(validate(root).sort(), [
     "skills/plan-goal/SKILL.md: missing ## Improving this skill section",
+    "skills/plan-goal/SKILL.md: missing ## Language section",
     "skills/plan-goal/SKILL.md: missing ## Project root section",
     "skills/plan-goal/SKILL.md: missing ## Prompting section",
   ])
@@ -158,9 +171,9 @@ test("a fenced ## heading inside the Improving section does not end it", () => {
 })
 
 test("a fenced ## Prompting does not satisfy the requirement", () => {
-  write(
+  writeRaw(
     "skills/plan-goal/SKILL.md",
-    `---\nname: plan-goal\ndescription: x\n---\n## Project root\n\n\`\`\`\n## Prompting\n\`\`\`\n\n${improving("plan-goal")}\n`,
+    `---\nname: plan-goal\ndescription: x\n---\n${LANGUAGE}## Project root\n\n\`\`\`\n## Prompting\n\`\`\`\n\n${improving("plan-goal")}\n`,
   )
   assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Prompting section"])
 })
@@ -439,10 +452,10 @@ test("CRLF files parse, the line budget is exact, and plain paths are not comman
   write("skills/plan-goal/SKILL.md", `---\r\nname: plan-goal\r\ndescription: x\r\n---\r\n## Project root\r\n## Prompting\r\n\r\n${crlf}\r\n`)
   skill("agile-router", "Use `/agile-story`; scratch files go to `/tmp`.")
   assert.deepEqual(validate(root), [])
-  const head = `---\nname: agile-story\ndescription: x\n---\n\n# agile-story\n\n## Project root\n\n## Prompting\n\n`
+  const head = `---\nname: agile-story\ndescription: x\n---\n\n# agile-story\n\n${LANGUAGE}## Project root\n\n## Prompting\n\n`
   const tail = `${improving("agile-story")}\n`
   const pad = MAX_SKILL_LINES - (head + tail).split("\n").length + 1
-  write("skills/agile-story/SKILL.md", head + "x\n".repeat(pad) + tail)
+  writeRaw("skills/agile-story/SKILL.md", head + "x\n".repeat(pad) + tail)
   assert.deepEqual(validate(root), [])
 })
 
@@ -466,5 +479,20 @@ test("machine-local paths are rejected", () => {
   assert.deepEqual(validate(root).sort(), [
     "skills/plan-goal/SKILL.md: points at a machine-local path /home/me/notes.md; bundle the file in the skill instead",
     "skills/plan-goal/SKILL.md: points at a machine-local path ~/.agents/rules/code-review.md; bundle the file in the skill instead",
+  ])
+})
+
+test("the Language section is required", () => {
+  writeRaw("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: x\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: missing ## Language section"])
+})
+
+test("the Language section must default to the user's language", () => {
+  writeRaw(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Language\n\nWrite the artifact in English.\n\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), [
+    "skills/plan-goal/SKILL.md: Language section must default to the user's language and allow another only when the user explicitly asks",
   ])
 })

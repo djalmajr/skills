@@ -63,6 +63,10 @@ A project can create `skills.config.json` at its root. The file is optional and 
     "regression": {
       "tool": "playwright",
       "root": "e2e"
+    },
+    "races": {
+      "tool": "tear",
+      "requirement": "optional"
     }
   }
 }
@@ -85,7 +89,7 @@ Without explicit configuration, the skill looks for `docs/ux/flows/`, `docs/e2e/
 
 ### Tools and requirements
 
-For each mode, `required` makes the diagnostic fail when the tool is missing, `optional` produces a suggestion, and `disabled` turns the mode off. An exploration problem still allows the team to list and document flows. The walkthrough uses `session-browser` by default and also accepts `e2e` when the MCP is the selected browser. For regressions, the configuration accepts `playwright` or `e2e`.
+For each mode, `required` makes the diagnostic fail when the tool is missing, `optional` produces a suggestion, and `disabled` turns the mode off. An exploration problem still allows the team to list and document flows. The walkthrough uses `session-browser` by default and also accepts `e2e` when the MCP is the selected browser. For regressions, the configuration accepts `playwright` or `e2e`. The `races` mode accepts `tear`: a defect that only shows with a particular arrival order (a cancel while a request is in flight, an older response replacing a newer one) is reproduced with [Tear](https://github.com/anomalyco/tear), which drives the real page under a controlled clock and network, shrinks the failure to the shortest steps and prints a replay token for the card. Long searches run outside the fast gate. The skill's `references/tear-races.md` has the procedure.
 
 To declare project prerequisites, add a `requirements` array under `ux`. Each entry declares either a `command` or a `file` and sets its `requirement` to `required` or `optional`. Add a `hint` to explain how to satisfy it.
 

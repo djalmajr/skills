@@ -278,3 +278,42 @@ test("the exploration install hint lists the runner, engine and AI SDK packages"
   assert.match(output(npm), /WARN\s+exploration: e2e is missing \(optional\)/)
   assert.match(output(npm), /npm install --save-dev e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
 })
+
+test("suggests tear for order and timing regressions when it is missing", () => {
+  const root = fixture({ "e2e/flows/login.md": loginFlow })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /WARN\s+races: tear is missing \(optional\);.*@anomaly\/tear @anomaly\/tear-browser/)
+  assert.match(output(result), /chromium-headless-shell/)
+})
+
+test("reports tear as available only when both packages are installed", () => {
+  const half = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "node_modules/@anomaly/tear/package.json": "{}",
+  })
+  assert.match(output(run(half, "/usr/bin:/bin")), /WARN\s+races: tear is missing/)
+  const root = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "node_modules/@anomaly/tear/package.json": "{}",
+    "node_modules/@anomaly/tear-browser/package.json": "{}",
+  })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /OK\s+races: tear is available/)
+})
+
+test("fails when tear is required and missing, and skips it when disabled", () => {
+  const required = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "required" } } }) })
+  assert.equal(run(required, "/usr/bin:/bin").status, 1)
+  assert.match(output(run(required, "/usr/bin:/bin")), /ERROR\s+races: tear is missing \(required\)/)
+  const disabled = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "disabled" } } }) })
+  assert.match(output(run(disabled, "/usr/bin:/bin")), /SKIP\s+races: disabled by configuration/)
+})
+
+test("rejects another tool for races", () => {
+  const root = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { tool: "playwright" } } }) })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 1)
+  assert.match(output(result), /unsupported tool in ux\.races/)
+})

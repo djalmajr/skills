@@ -28,6 +28,10 @@ before calling a scene done. See **The official CLI** below.
 > "Mermaid to Excalidraw", or `excalidraw mermaid` from the CLI. Either way the file you
 > then edit is Excalidraw JSON, which is what this skill covers.
 
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+
 ## Project root
 
 This skill writes `.excalidraw` scenes and PNG/SVG previews at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
