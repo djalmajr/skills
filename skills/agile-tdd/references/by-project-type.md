@@ -71,7 +71,8 @@ external tool (a CLI, an API, a code generator).
 - Pin every counterexample a property test finds as a permanent regression.
 - Keep a fast pre-commit gate (typecheck, unit, lint) and move heavy gates
   (mutation, end to end, soak, simulation searches with hundreds of runs) to CI,
-  nightly, or release. A pinned replay of a fixed race is fast and stays per change.
+  nightly, or release. A pinned replay of a fixed race is fast and stays per change;
+  race tests run locally by default, with the token pinned in the test.
 - Tear changes quickly: before writing a Tear test, read the guide of the installed
   version (`npx tear skill`) instead of relying on remembered API.
 - Confirm a test hook actually fires by feeding it a real payload.

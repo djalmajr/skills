@@ -182,7 +182,7 @@ Write each reproduction as a deterministic test that asserts the **correct** beh
 - **Contradiction between two screens.** Read the value on each screen and assert that they agree; put both values in the assertion message. One capture cannot show both sides, so the message is the evidence.
 - **Title.** Keep the regression convention `<flow-id>: <criterion>` and add the finding reference at the end, for example `<flow-id>: <criterion> [finding <n>]`. The catalog audit still matches the test by the flow `id`, and the card can name the finding.
 - **No model.** The reproduction uses locators and assertions only, one worker and no retries, so a red result is the defect and not variance.
-- **Order or timing.** When the defect only shows with a particular arrival order (a cancel while a request is in flight, an older response replacing a newer one, a push event crossing a response), a native-runner test passes or fails with timing. Reproduce it with Tear, as described in [the Tear reference](tear-races.md); the card carries the replay command.
+- **Order or timing.** When the defect only shows with a particular arrival order (a cancel while a request is in flight, an older response replacing a newer one, a push event crossing a response), a native-runner test passes or fails with timing. Reproduce it with Tear, as described in [the Tear reference](tear-races.md); the replay token stays pinned in the test, not in the card.
 
 ## Flow-anchored exploration
 

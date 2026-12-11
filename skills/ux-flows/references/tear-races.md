@@ -37,18 +37,21 @@ These came up when adopting Tear in real projects (React, and Angular served as 
 - **Browser hosts do not take `concurrency`;** the search explores orders between steps.
 - **`reply()` does not run before the `check` of an `env/advance` step:** read counts from the page (the snapshot) rather than from state that `reply()` updates.
 
-## From finding to card
+## From finding to pinned regression
 
 1. Write the test so it fails while the defect is present. Run the search until it finds the failure; the shrunk output is the minimal sequence of steps.
-2. Copy the replay command Tear prints (`tear test <file> --test <name> --replay tpbt1_…`) into the card as the proof. When the screens help, add the recording: the same command with `--record <dir>`, then `tear view <dir> --video <file>.mp4` (browser nodes record their screens; other hosts record steps only).
-3. Keep the regression title convention: the test name starts with the flow `id`, `<flow-id>: <criterion> [finding <n>]`, so the coverage audit still matches it.
-4. After the fix, the same test passes. Keep the replay token as a pinned case in the test or the regression suite. On the fixed code the replay can end as `stale token` instead of passing: the cancelled request no longer becomes a choice, so the recorded path does not exist. Let the gate accept a pass or `stale` and fail on any other error.
+2. Keep the proof in the project, not in the tracker: pin the replay token (`tpbt1_…`) in the test or in the regression gate, and write how to run it (install, the test, the replay, the long search) in a README next to the test. Do not paste replay commands or run instructions into card comments or issues.
+3. Keep the regression title convention: the test name starts with the flow `id`, `<flow-id>: <criterion> [finding <n>]`. That title and the pinned case are what link the finding to its card and to the coverage audit.
+4. After the fix, the same test passes. On the fixed code the replay can end as `stale token` instead of passing: the cancelled request no longer becomes a choice, so the recorded path does not exist. Let the gate accept a pass or `stale` and fail on any other error.
 5. If the defect was already fixed when you wrote the test, prove the test with a negative control: plant the defect back in a copy, show the red, and restore.
 
 ## Gates
 
-- **Per change:** the pinned replay of each fixed race and a short run (tens of runs). In the first projects this took 20 to 60 seconds.
-- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) belong in CI on a schedule, nightly, or at release. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
+Race tests run locally by default; add them to CI only when the project decides to.
+
+- **Per change, local gate:** the pinned replay of each fixed race and a short run (tens of runs). In the first projects this took 20 to 60 seconds.
+- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) run locally before a release, or wherever the project schedules heavy checks. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
+- When the screens help a reviewer, record a run locally (`--record <dir>`, then `tear view <dir> --video <file>.mp4`) and keep it with the project's local evidence, not in the tracker.
 
 ## Limits
 
