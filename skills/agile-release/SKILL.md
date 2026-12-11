@@ -94,7 +94,7 @@ Use the `/agile-reconcile` artifact that covers exactly this range and scope. Wh
 | Impediments and pending on third parties | *Pending on third parties* |
 | Open business decisions | *Open business decisions* |
 
-List every story of the planned scope, delivered or not, so the client sees what was requested. Map the statuses: *merged* → delivered; *in review* or *in progress* at the release ref → partially delivered or moved, as the scope source says; *Planned without change* → moved to the version the scope source names, or not delivered when it names none.
+List every story of the planned scope, delivered or not, so the client sees what was requested. Map the statuses: *merged* → delivered; *in review* or *in progress* at the release ref → partially delivered or moved, as the scope source says; *Planned without change* → read its "Where it went" column: moved to the version a document names for that cycle, "moved to the next cycle" when no version is named, or not delivered when it was dropped.
 
 Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, the ruled-out list, and the open questions. A question the client must answer belongs in *Open business decisions*: move it there in the reconciliation first. An item with a merge request but no card keeps its merge request and shows no card; it is not flagged here.
 

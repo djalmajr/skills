@@ -96,7 +96,7 @@ Every item lands in exactly one group:
 
 | Group | What goes in |
 |---|---|
-| **Planned** | Implements the reference scope |
+| **Planned** | Implements the reference scope. A planned item with no commit or merge request in the period goes to the *Planned without change* table, with its scope source and where it went |
 | **Consequence of the plan** | Fixes a defect of the planned work itself. Subgroups: *QA return* (a planned item that failed its acceptance in QA or review and was fixed in the cycle) and *regression* (something the planned work broke elsewhere: a regression of the upgrade, a test the migration made flaky) |
 | **Added value outside the scope** | Was not planned and would have been worth doing anyway. Subgroups: *pre-existing product defect*, *security*, *quality and tests*, *operations and CI*, *documentation*, *validation infrastructure* (local stacks, end-to-end suites, seeds), *technical debt* |
 | **Pending on third parties** | An impediment or a finding whose next step belongs to someone outside the team (credential revocation, access, an external system or vendor) |
