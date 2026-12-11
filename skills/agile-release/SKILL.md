@@ -9,7 +9,7 @@ metadata:
 
 # Release Record
 
-Use this skill to write the record of one released version: what it was planned to deliver, what else entered during the work and why, and what is still waiting on someone else. The document is for whoever receives the release — a client, an internal product owner, or the users of an open-source project — and stays in the repository, reviewed like code, next to the tag it describes.
+Use this skill to write the record of one released version: what it was planned to deliver, what else entered during the work and why, and what is still waiting on someone else. The document is for whoever receives the release — a client, an internal product owner, or the users of an open-source project. It is reviewed before it is published and stays next to the tag it describes: as a file in the repository, or as the release page body when the project keeps release text only there.
 
 **Terms.** This skill says *change request* for a merge request (GitLab) or a pull request (GitHub); in the record, use the host's own term (MR or PR). *Client* means whoever receives the release.
 
@@ -102,26 +102,26 @@ List every story of the planned scope, delivered or not, so the client sees what
 
 Map the statuses, reading the tracker's own status field or labels (including localized labels) and recording the mapping in *Notes* when it is not obvious:
 
-- *merged* and accepted → **delivered**;
-- merged, but one acceptance criterion is not met → **delivered with a caveat**: name the criterion; the pending work stays on the story's own card, never on a new card;
-- added to the scope during the version → **delivered, added during the version**, citing the source of the inclusion;
-- code shipped in an earlier version, accepted in this one → **delivered, accepted in this version**, naming the version that carried the code;
+- *merged* and closed as done → **delivered**;
+- closed as partial, but the owner accepted it with one acceptance criterion pending, recorded on its card → **delivered with a caveat**: name the criterion; the pending work stays on the story's own card, never on a new card. Without that acceptance it is **partially delivered**;
 - *in review* or *in progress* at the release ref → **partially delivered** or **moved**, as the scope source says;
-- *Planned without change* → read its "Where it went" column: moved to the version a document names for that cycle, "moved to the next cycle" when no version is named, or **not delivered** when it was dropped.
+- *Planned without change*, by its "Where it went" column (this takes precedence over the merge state): *accepted in this cycle* → **delivered, accepted in this version**, naming the version that carried the code; next cycle → moved to the version a document names for it, or **moved to the next cycle**; waiting → **moved**, saying on what; dropped → **not delivered**.
 
-Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, the ruled-out list, and the open questions. A question the client must answer belongs in *Open business decisions*: move it there in the reconciliation first. An item with a change request but no card keeps its change request and shows no card; it is not flagged here. *Known defects not fixed* (optional) comes from the reconciliation's *Found, not fixed* table.
+An item whose origin is *added during the cycle* keeps its mapped status and adds "added during the version (source)", for example "partially delivered, added during the version (owner decision in ABC-12)".
+
+Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, the ruled-out list, and the open questions. A question the client must answer belongs in *Open business decisions*: move it there in the reconciliation first. An item with a change request but no card keeps its change request and shows no card; it is not flagged here. *Known defects not fixed* comes from the reconciliation's *Found, not fixed* table; recommend that section whenever the table is not empty, and when the user declines it, list the omission in *Notes*.
 
 ### 4. Write the record
 
 Before choosing the format and the path, read the project's documentation convention: `AGENTS.md`, `CLAUDE.md`, the writing guide, and the release notes it already keeps.
 
 - **Format** follows the project: AsciiDoc when the docs are AsciiDoc, Markdown otherwise. When the convention lists allowed exceptions, propose adding this one in the same change instead of creating a file the guide does not allow.
-- **Path** follows the project. When it already keeps release notes by date or by audience, with tests that check them, do not break that track: propose replacing an internal note with this record, or linking the two, and let the user decide. When the project keeps release text only in the release page on the host, the record can be that page's body, still reviewed before publishing. For a new project, `docs/releases/<version>.<ext>`.
+- **Path** follows the project. When it already keeps release notes by date or by audience, with tests that check them, do not break that track: propose replacing an internal note with this record, or linking the two, and let the user decide. When the project keeps release text only in the release page on the host, the record can be that page's body (see the hand-off). For a new project, `docs/releases/<version>.<ext>`.
 
 Use `templates/release.md` from this skill. Each row carries its card and change request with the tracker's own numbering (for example `repo#12`, `repo!7`, `#123`, `ABC-45`); never invent a number. Numbers from a local checklist or list are not cards. Describe planned items with the client-facing name of the story. Keep the optional sections only when chosen:
 
 - **Known defects not fixed:** defects found during the version, with their card, that stay open in it.
-- **Evidence by layer:** for products tested against real infrastructure or by hand, the verdict and evidence kind of each layer from the project's validation contract (`PASS · NOT RUN · BLOCKED`, `real · simulated · fixture · manual`), the head tested, and an explicit line when no real test ran on the release head.
+- **Evidence by layer:** for products tested against real infrastructure or by hand, the verdict and evidence kind of each layer from the project's validation contract (`PASS · FAIL · NOT RUN · BLOCKED · N/A`, `real · simulated · fixture · manual`), the head tested, and an explicit line when no real test ran on the release head.
 - **Deployed environments:** where this version runs, with the date and the evidence. A tag is not a deploy: list only environments where the deploy is confirmed.
 
 Without a tracker, the card column shows "—" and each item cites its change request or commit. Without a repository there is nothing to reconcile: this skill does not apply yet.
@@ -136,7 +136,8 @@ Before handing off, read the record once against these rules:
 
 ### 6. Hand off
 
-- Open the record through the project's normal review, as a change request. When the project releases from a release branch, open it against that branch before the tag, so the tag points at a commit that already contains the record.
+- When the record is the release page body, there is no file to merge: review the draft text with the owner, then propose creating the page with that body, and create it only after approval.
+- Otherwise, open the record through the project's normal review, as a change request. When the project releases from a release branch, open it against that branch before the tag, so the tag points at a commit that already contains the record.
 - After it is merged, propose the release page on the tag, pointing to the record (for example `glab release create <tag> --notes "<link to the record>"` or `gh release create <tag> --notes "<link to the record>"`). Creating the tag or the release page is outward-facing: propose it and act only after explicit approval for that action. When the tracker or the host belongs to a client, every card, comment, and release page needs the owner's approval, one by one.
 - *Impediments* and *open business decisions* go to the people who own them; the record is where they are written down, not how they are delivered.
 
@@ -148,7 +149,7 @@ Use `templates/release.md` from this skill as base.
 
 - Read-only by default. Tags, release pages, and tracker changes are outward-facing: propose, and act only after explicit approval.
 - Build from the reconciliation of the same range. Never classify an item differently from it.
-- Every item needs its evidence: change request or commit, and the card when there is one. A planned story without change cites the scope source; impediments and open business decisions cite the card, merge request thread, or meeting note where they were raised. Never cite a number you did not find.
+- Every item needs its evidence: change request or commit, and the card when there is one. A planned story without change cites the scope source (and, when accepted in this version, the commit that carried its code); known defects cite where they were found and their card; impediments and open business decisions cite the card, change request thread, or meeting note where they were raised. Never cite a number you did not find.
 - Neutral wording: what was done and where it came from, never who took the initiative.
 - Never print secret values: cite the card instead.
 - One record per version, one row per story. A later fix to a released version gets its own record.

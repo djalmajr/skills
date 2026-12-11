@@ -32,7 +32,7 @@ another kind does not satisfy it; report the real check as `NOT RUN` or
 `BLOCKED`.
 
 **Blocked on the owner.** Some layers can only run with the owner: an approval
-on their device, an exclusive session, paid infrastructure. When such an item
+on their device, an exclusive session, infrastructure only the owner can open. When such an item
 is `BLOCKED` only for that reason, the owner may accept the block for this
 change. The closure records who accepted it, when, and what stays unproven; the
 item stays listed as open until it runs. An accepted block never covers a
@@ -44,18 +44,19 @@ Pick the layers that fit the project type (the agile-tdd skill ships a guide,
 `references/by-project-type.md`, inside the skill). Keep a row that does not
 apply to this repository with `N/A: <reason>`; delete only rows that can never apply. **Gate** says when the layer must pass: `per change`
 layers are reported by every story closure; `release` layers are reported when
-releasing and do not make a single story partial.
+releasing and do not make a single story partial. **Required evidence** is `any`, or `real` when only the real dependency, device,
+or service proves the layer.
 
-| Layer | Command | Gate | Applies? / why not |
-|---|---|---|---|
-| Typecheck | `<command>` | per change | |
-| Lint (code, docs, or structure) | `<command>` | per change | |
-| Unit | `<command>` | per change | |
-| Integration (real dependency: DB, HTTP, filesystem) | `<command>` | per change | |
-| Contract (API / schema in sync on both sides) | `<command>` | per change | |
-| End to end (critical flows only) | `<command>` | per change or release | |
-| Mutation (critical module) | `<command>` | release | |
-| Other (property-based, fuzzing, simulation of races, visual, performance) | `<command>` | | |
+| Layer | Command | Gate | Required evidence | Applies? / why not |
+|---|---|---|---|---|
+| Typecheck | `<command>` | per change | any | |
+| Lint (code, docs, or structure) | `<command>` | per change | any | |
+| Unit | `<command>` | per change | any | |
+| Integration (real dependency: DB, HTTP, filesystem) | `<command>` | per change | any | |
+| Contract (API / schema in sync on both sides) | `<command>` | per change | any | |
+| End to end (critical flows only) | `<command>` | per change or release | any | |
+| Mutation (critical module) | `<command>` | release | any | |
+| Other (property-based, fuzzing, simulation of races, visual, performance) | `<command>` | | any | |
 
 ## Per-change checks
 

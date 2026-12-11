@@ -173,7 +173,7 @@ Every plan must contain:
 - A finding outside the story's objective becomes a new backlog item, not extra scope. Inside the scope, review blockers (security, correctness, acceptance without proof) must be fixed; minors are answered and never hold the delivery.
 - After three rounds of fixes without closing, or when the change grows well beyond the plan, stop and reassess: split or narrow the story and record the decision.
 - Pick the applicable Verification items at planning time, proportional to the change: a one-line copy fix needs lint and the check that the text shows, not end to end or manual device checks. Rows that do not apply are removed or marked N/A with the reason.
-- Done means every applicable Verification item is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance on the final code. Anything else is a partial delivery: say what is missing.
+- Done means every applicable Verification item is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run, as defined in the validation contract) on the final code. Anything else is a partial delivery: say what is missing.
 
 ## Relationship with the flow
 

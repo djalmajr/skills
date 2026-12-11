@@ -37,7 +37,7 @@ The agile skills share one way to say whether work is proven:
 - **Applicable items:** chosen when the change is planned, in proportion to its size. Layers gated at release are reported at release, not per story.
 - **Evidence kind:** each `PASS` says whether it rests on `real`, `simulated`, `fixture`, or `manual` evidence; a fixture or simulation does not prove the real path.
 - **Blocked on the owner:** an item that only the owner can run (approval on their device, an exclusive session) may stay `BLOCKED` with the owner's recorded acceptance: who, when, and what stays unproven. It never covers a `FAIL`.
-- **Done vs partial:** done only when every applicable item is `PASS`, `N/A`, or `BLOCKED` with the owner's recorded acceptance on the final code (planning-only commits don't count); otherwise partial, listing what is missing (`agile-status`, `agile-review`).
+- **Done vs partial:** done only when every applicable item is `PASS`, `N/A`, or `BLOCKED` with the owner's recorded acceptance (a layer only the owner can run) on the final code (planning-only commits don't count); otherwise partial, listing what is missing (`agile-status`, `agile-review`).
 - **Proof per acceptance criterion:** a command, test name, or checkable result (`agile-story`, `agile-epic`).
 - **Independent review:** by a fresh session, another agent, or a person. Findings are `blocker` (security, in-scope correctness, acceptance without proof) or `minor`; verdict `ok` means no open blocker; every finding answered (`fixed`, `declined: <reason>`, or `backlog: <item>`) (`agile-refinement`).
 - **Decisions:** decision, why, alternatives, cost to reverse, status (`agile-story`, `agile-epic`).

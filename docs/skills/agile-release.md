@@ -1,8 +1,8 @@
 # agile-release
 
-Writes the release record of one version for whoever receives it: a client, an internal product owner, or the users of an open-source project. It starts from the `/agile-reconcile` artifact of the release range and separates the planned scope from what entered during the work: fixes to planned stories (QA returns and regressions), pre-existing defects found and fixed, and technical and test improvements. It also lists impediments with third parties and business decisions still open. Every item carries its card and merge request.
+Writes the release record of one version for whoever receives it: a client, an internal product owner, or the users of an open-source project. It starts from the `/agile-reconcile` artifact of the release range and separates the planned scope from what entered during the work: fixes to planned stories (QA returns and regressions), pre-existing defects found and fixed, and technical and test improvements. It also lists impediments with third parties and business decisions still open. Every item carries its card and change request (MR or PR).
 
-The record is neutral: it says what was done and where each item came from, never who proposed it. It lives in the repository, goes through a merge request like code, and the release page on the tag points to it.
+The record is neutral: it says what was done and where each item came from, never who proposed it. It follows the project's documentation format and folder, is reviewed through a merge or pull request like code (or, when the project keeps release text only on the host, reviewed as the release page body), and the release page on the tag points to it.
 
 ## When to use
 

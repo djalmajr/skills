@@ -506,3 +506,13 @@ test("the Language section must defer to a project language rule", () => {
     "skills/plan-goal/SKILL.md: Language section must default to the user's language, allow another when the user explicitly asks, and defer to a language rule the project documents",
   ])
 })
+
+test("the project language rule must win, not just be mentioned", () => {
+  writeRaw(
+    "skills/plan-goal/SKILL.md",
+    `---\nname: plan-goal\ndescription: x\n---\n## Language\n\nWrite in the user's language. Use another language only when the user explicitly asks for it. When the project documents a language rule, ask the user which to use.\n\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`,
+  )
+  assert.deepEqual(validate(root), [
+    "skills/plan-goal/SKILL.md: Language section must default to the user's language, allow another when the user explicitly asks, and defer to a language rule the project documents",
+  ])
+})

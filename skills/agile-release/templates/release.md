@@ -22,7 +22,7 @@ In two or three lines: what the version delivers, and what is still waiting on s
 
 | Story | What it delivers | Card | MR / PR | Status |
 |---|---|---|---|---|
-| | | | all of the story's MRs / PRs | delivered / delivered with a caveat: <criterion> / delivered, added during the version (source) / delivered, accepted in this version (code in <version>) / partially delivered / moved to <version> / not delivered |
+| | | | all of the story's MRs / PRs | delivered / delivered with a caveat: <criterion> / delivered, accepted in this version (code in <version>) / partially delivered / moved to <version> / moved to the next cycle / moved, waiting on <what> / not delivered — add "added during the version (source)" when it applies |
 
 ## Fixes to planned work
 
@@ -66,7 +66,7 @@ Defects that existed before this version and were found and fixed during it.
 
 | Layer | Verdict | Evidence kind | Head tested | Date |
 |---|---|---|---|---|
-| | PASS / NOT RUN / BLOCKED | real / simulated / fixture / manual | | |
+| | PASS / FAIL / NOT RUN / BLOCKED / N/A | real / simulated / fixture / manual | | |
 
 <!-- Say it explicitly when no real test ran on the release head. -->
 

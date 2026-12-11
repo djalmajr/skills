@@ -10,6 +10,7 @@
 |---|---|---|---|
 | Planned | | | |
 | Planned without change | | | |
+| Found, not fixed | | | |
 | Consequence of the plan | | | |
 | Added value outside the scope | | | |
 | Pending on third parties | | | |
@@ -20,15 +21,15 @@ Key points (three lines at most): what the cycle delivered beyond the plan, and 
 
 ## Planned
 
-| Item | Repository | Change | MR / commit | Card(s) | Status |
-|---|---|---|---|---|---|
-| | | | | | merged / in review / in progress / added during the cycle (source: <decision or card>) |
+| Item | Origin | Repository | Change | MR / commit | Card(s) | Status |
+|---|---|---|---|---|---|---|
+| | planned / added during the cycle (source: <decision or card>) | | | | | merged / in review / in progress |
 
 ### Planned without change
 
 Planned items with no commit or merge request in the period.
 
-| Item | Scope source | Card(s) | Where it went (next cycle, dropped, waiting) |
+| Item | Scope source | Card(s) | Where it went (next cycle, dropped, waiting on <what>, accepted in this cycle: code in <version or commit>) |
 |---|---|---|---|
 
 ## Consequence of the plan

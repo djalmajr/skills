@@ -155,7 +155,7 @@ The author's own self-check is not a review. The review is done by someone witho
 - The author answers **every** finding: `fixed` (with the change), `declined: <reason>`, or `backlog: <item>` for minors outside the scope. An unanswered finding is a silent decision.
 - Minors never hold the verdict once answered. A declined blocker goes back to the reviewer, who either accepts the reason (verdict `ok`) or keeps `changes` and says why.
 - A verdict is valid for the code it reviewed. If code changes afterwards, re-review what the change touched; commits that only touch planning or status files (checkboxes, closure reports) do not invalidate it.
-- Merge needs verdict `ok` on the final code plus the applicable validation items in PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance.
+- Merge needs verdict `ok` on the final code plus the applicable validation items in PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run, as defined in the validation contract).
 - After three review rounds without reaching `ok`, or if the change grew well beyond its plan, stop and reassess: split the work or narrow the scope, and record the decision.
 
 ## Output

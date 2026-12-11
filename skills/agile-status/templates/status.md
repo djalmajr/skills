@@ -81,10 +81,10 @@ Report real results with counts. Say what was proven, no more.
 |---|---|---|---|---|
 | <item from VALIDATION.md, e.g. lint> | `<command>` | | real / simulated / fixture / manual | |
 | <item from VALIDATION.md, e.g. tests> | `<command>` | | | X of Y passed |
-| Acceptance criteria proofs | per criterion | | |
-| Real user path on existing state | what was exercised | | |
-| Manual checks | viewports / devices | | |
-| Docs | updated / N/A (reason) | | |
+| Acceptance criteria proofs | per criterion | | | |
+| Real user path on existing state | what was exercised | | | |
+| Manual checks | viewports / devices | | manual | |
+| Docs | updated / N/A (reason) | | | |
 
 **Automated vs manual:** which checks are automated, which stay manual and why. A regression found manually gets an automated test before closing.
 
