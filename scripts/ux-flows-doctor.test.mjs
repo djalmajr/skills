@@ -311,6 +311,39 @@ test("fails when tear is required and missing, and skips it when disabled", () =
   assert.match(output(run(disabled, "/usr/bin:/bin")), /SKIP\s+races: disabled by configuration/)
 })
 
+test("reports where heavy runs go: CI by default, local when the project says so", () => {
+  const byDefault = fixture({ "e2e/flows/login.md": loginFlow })
+  const out = output(run(byDefault, "/usr/bin:/bin"))
+  assert.match(out, /INFO\s+races: heavy runs go to CI by default; set ux\.races\.heavyRuns to local/)
+  assert.match(out, /INFO\s+regression: heavy runs go to CI by default/)
+  const local = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "skills.config.json": JSON.stringify({ version: 1, ux: { races: { heavyRuns: "local" }, regression: { heavyRuns: "ci" } } }),
+  })
+  const result = run(local, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /INFO\s+races: heavy runs stay local \(ux\.races\.heavyRuns\)/)
+  assert.match(output(result), /INFO\s+regression: heavy runs go to CI \(ux\.regression\.heavyRuns\)/)
+  const disabled = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "disabled", heavyRuns: "local" } } }) })
+  assert.doesNotMatch(output(run(disabled, "/usr/bin:/bin")), /races: heavy runs/)
+})
+
+test("rejects an unknown heavy-run place and heavyRuns on modes without heavy runs", () => {
+  const wrong = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { heavyRuns: "nightly" } } }) })
+  const result = run(wrong, "/usr/bin:/bin")
+  assert.equal(result.status, 1)
+  assert.match(output(result), /ux\.races\.heavyRuns must be ci or local/)
+  const misplaced = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { walkthrough: { heavyRuns: "local" } } }) })
+  const other = run(misplaced, "/usr/bin:/bin")
+  assert.equal(other.status, 1)
+  assert.match(output(other), /ux\.walkthrough\.heavyRuns is only valid for regression and races/)
+})
+
+test("tells to install tear's Chromium from inside the tear-browser package", () => {
+  const root = fixture({ "e2e/flows/login.md": loginFlow })
+  assert.match(output(run(root, "/usr/bin:/bin")), /inside node_modules\/@anomaly\/tear-browser: npx playwright-core install chromium-headless-shell/)
+})
+
 test("rejects another tool for races", () => {
   const root = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { tool: "playwright" } } }) })
   const result = run(root, "/usr/bin:/bin")

@@ -46,7 +46,9 @@ apply to this repository with `N/A: <reason>`; delete only rows that can never
 apply. **Gate** says when the layer must pass: `per change` layers are reported
 by every story closure; `release` layers are reported when releasing and do not
 make a single story partial. **Required evidence** is `any`, or `real` when only
-the real dependency, device, or service proves the layer.
+the real dependency, device, or service proves the layer. Heavy layers run in CI
+by default; when the developer keeps one on their machine, write `local` in its
+Gate cell (for example `release, local`) and the command they run.
 
 | Layer | Command | Gate | Required evidence | Applies? / why not |
 |---|---|---|---|---|

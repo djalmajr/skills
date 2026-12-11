@@ -47,10 +47,10 @@ These came up when adopting Tear in real projects (React, and Angular served as 
 
 ## Gates
 
-Race tests run locally by default; add them to CI only when the project decides to.
+Heavy work belongs in CI by default, but the developer decides. `ux.races.heavyRuns` in `skills.config.json` records the choice: `ci` (the default and the recommendation) or `local`. When it is missing, recommend CI, ask once, and record the answer.
 
-- **Per change, local gate:** the pinned replay of each fixed race and a short run (tens of runs). In the first projects this took 20 to 60 seconds.
-- **Out of the fast gate:** searches with hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`) run locally before a release, or wherever the project schedules heavy checks. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
+- **Per change:** the pinned replay of each fixed race and a short run (tens of runs). In the first projects this took 20 to 60 seconds, so it can run on the developer's machine either way.
+- **Heavy searches,** out of the fast gate: hundreds of runs or a controlled schedule (`--runs 200`, `--schedule pct`). With `ci`, they run in CI on a schedule, nightly, or at release. With `local`, they run on the developer's machine before a release. A race can need many runs before it shows; Tear's own browser examples search with `--runs 200`.
 - When the screens help a reviewer, record a run locally (`--record <dir>`, then `tear view <dir> --video <file>.mp4`) and keep it with the project's local evidence, not in the tracker.
 
 ## Limits
