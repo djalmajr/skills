@@ -125,6 +125,8 @@ Use `templates/release.md` from this skill. Each row carries its card and change
 - **Evidence by layer:** for products tested against real infrastructure or by hand, the verdict and evidence kind of each layer from the project's validation contract (`PASS · FAIL · NOT RUN · BLOCKED · N/A`, `real · simulated · fixture · manual`), the head tested, and an explicit line when no real test ran on the release head.
 - **Deployed environments:** where this version runs, with the date and the evidence. A tag is not a deploy: list only environments where the deploy is confirmed.
 
+A version that was tagged but never deployed keeps its own record. When it ships together with the next version, the next record says that its deploy also carries the earlier version and links to that record, instead of repeating its items.
+
 Without a tracker, the card column shows "—" and each item cites its change request or commit. Without a repository there is nothing to reconcile: this skill does not apply yet.
 
 ### 5. Check neutrality
@@ -153,7 +155,7 @@ Use `templates/release.md` from this skill as base.
 - Every item needs its evidence: change request or commit, and the card when there is one. A planned story without change cites the scope source (and, when accepted in this version, the commit that carried its code); known defects cite where they were found and their card; impediments and open business decisions cite the card, change request thread, or meeting note where they were raised. Never cite a number you did not find.
 - Neutral wording: what was done and where it came from, never who took the initiative.
 - Never print secret values: cite the card instead.
-- One record per version, one row per story. A later fix to a released version gets its own record.
+- One record per version, one row per story. A later fix to a released version gets its own record. A version never deployed is not merged into the next record: the next one links to it.
 
 ## Chaining
 

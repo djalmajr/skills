@@ -31,6 +31,8 @@ A project ships version 1.1.0 at the end of a sprint whose stories were requeste
 3. It reads the project's documentation convention, writes the record in that format and folder (for a new project, `docs/releases/1.1.0.md`), one row per story with all of its MRs or PRs, leaves out internal items (proposed cards, work in flight), and checks the wording for neutrality. Optional sections cover known defects not fixed, evidence by layer, and deployed environments.
 4. The record goes through a merge or pull request, on the release branch when the project uses one. After the merge, the skill proposes the release page on the tag with a link to the record; it creates it only after approval.
 
+A version tagged but never deployed keeps its own record; when it ships with the next version, the next record links to it instead of repeating its items.
+
 ## Related skills
 
 - `/agile-reconcile` -- the working record of the range, which this skill consumes

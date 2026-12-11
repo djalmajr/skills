@@ -4,6 +4,7 @@
 **Range:** <previous tag> → <release tag, or release branch until the tag exists>
 **Planned scope:** <sprint / milestone / epic / label> — source: <document or tracker query>
 **Repositories:** <list>
+**Also carries:** <earlier version tagged but never deployed, with a link to its record; or remove this line>
 
 ## Summary
 
