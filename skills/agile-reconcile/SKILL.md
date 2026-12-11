@@ -15,7 +15,7 @@ Initial context received via slash: $ARGUMENTS
 
 ## Language
 
-Write the artifact in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 
@@ -96,7 +96,7 @@ Every item lands in exactly one group:
 
 | Group | What goes in |
 |---|---|
-| **Planned** | Implements the reference scope. A planned item with no commit or merge request in the period goes to the *Planned without change* table, with its scope source and where it went |
+| **Planned** | Implements the reference scope. A planned item with no commit or merge request in the period goes to the *Planned without change* table, with its scope source and where it went. An item the owner added to the scope during the cycle is *planned, added during the cycle*: record the source of the inclusion (the decision, card, or message) |
 | **Consequence of the plan** | Fixes a defect of the planned work itself. Subgroups: *QA return* (a planned item that failed its acceptance in QA or review and was fixed in the cycle) and *regression* (something the planned work broke elsewhere: a regression of the upgrade, a test the migration made flaky) |
 | **Added value outside the scope** | Was not planned and would have been worth doing anyway. Subgroups: *pre-existing product defect*, *security*, *quality and tests*, *operations and CI*, *documentation*, *validation infrastructure* (local stacks, end-to-end suites, seeds), *technical debt* |
 | **Pending on third parties** | An impediment or a finding whose next step belongs to someone outside the team (credential revocation, access, an external system or vendor) |
@@ -111,7 +111,7 @@ Rules for borderline cases:
 
 ### 4. Map to cards
 
-For each item, find its card in the tracker by reference in the commit or merge request, by link, or by matching title and content. Cite cards with the tracker's own numbering (for example `repo#12`, merge requests as `repo!7`); never invent a number. Then:
+For each item, find its card in the tracker by reference in the commit or merge request, by link, or by matching title and content. Cite cards with the tracker's own numbering (for example `repo#12`, `ABC-45`; merge requests as `repo!7`, pull requests as `#123`); never invent a number. A defect found in the period and left open goes to *Found, not fixed* with its card. Then:
 
 - **Item without card:** propose a title and a short description, ready to create.
 - **Card claimed as done without a change:** flag it.
@@ -119,14 +119,14 @@ For each item, find its card in the tracker by reference in the commit or merge 
 
 ### 5. Write the artifact
 
-Use `templates/reconcile.md` from this skill. Save to `planning/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. Every row carries its evidence: commit hash or merge/pull request, and the card.
+Use `templates/reconcile.md` from this skill. Save to `planning/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. When the reconciliation is internal and should not be committed (tracker hygiene, change requests to close), keep it outside the repository, in the project's ignored scratch folder, and say where. Every row carries its evidence: commit hash or merge/pull request, and the card.
 
 ### 6. Hand off
 
 - The *added value* section feeds the *scope changes* part of `/agile-review`.
 - Proposed cards and untouched desirable cards feed `/agile-sprint` or the backlog.
 - *Pending on third parties* becomes the list to send to them; keep it free of secret values.
-- *Open business decisions* go to the client or product owner, and to the next `/agile-sprint`.
+- *Open business decisions* go to the client or product owner, and to the next `/agile-sprint`. A question raised only in a comment on a card that will close gets lost: propose its own card, linked to the card it came from.
 - At a release, `/agile-release` turns this artifact into the release record for the client.
 
 ## Reference template
@@ -137,7 +137,7 @@ Use `templates/reconcile.md` from this skill as base.
 
 - Read-only by default. Creating, labelling, or commenting on tracker cards is outward-facing: propose, and act only after explicit approval.
 - Every item needs evidence. No commit or merge request, no row. Pending items and open business decisions cite the card, merge request thread, or meeting note where they were raised; a planned item with no change in the period goes to *Planned without change* and cites the scope source.
-- Never cite a card number you did not find. "No card" is a valid answer.
+- Never cite a card number you did not find. "No card" is a valid answer. Numbers from a local checklist or list are not cards.
 - Never print secret values when a finding involves credentials: cite file and line.
 - Classify by what the change does, not by who asked for it or when. Describe each item by what changed and where it came from (planned item, QA return, pre-existing defect), never by who proposed it.
 - Added value is not scope creep by default. Record why it was worth doing (risk removed, defect fixed, time saved); if it displaced planned work, say so.

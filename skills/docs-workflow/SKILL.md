@@ -49,7 +49,7 @@ is a rewrite of the tree that the same gate and citation checker must bless.
 
 ## Language
 
-Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
 
 ## Project root
 
@@ -87,8 +87,8 @@ artifact:
   already in the other format is not rewritten on this answer's authority:
   conversion is `--mode=convert`, offered as its own question, and never run
   without confirmation.
-- **Output language** only when existing docs use another language than the
-  user's: offer the user's language (recommended) and the docs' language.
+- **Output language** only when no project rule sets it and existing docs use
+  another language: offer the user's language (recommended) and the docs'.
 - **Chapter scope** (multi-select) when more than one area could be the first
   slice: offer the areas the survey found, biggest-coupling first.
 - **ADRs yes or no** when the brief does not ask for architecture records.

@@ -18,7 +18,7 @@ If empty, ask the user what they need: a checkpoint, a consolidation, or a closu
 
 ## Language
 
-Write the artifact in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 
@@ -119,7 +119,7 @@ Formal delivery closure — plan vs result, verification, remaining risks, hando
    - **Epic closure:** there is no separate Verification list. The epic is done when every story closure is done and each epic acceptance criterion has its proof; list each story's state.
 5. Exercise the real path: the state users actually have (not only a clean install or empty database), and open every link, path, or command the delivery hands over. Separate automated checks from manual ones; a regression found manually gets an automated test before closing.
 6. Record the review verdict on the final code and the response to every finding.
-7. Set the delivery state: **done** only when every applicable item is PASS or N/A with reason; otherwise **partial**, listing what is missing. Release-gate layers (nightly or release-only) are reported at release and do not make a story partial.
+7. Set the delivery state: **done** only when every applicable item is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (who, when, what stays unproven); otherwise **partial**, listing what is missing. Give each PASS its evidence kind (real, simulated, fixture, manual). Release-gate layers (nightly or release-only) are reported at release and do not make a story partial.
 8. List the decisions made, out-of-scope findings turned into backlog items, remaining risks, and next steps.
 9. Define handoff (who needs to know).
 

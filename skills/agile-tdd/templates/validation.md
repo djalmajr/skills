@@ -18,9 +18,25 @@ Every item ends in exactly one verdict:
 
 An item that was not proven is never `PASS`. Which items apply is decided when
 the change is planned, in proportion to its size. A change is **done** only when
-every applicable per-change item is `PASS` (or `N/A` with reason) on the final
-code; otherwise it is **partial** and the closure lists what is missing. Commits
-that only touch planning or status files do not change the final code.
+every applicable per-change item is `PASS`, `N/A` with reason, or `BLOCKED` with
+the owner's recorded acceptance, on the final code; otherwise it is **partial**
+and the closure lists what is missing. Commits that only touch planning or
+status files do not change the final code.
+
+**Evidence kind.** Every `PASS` says what kind of evidence it rests on: `real`
+(the actual dependency, device, network, or third-party service), `simulated`
+(a stand-in that imitates it), `fixture` (recorded or seeded data), or `manual`
+(a person checked it). A `PASS` on a fixture or a simulation does not prove the
+real path. When this contract requires real evidence for a layer, a `PASS` of
+another kind does not satisfy it; report the real check as `NOT RUN` or
+`BLOCKED`.
+
+**Blocked on the owner.** Some layers can only run with the owner: an approval
+on their device, an exclusive session, paid infrastructure. When such an item
+is `BLOCKED` only for that reason, the owner may accept the block for this
+change. The closure records who accepted it, when, and what stays unproven; the
+item stays listed as open until it runs. An accepted block never covers a
+`FAIL`, and nobody but the owner can accept it.
 
 ## Test layers
 

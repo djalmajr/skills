@@ -22,7 +22,7 @@ Key points (three lines at most): what the cycle delivered beyond the plan, and 
 
 | Item | Repository | Change | MR / commit | Card(s) | Status |
 |---|---|---|---|---|---|
-| | | | | | merged / in review / in progress |
+| | | | | | merged / in review / in progress / added during the cycle (source: <decision or card>) |
 
 ### Planned without change
 
@@ -93,6 +93,13 @@ Planned items with no commit or merge request in the period.
 ## Open business decisions
 
 | Question | Who decides | What it blocks or shapes | Where it was raised | Card(s) |
+|---|---|---|---|---|
+
+## Found, not fixed
+
+Defects found in the period that stay open.
+
+| Defect | Repository | Impact | Where it was found | Card(s) |
 |---|---|---|---|---|
 
 ## Tracker hygiene

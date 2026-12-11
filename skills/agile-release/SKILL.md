@@ -1,6 +1,6 @@
 ---
 name: agile-release
-description: Writes the release record of a version for the client, from the scope reconciliation of its range. Separates the planned scope from what entered during the work — fixes to planned stories (QA returns and regressions), pre-existing defects fixed, technical and test improvements — and lists impediments with third parties and business decisions still open, each item with its card and merge request, in neutral wording. Use when a version is tagged or about to be, and the project needs a versioned release document that the release page on the tag can point to.
+description: Writes the release record of a version for the client, from the scope reconciliation of its range. Separates the planned scope from what entered during the work — fixes to planned stories (QA returns and regressions), pre-existing defects fixed, technical and test improvements — and lists impediments with third parties and business decisions still open, each item with its card and change request (MR or PR), in neutral wording and in the project's documentation format. Use when a version is tagged or about to be, and the project needs a versioned release document that the release page on the tag can point to.
 compatibility: opencode
 metadata:
   audience: engineering
@@ -9,7 +9,9 @@ metadata:
 
 # Release Record
 
-Use this skill to write the record of one released version: what it was planned to deliver, what else entered during the work and why, and what is still waiting on someone else. The document is for the client and stays in the repository, reviewed like code, next to the tag it describes.
+Use this skill to write the record of one released version: what it was planned to deliver, what else entered during the work and why, and what is still waiting on someone else. The document is for whoever receives the release — a client, an internal product owner, or the users of an open-source project — and stays in the repository, reviewed like code, next to the tag it describes.
+
+**Terms.** This skill says *change request* for a merge request (GitLab) or a pull request (GitHub); in the record, use the host's own term (MR or PR). *Client* means whoever receives the release.
 
 Initial context received via slash: $ARGUMENTS
 
@@ -17,7 +19,7 @@ If `$ARGUMENTS` is filled (for example a version, a tag, or a milestone), use it
 
 ## Language
 
-Write the document in the user's language. Apply correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it. If the user's language is unclear, ask before generating output. The template is in English — translate headers and content to match.
+Write the document in the user's language. Apply correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. If the user's language is unclear, ask before generating output. The template is in English — translate headers and content to match.
 
 ## Project root
 
@@ -34,7 +36,8 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 | Decision point | Why structured | Suggested options |
 |---|---|---|
 | Reconciliation of the range | The record is built from it | Use the existing one (recommended when it covers the range) · Run `/agile-reconcile` first |
-| Where to save | Must match the project's convention | Existing release or changelog folder · `docs/releases/<version>.md` (recommended for a new project) |
+| Where to save | Must match the project's convention | The project's documentation convention (recommended when it has one) · The release page body on the host, when the project keeps release text only there · `docs/releases/<version>.<ext>` (new projects) |
+| Optional sections | Only some products need them | Known defects not fixed · Evidence by layer · Deployed environments |
 | Release page on the tag | Publishing is outward-facing | Propose the command only (recommended) · Create it after approval |
 
 Free-form prompts (no structured tool):
@@ -42,6 +45,7 @@ Free-form prompts (no structured tool):
 - Version and the refs of its range (previous tag → release tag or branch)
 - Release date
 - Client-facing names for the planned items, when the cards use internal titles
+- How the tracker's statuses or labels map to the release statuses, when they are not obvious
 
 No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Notes*, and proceed without blocking. Never create a tag, a release page, or a tracker change in no-pause mode.
 
@@ -57,7 +61,7 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 - Keep one versioned record per release, readable by the client
 - Separate the planned scope from what entered during the work, with the origin of each item
-- Back every item with its card and merge request
+- Back every item with its card and change request
 - Make visible what depends on third parties and which business decisions are still open
 - Stay neutral: record what was done and where it came from, not who proposed it
 
@@ -81,7 +85,7 @@ Name the version, the release date, and the refs of its range: the previous rele
 
 ### 2. Load the reconciliation
 
-Use the `/agile-reconcile` artifact that covers exactly this range and scope. When there is none, or it covers another range, run `/agile-reconcile` first instead of classifying again here. Do not reclassify items: when an item looks wrong for the client, fix the reconciliation and keep both documents consistent.
+Use the `/agile-reconcile` artifact that covers exactly this range and scope; it may live outside the repository when it is internal, since only the release record goes to the client. When there is none, or it covers another range, run `/agile-reconcile` first instead of classifying again here. Do not reclassify items: when an item looks wrong for the client, fix the reconciliation and keep both documents consistent.
 
 ### 3. Map the groups
 
@@ -94,13 +98,33 @@ Use the `/agile-reconcile` artifact that covers exactly this range and scope. Wh
 | Impediments and pending on third parties | *Pending on third parties* |
 | Open business decisions | *Open business decisions* |
 
-List every story of the planned scope, delivered or not, so the client sees what was requested. Map the statuses: *merged* → delivered; *in review* or *in progress* at the release ref → partially delivered or moved, as the scope source says; *Planned without change* → read its "Where it went" column: moved to the version a document names for that cycle, "moved to the next cycle" when no version is named, or not delivered when it was dropped.
+List every story of the planned scope, delivered or not, so the client sees what was requested. **One row per story**, listing all of its change requests in that row; the reconciliation counts one row per change request, so say in *Notes* when the two counts differ and why.
 
-Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, the ruled-out list, and the open questions. A question the client must answer belongs in *Open business decisions*: move it there in the reconciliation first. An item with a merge request but no card keeps its merge request and shows no card; it is not flagged here.
+Map the statuses, reading the tracker's own status field or labels (including localized labels) and recording the mapping in *Notes* when it is not obvious:
+
+- *merged* and accepted → **delivered**;
+- merged, but one acceptance criterion is not met → **delivered with a caveat**: name the criterion; the pending work stays on the story's own card, never on a new card;
+- added to the scope during the version → **delivered, added during the version**, citing the source of the inclusion;
+- code shipped in an earlier version, accepted in this one → **delivered, accepted in this version**, naming the version that carried the code;
+- *in review* or *in progress* at the release ref → **partially delivered** or **moved**, as the scope source says;
+- *Planned without change* → read its "Where it went" column: moved to the version a document names for that cycle, "moved to the next cycle" when no version is named, or **not delivered** when it was dropped.
+
+Leave out what is internal to the team: work in flight that is not in the release, proposed cards, cards claimed as done without a change, desirable cards left out, the ruled-out list, and the open questions. A question the client must answer belongs in *Open business decisions*: move it there in the reconciliation first. An item with a change request but no card keeps its change request and shows no card; it is not flagged here. *Known defects not fixed* (optional) comes from the reconciliation's *Found, not fixed* table.
 
 ### 4. Write the record
 
-Use `templates/release.md` from this skill. Save it where the project keeps release documents; for a new project, `docs/releases/<version>.md`. Each row carries its card and merge request with the tracker's own numbering (for example `repo#12` and `repo!7`); never invent a number. Describe planned items with the client-facing name of the story.
+Before choosing the format and the path, read the project's documentation convention: `AGENTS.md`, `CLAUDE.md`, the writing guide, and the release notes it already keeps.
+
+- **Format** follows the project: AsciiDoc when the docs are AsciiDoc, Markdown otherwise. When the convention lists allowed exceptions, propose adding this one in the same change instead of creating a file the guide does not allow.
+- **Path** follows the project. When it already keeps release notes by date or by audience, with tests that check them, do not break that track: propose replacing an internal note with this record, or linking the two, and let the user decide. When the project keeps release text only in the release page on the host, the record can be that page's body, still reviewed before publishing. For a new project, `docs/releases/<version>.<ext>`.
+
+Use `templates/release.md` from this skill. Each row carries its card and change request with the tracker's own numbering (for example `repo#12`, `repo!7`, `#123`, `ABC-45`); never invent a number. Numbers from a local checklist or list are not cards. Describe planned items with the client-facing name of the story. Keep the optional sections only when chosen:
+
+- **Known defects not fixed:** defects found during the version, with their card, that stay open in it.
+- **Evidence by layer:** for products tested against real infrastructure or by hand, the verdict and evidence kind of each layer from the project's validation contract (`PASS · NOT RUN · BLOCKED`, `real · simulated · fixture · manual`), the head tested, and an explicit line when no real test ran on the release head.
+- **Deployed environments:** where this version runs, with the date and the evidence. A tag is not a deploy: list only environments where the deploy is confirmed.
+
+Without a tracker, the card column shows "—" and each item cites its change request or commit. Without a repository there is nothing to reconcile: this skill does not apply yet.
 
 ### 5. Check neutrality
 
@@ -112,8 +136,8 @@ Before handing off, read the record once against these rules:
 
 ### 6. Hand off
 
-- Open the record through the project's normal review: a merge or pull request.
-- After it is merged, propose the release page on the tag, pointing to the record (for example `glab release create <tag> --notes "<link to the record>"` or `gh release create <tag> --notes "<link to the record>"`). Creating the tag or the release page is outward-facing: propose it and act only after explicit approval.
+- Open the record through the project's normal review, as a change request. When the project releases from a release branch, open it against that branch before the tag, so the tag points at a commit that already contains the record.
+- After it is merged, propose the release page on the tag, pointing to the record (for example `glab release create <tag> --notes "<link to the record>"` or `gh release create <tag> --notes "<link to the record>"`). Creating the tag or the release page is outward-facing: propose it and act only after explicit approval for that action. When the tracker or the host belongs to a client, every card, comment, and release page needs the owner's approval, one by one.
 - *Impediments* and *open business decisions* go to the people who own them; the record is where they are written down, not how they are delivered.
 
 ## Reference template
@@ -124,10 +148,10 @@ Use `templates/release.md` from this skill as base.
 
 - Read-only by default. Tags, release pages, and tracker changes are outward-facing: propose, and act only after explicit approval.
 - Build from the reconciliation of the same range. Never classify an item differently from it.
-- Every item needs its evidence: merge request or commit, and the card when there is one. A planned story without change cites the scope source; impediments and open business decisions cite the card, merge request thread, or meeting note where they were raised. Never cite a number you did not find.
+- Every item needs its evidence: change request or commit, and the card when there is one. A planned story without change cites the scope source; impediments and open business decisions cite the card, merge request thread, or meeting note where they were raised. Never cite a number you did not find.
 - Neutral wording: what was done and where it came from, never who took the initiative.
 - Never print secret values: cite the card instead.
-- One record per version. A later fix to a released version gets its own record.
+- One record per version, one row per story. A later fix to a released version gets its own record.
 
 ## Chaining
 

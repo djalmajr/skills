@@ -18,7 +18,7 @@ If empty, ask the user what they want to validate: planning artifacts or code ch
 
 ## Language
 
-Write any report output in the user's language. Use another language only when the user explicitly asks for it. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output.
+Write any report output in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output.
 
 ## Project root
 
@@ -155,7 +155,7 @@ The author's own self-check is not a review. The review is done by someone witho
 - The author answers **every** finding: `fixed` (with the change), `declined: <reason>`, or `backlog: <item>` for minors outside the scope. An unanswered finding is a silent decision.
 - Minors never hold the verdict once answered. A declined blocker goes back to the reviewer, who either accepts the reason (verdict `ok`) or keeps `changes` and says why.
 - A verdict is valid for the code it reviewed. If code changes afterwards, re-review what the change touched; commits that only touch planning or status files (checkboxes, closure reports) do not invalidate it.
-- Merge needs verdict `ok` on the final code plus the applicable validation items in PASS (or N/A with reason).
+- Merge needs verdict `ok` on the final code plus the applicable validation items in PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance.
 - After three review rounds without reaching `ok`, or if the change grew well beyond its plan, stop and reassess: split the work or narrow the scope, and record the decision.
 
 ## Output

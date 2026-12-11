@@ -20,15 +20,15 @@ In two or three lines: what the version delivers, and what is still waiting on s
 
 ## Planned scope
 
-| Story | What it delivers | Card | MR | Status |
+| Story | What it delivers | Card | MR / PR | Status |
 |---|---|---|---|---|
-| | | | | delivered / partially delivered / moved to <version> / not delivered |
+| | | | all of the story's MRs / PRs | delivered / delivered with a caveat: <criterion> / delivered, added during the version (source) / delivered, accepted in this version (code in <version>) / partially delivered / moved to <version> / not delivered |
 
 ## Fixes to planned work
 
 Fixes to planned stories that did not pass acceptance (QA return), or to something the planned work broke (regression).
 
-| Story | Origin | What was fixed | Card | MR |
+| Story | Origin | What was fixed | Card | MR / PR |
 |---|---|---|---|---|
 | | QA return / regression | | | |
 
@@ -36,12 +36,12 @@ Fixes to planned stories that did not pass acceptance (QA return), or to somethi
 
 Defects that existed before this version and were found and fixed during it.
 
-| Defect | What was fixed | Card | MR |
+| Defect | What was fixed | Card | MR / PR |
 |---|---|---|---|
 
 ## Technical and test improvements
 
-| Area | What changed | Card | MR |
+| Area | What changed | Card | MR / PR |
 |---|---|---|---|
 | security / tests / CI and operations / documentation / validation infrastructure / technical debt | | | |
 
@@ -55,6 +55,29 @@ Defects that existed before this version and were found and fixed during it.
 | Question | Who decides | What it affects | Card | Reference |
 |---|---|---|---|---|
 
+<!-- Optional sections: keep only the ones chosen for this project. -->
+
+## Known defects not fixed in this version
+
+| Defect | Where it shows | Impact | Situation | Card |
+|---|---|---|---|---|
+
+## Evidence by layer
+
+| Layer | Verdict | Evidence kind | Head tested | Date |
+|---|---|---|---|---|
+| | PASS / NOT RUN / BLOCKED | real / simulated / fixture / manual | | |
+
+<!-- Say it explicitly when no real test ran on the release head. -->
+
+## Deployed environments
+
+| Environment | Date | Evidence |
+|---|---|---|
+
+<!-- A tag is not a deploy: list only confirmed deploys. -->
+
 ## Notes
 
 - Assumptions made while writing this record, if any.
+- How the tracker's statuses or labels were mapped, and why the story count differs from the reconciliation's change-request count, when it does.

@@ -256,8 +256,8 @@ export function validate(root) {
 
     const language = sectionText(text, "Language")
     if (language === null) err(where, "missing ## Language section")
-    else if (!/user's language/.test(language) || !/explicitly asks/.test(language))
-      err(where, "Language section must default to the user's language and allow another only when the user explicitly asks")
+    else if (!/user's language/.test(language) || !/explicitly asks/.test(language) || !/documents a language rule/.test(language))
+      err(where, "Language section must default to the user's language, allow another when the user explicitly asks, and defer to a language rule the project documents")
     if (sectionText(text, "Prompting") === null) err(where, "missing ## Prompting section")
     if (!NO_PROJECT_ROOT.has(name) && sectionText(text, "Project root") === null)
       err(where, "missing ## Project root section")

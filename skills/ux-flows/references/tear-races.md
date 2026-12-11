@@ -38,4 +38,6 @@ The test lists the actions a user can take now (read from the page), performs on
 
 - The page does not run against a live development or staging server. Tear serves the page's files, stands in for the backend and external services, and fails the step on any undeclared request.
 - Chromium only, with timezone `UTC` and locale `en-US` fixed. Service workers are blocked.
+- A web view inside a native app (Tauri, Electron, a Rust or Swift host): Tear models the page and JavaScript services, not the native host. Only the interface enters the test, with the bridge to the host replaced by stand-in services; races inside the host stay with its own tests.
+- Frameworks: component tests document React, Preact, Vue, Svelte, and plain DOM, with Bun, Vite, or a custom build command. Another framework (Angular, for example) is not documented upstream: serve its built app as a system test (`dir`, `spa: true`) or try a custom build, and prove the setup with a planted bug before relying on it.
 - Each test needs a small model of the component or system. It pays off for order and timing defects, not for flows without concurrency.
