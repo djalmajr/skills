@@ -98,8 +98,26 @@ def last_assistant_text(path):
     return "\n".join(reversed(texts))
 
 
-def open_tasks(session_id):
-    folder = os.path.join(os.path.expanduser("~/.claude/tasks"), session_id)
+def tasks_root(data=None):
+    """Folder that holds <session_id>/ task files for the running Claude Code profile.
+
+    Claude Code keeps tasks under its config dir: CLAUDE_CONFIG_DIR when the
+    session runs a custom profile, else ~/.claude. When the variable did not
+    reach the hook, the transcript path (<config dir>/projects/...) names it.
+    """
+    config = (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip()
+    if not config and isinstance(data, dict):
+        transcript = data.get("transcript_path") or ""
+        marker = os.sep + "projects" + os.sep
+        if isinstance(transcript, str) and marker in transcript:
+            config = os.path.expanduser(transcript).split(marker, 1)[0]
+    if not config:
+        config = "~/.claude"
+    return os.path.join(os.path.expanduser(config), "tasks")
+
+
+def open_tasks(session_id, data=None):
+    folder = os.path.join(tasks_root(data), session_id)
     count = 0
     try:
         names = os.listdir(folder)
@@ -138,7 +156,7 @@ def main():
     text = last_assistant_text(transcript)
     if not text or not PENDING.search(text):
         return
-    if open_tasks(session_id) > 0:
+    if open_tasks(session_id, data) > 0:
         return
     reason = (
         "The response mentions pending work and this session has no open native tasks. Register "
