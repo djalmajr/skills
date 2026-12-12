@@ -1,6 +1,6 @@
 ---
 name: agile-design
-description: Prototype screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, Excalidraw, tldraw, or another canvas) with a tool-neutral organization, stable screen IDs, paired notes, and traceability to planning artifacts. Use when asked to prototype, mock up, or wireframe a flow in a design tool, to organize an existing design file, or to align stories and requirements with design screens before implementation. Do not use for browser HTML prototypes (agile-proto) or for production UI under the root DESIGN.md contract (design-workflow).
+description: Prototype screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, OpenPencil, Excalidraw, tldraw, or another canvas) with a tool-neutral organization, stable screen IDs, paired notes, and traceability to planning artifacts. Use when asked to prototype, mock up, or wireframe a flow in a design tool, to organize an existing design file, or to align stories and requirements with design screens before implementation. Do not use for browser HTML prototypes (agile-proto) or for production UI under the root DESIGN.md contract (design-workflow).
 ---
 
 # Prototyping in a design tool
@@ -26,10 +26,13 @@ Use the harness's structured-question tool for choices that materially branch th
 | Decision | Suggested choices |
 |---|---|
 | Planning root | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
-| Design tool | Detected tool from project or session · Paper · Figma · Pen.dev · Penpot · Other canvas |
+| Prototype format | Design file (`.fig` and similar, in OpenPencil, Figma, Penpot…) · Navigable HTML prototype (`agile-proto`) |
+| Design tool | Detected tool from project or session · OpenPencil · Paper · Figma · Pen.dev · Penpot · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
 | Existing file | Extend existing · Start a new file/page |
 | Identity source | Root `DESIGN.md` · Brief defined now · Tool defaults |
+
+Ask *Prototype format* before *Design tool*, and only when neither the request nor the project already settles it. It is settled as a design file when the request names a design tool; the project has a design file, a `designs/` folder, or a tool link in its planning docs; or a design tool's MCP is connected in the session. It is settled as HTML when the request asks for a browser or HTML prototype (then this skill does not apply — `agile-proto` owns it). Otherwise ask, recommending the navigable HTML prototype. When the user picks HTML, hand off to `agile-proto` with the same initiative and IDs, and stop — this skill does not build it. In no-pause mode: pick the design file when any of those signals exists, otherwise hand off; state the choice in the summary.
 
 Infer the tool without asking when the project already has a design file, a tool link in planning docs, or the session has that tool's MCP connected. Free-form prompts cover file names, links, and screen names.
 
@@ -84,7 +87,7 @@ Keep visible UI copy realistic and in the product locale. Internal commentary st
 
 ## Paired notes
 
-Every screen and state has exactly one note using `templates/screen-note.md`. The note records:
+Every screen and state has exactly one note using `templates/screen-note.md`. (A flow note is this paired note; this skill says "paired note" throughout.) The note records:
 
 - the ID and the flow it belongs to;
 - the requirement, story, and business-rule IDs it satisfies;
@@ -93,11 +96,13 @@ Every screen and state has exactly one note using `templates/screen-note.md`. Th
 - validation and edge rules visible in the frame;
 - open questions.
 
+Mark each on-screen action with a **badge** `<flow letter><n>` (A1, A2, B1…, one letter per flow), repeat the same badge in the paired note, and, when the tool draws connectors, link the action to its destination frame without crossings. Record the badges in the prototype index's action-badge table.
+
 Notes are the traceability contract. A story that cites `checkout-review-error` must find that ID in the design file and in the prototype index.
 
 ## Prototype index
 
-Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file in `designs/<initiative>/` (no `design/` subfolder). When the project already keeps the index at `<planning-root>/<initiative>/design/README.md`, keep it there. It lists the tool, the file or link, the brief or `DESIGN.md` pointer, every flow with its ordered IDs, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
+Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file in `designs/<initiative>/` (no `design/` subfolder). When the project already keeps the index at `<planning-root>/<initiative>/design/README.md`, keep it there. It lists the tool, the file or link, the brief or `DESIGN.md` pointer, the icon set, every flow with its ordered IDs and badged actions, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
 
 Do not store screenshots as the primary record. Export images only when a stakeholder review needs them, and name the exports by ID.
 
@@ -112,7 +117,11 @@ Before calling the prototype ready:
 - states that change behavior have their own frame; purely decorative variants do not;
 - identity follows `DESIGN.md` or the recorded brief; no new tokens were invented silently;
 - frames do not overlap and section pages are ordered by flow;
-- visible copy contains no internal notes, IDs, or placeholder lorem ipsum.
+- visible copy contains no internal notes, IDs, or placeholder lorem ipsum;
+- icons come from one icon library (recorded in the index), never from typed glyph characters;
+- when connectors are drawn, they link each badged action to its destination without crossing;
+- each paired note lists the badged actions on its screen and where they lead;
+- the design tool's own lint (when it has one) is clean.
 
 Review changed screens visually in the tool (screenshot or preview) and compare them with the note before reporting completion. Gaps are reported as warnings and follow-up debt; they do not block downstream work unless the user enables a strict gate.
 
