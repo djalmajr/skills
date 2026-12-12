@@ -2,6 +2,8 @@
 
 Structures large initiatives into a decomposed story backlog with a roadmap, dependencies, and verification criteria. Now handles decomposition directly -- generates an overview file plus individual story files with context and tasks. Use when work requires several coordinated stories, has cross-dependencies between deliveries, or needs a phased roadmap.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - After a `/agile-intake` or `/agile-roadmap` identified a large initiative
@@ -41,7 +43,7 @@ The team needs to overhaul the payment system, touching billing, invoices, and p
    - `04-customer-migration.md` -- Story 4 (large, depends on 1)
    - `05-legacy-decommission.md` -- Story 5 (small, depends on 1-4)
 4. Each story file contains context, acceptance criteria, files, tasks, and verification.
-5. Save to: `.agents/plans/payment-system-overhaul/epics/01-payment-overhaul/`
+5. Save to: `<planning-root>/payment-system-overhaul/epics/01-payment-overhaul/`
 6. The skill suggests: "Do you want to create the execution plan for Story 1 with `/agile-story`?"
 
 ### Example 2: Decomposing an onboarding optimization
@@ -56,7 +58,7 @@ A quarterly objective needs to be broken into deliverable stories:
 ## File structure
 
 ```
-.agents/plans/<initiative>/epics/NN-<epic-name>/
+<planning-root>/<initiative>/epics/NN-<epic-name>/
 ├── 00-overview.md         (epic overview: context, backlog, roadmap, risks)
 ├── 01-story-name.md       (story 1: context + tasks)
 ├── 02-story-name.md       (story 2: context + tasks)

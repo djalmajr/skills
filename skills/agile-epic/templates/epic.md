@@ -1,6 +1,6 @@
 # Epic: <Title>
 
-**Origin:** `.agents/plans/<initiative>/intake.md`
+**Origin:** `<planning-root>/<initiative>/intake.md`
 
 ## Traceability
 - Prototype routes/screens:
@@ -85,5 +85,5 @@ gantt
 ## Recommended next step
 - `/agile-story` to create the execution plan for the first story
 
-<!-- Save as: .agents/plans/<initiative>/epics/NN-<epic>/00-overview.md -->
-<!-- Each story becomes: .agents/plans/<initiative>/epics/NN-<epic>/NN-story-name.md -->
+<!-- Save as: <planning-root>/<initiative>/epics/NN-<epic>/00-overview.md -->
+<!-- Each story becomes: <planning-root>/<initiative>/epics/NN-<epic>/NN-story-name.md -->

@@ -1,6 +1,6 @@
 # <Task title>
 
-**Origin:** `.agents/plans/<initiative>/epics/NN-<epic>/00-overview.md` or standalone description
+**Origin:** `<planning-root>/<initiative>/epics/NN-<epic>/00-overview.md` or standalone description
 
 ## Context
 - Current problem:
@@ -110,4 +110,4 @@ A PASS names its evidence kind: real · simulated · fixture · manual.
 ## Recommended next step
 - After implementation: `/agile-status` (closure mode) to close the delivery
 
-<!-- Save to: .agents/plans/<name>.md or .agents/plans/<initiative>/epics/NN-<epic>/NN-story-name.md -->
+<!-- Save to: <planning-root>/<name>.md or <planning-root>/<initiative>/epics/NN-<epic>/NN-story-name.md -->

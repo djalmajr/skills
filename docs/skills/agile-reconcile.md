@@ -4,6 +4,8 @@ Compares what a sprint, milestone, or initiative planned with what the team actu
 
 The point is to keep the history of the valuable work that happened outside the plan: a pre-existing defect fixed on the way, a vulnerable dependency upgraded, a flaky test made deterministic, a local stack that now validates every release. Without this record that work is either lost or mistaken for scope creep.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - A cycle ended, before the sprint review
@@ -33,7 +35,7 @@ A team spent a milestone upgrading a backend and three frontends. Along the way 
 2. The skill reads the release branches against the main branches of each repository, the merge requests, and the tracker cards.
 3. It classifies: the upgrades are *planned*; a serialization regression introduced by the new server and a planned screen that QA returned are *consequences*; the voucher, the credentials, the advisories and the flaky tests are *added value*; credential revocation is *pending on third parties*; whether expired vouchers can be reissued is an *open business decision*.
 4. It maps each item to its card and proposes cards for the four that had none.
-5. The artifact goes to `.agents/plans/<initiative>/reconcile-YYYY-MM-DD.md`, and its *added value* section feeds `/agile-review`.
+5. The artifact goes to `<planning-root>/<initiative>/reconcile-YYYY-MM-DD.md`, and its *added value* section feeds `/agile-review`.
 
 ## Related skills
 

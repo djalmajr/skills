@@ -21,7 +21,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
-- Planning artifacts default to `.agents/plans/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -30,6 +30,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Audience | Shapes the demo content | Team-only · Stakeholders · Mixed |
 | Demo scope | Branches the artifact | Done items only · Include in-progress |
 
@@ -120,7 +121,7 @@ Register stakeholder questions and feedback:
 
 ### 6. Generate artifact
 
-Use the template below to document the review. Save to `.agents/plans/sprints/sprint-review-YYYY-MM-DD.md` (or present inline for a lean solo cycle).
+Use the template below to document the review. Save to `<planning-root>/sprints/sprint-review-YYYY-MM-DD.md` (or present inline for a lean solo cycle).
 
 ## Template
 

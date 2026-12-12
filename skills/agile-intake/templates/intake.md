@@ -30,4 +30,4 @@
 - [ ] Constraints and assumptions have been made explicit
 - [ ] The next artifact in the flow has been defined
 
-<!-- Save to: .agents/plans/<initiative>/intake.md -->
+<!-- Save to: <planning-root>/<initiative>/intake.md -->

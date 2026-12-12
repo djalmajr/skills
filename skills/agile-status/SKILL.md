@@ -26,7 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
-- Planning artifacts default to `.agents/plans/<initiative>/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -35,6 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Mode | Picks template + flow | Checkpoint · Consolidation · Closure |
 | Chaining next step (per-story closure) | Branches the next action | Next /agile-story · Consolidation later · None |
 | Chaining next step (cycle-end closure) | Branches the next action | /agile-review · /agile-retro |
@@ -81,7 +82,7 @@ Quick status update — progress, blockers, next step. Under 5 minutes.
 
 **Where to save:**
 - Present inline by default (checkpoints are short)
-- If the user asks to save: `.agents/plans/<initiative>/status/YYYY-MM-DD.md`
+- If the user asks to save: `<planning-root>/<initiative>/status/YYYY-MM-DD.md`
 
 ### Consolidation (was `/status-report`)
 
@@ -100,7 +101,7 @@ Period or milestone summary — what was completed, deviations, risks, decisions
 4. Define next steps with owners.
 
 **Where to save:**
-- `.agents/plans/<initiative>/status/report-YYYY-MM-DD.md`
+- `<planning-root>/<initiative>/status/report-YYYY-MM-DD.md`
 - Or present inline if it's a short report
 
 ### Closure (was `/post-impl`)
@@ -129,7 +130,7 @@ Formal delivery closure — plan vs result, verification, remaining risks, hando
 - **Cycle-end closure** — epic complete, sprint ended, or initiative finished. Recommend `/agile-review` (demo + metrics) and then `/agile-retro`.
 
 **Where to save:**
-- `.agents/plans/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md` — `<slug>` disambiguates multiple closures on the same day (e.g., `closure-2026-05-12-story-01.md`).
+- `<planning-root>/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md` — `<slug>` disambiguates multiple closures on the same day (e.g., `closure-2026-05-12-story-01.md`).
 - If standalone plan: present inline
 
 ## How to decide the mode

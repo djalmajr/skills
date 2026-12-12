@@ -137,7 +137,7 @@ The design team wants to validate a 4-step onboarding wizard before engineering 
 /agile-design onboarding wizard with 4 steps
 ```
 
-The skill creates the flow in the project's design tool (Paper, Figma, Pen.dev, Penpot…) with separate frames for account info, team setup, integration preferences, confirmation, and any behavior-changing alternate states. Every frame receives a paired note and a stable ID shared with planning artifacts, and `designs/<initiative>/README.md` indexes them.
+The skill creates the flow in the project's design tool (Paper, Figma, Pen.dev, Penpot…) with separate frames for account info, team setup, integration preferences, confirmation, and any behavior-changing alternate states. Every frame receives a paired note and a stable ID shared with planning artifacts, and `designs/<initiative>/README.md` indexes them (or the existing `<planning-root>/<initiative>/design/README.md`, where the project already keeps it there).
 
 **Identity:** the project's root `DESIGN.md` when it exists; otherwise a short brief recorded in the index.
 

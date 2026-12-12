@@ -2,6 +2,8 @@
 
 Tracks delivery progress in three modes -- checkpoint (quick daily update), consolidation (period report), and closure (post-implementation report). Adapts to what the user needs: a quick status, a mid-flight summary, or formal delivery closure with verification.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - Quick daily checkpoint -- what advanced, what's blocked, next step
@@ -46,7 +48,7 @@ Two weeks into the payments epic, the product owner asks "where are we?":
 2. The skill identifies the mode as consolidation.
 3. It collects data from checkpoints, plans, and the epic.
 4. Consolidates: completed stories, in-progress work, deviations, risks, decisions needed.
-5. Save to: `.agents/plans/payment-system-overhaul/status/report-2026-04-11.md`
+5. Save to: `<planning-root>/payment-system-overhaul/status/report-2026-04-11.md`
 
 ### Example 3: Closing a delivery
 
@@ -56,7 +58,7 @@ The rate limiting feature is done:
 2. The skill identifies the mode as closure.
 3. It reads the plan, compares tasks against current state, runs verifications.
 4. Produces: delivered items, pending items, verification results, remaining risks, next steps.
-5. Save to: `.agents/plans/rate-limiting/status/closure-2026-04-11.md`
+5. Save to: `<planning-root>/rate-limiting/status/closure-2026-04-11.md`
 
 ## Workflow integration
 

@@ -17,7 +17,7 @@ Write every artifact and reply in the user's language, with correct grammar and 
 
 Design files and the design index are resolved from the repository where the initiative lives, not from the skills repository. If the active directory is a sibling repository, prepend the explicit project root. Ask only when the target is genuinely ambiguous.
 
-Design prototypes live flat in `designs/<initiative>/` at the project root: the visual file (for example `.fig`) and its `README.md` index sit side by side there, with no `design/` subfolder, and the folder is versioned so the team can review it. The planning artifacts this skill reads live under `.agents/plans/<initiative>/`, the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location for either, that location wins.
+Design prototypes live flat in `designs/<initiative>/` at the project root: the visual file (for example `.fig`) and its `README.md` index sit side by side there, with no `design/` subfolder, and the folder is versioned so the team can review it. If the project already keeps them at `planning/<initiative>/design/`, keep that layout. The planning artifacts this skill reads live under the planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`), and after an answer suggest recording the choice in the project instructions (do not write that file without the user's approval). Project instructions win for either location.
 
 ## Prompting
 
@@ -25,6 +25,7 @@ Use the harness's structured-question tool for choices that materially branch th
 
 | Decision | Suggested choices |
 |---|---|
+| Planning root | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Design tool | Detected tool from project or session · Paper · Figma · Pen.dev · Penpot · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
 | Existing file | Extend existing · Start a new file/page |
@@ -32,7 +33,7 @@ Use the harness's structured-question tool for choices that materially branch th
 
 Infer the tool without asking when the project already has a design file, a tool link in planning docs, or the session has that tool's MCP connected. Free-form prompts cover file names, links, and screen names.
 
-If the user has explicitly requested uninterrupted execution, or the skill runs as a delegated agent with nobody to ask, record unresolved choices under *Open questions* in the prototype index and proceed with the safest reversible assumption.
+If the user has explicitly requested uninterrupted execution, or the skill runs as a delegated agent with nobody to ask, record unresolved choices under *Open questions* in the prototype index and proceed with the safest reversible assumption. For *Planning root*, use the recommended Local option (`.agents/plans/`, not versioned) without asking and record it under *Open questions*.
 
 ## Improving this skill
 
@@ -46,7 +47,7 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 Read before drawing anything:
 
-1. The planning artifacts for the initiative: intake, roadmap, epic, and stories under `.agents/plans/<initiative>/`. Collect the requirement, story, and business-rule IDs the screens must satisfy.
+1. The planning artifacts for the initiative: intake, roadmap, epic, and stories under `<planning-root>/<initiative>/`. Collect the requirement, story, and business-rule IDs the screens must satisfy.
 2. The project's root `DESIGN.md` when it exists. It is the identity source (tokens, type scale, spacing, voice); `/design-workflow` owns it on the production side. Never create a second design contract inside the design file.
 3. Without a `DESIGN.md`, write a short brief (palette, type scale, spacing, tone) in the prototype index before the first screen. Keep it short and reuse it for every screen.
 4. Any existing design file for the initiative. Extend it rather than starting a parallel file unless the user chooses otherwise.
@@ -96,7 +97,7 @@ Notes are the traceability contract. A story that cites `checkout-review-error` 
 
 ## Prototype index
 
-Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file in `designs/<initiative>/` (no `design/` subfolder). It lists the tool, the file or link, the brief or `DESIGN.md` pointer, every flow with its ordered IDs, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
+Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file in `designs/<initiative>/` (no `design/` subfolder). When the project already keeps the index at `<planning-root>/<initiative>/design/README.md`, keep it there. It lists the tool, the file or link, the brief or `DESIGN.md` pointer, every flow with its ordered IDs, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
 
 Do not store screenshots as the primary record. Export images only when a stakeholder review needs them, and name the exports by ID.
 
@@ -107,7 +108,7 @@ Before calling the prototype ready:
 - every screen and state has a stable ID, a matching name in the tool, and one paired note;
 - every action in a frame points to an existing destination ID or is marked as out of scope;
 - every flow can be walked from entry to exit using only IDs in the index;
-- every referenced requirement, story, and business-rule ID exists in the planning artifacts under `.agents/plans/<initiative>/`;
+- every referenced requirement, story, and business-rule ID exists in the planning artifacts under `<planning-root>/<initiative>/`;
 - states that change behavior have their own frame; purely decorative variants do not;
 - identity follows `DESIGN.md` or the recorded brief; no new tokens were invented silently;
 - frames do not overlap and section pages are ordered by flow;

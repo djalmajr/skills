@@ -10,6 +10,8 @@ bunx skills add djalmajr/htm-ui --skill htm-ui
 
 Docs and official examples: `https://djalmajr.github.io/htm-ui/`, [`apps/docs`](https://github.com/djalmajr/htm-ui/tree/main/apps/docs), [`apps/todo`](https://github.com/djalmajr/htm-ui/tree/main/apps/todo).
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## Use it when
 
 - validating a UI flow before production implementation;
@@ -25,7 +27,7 @@ Do not use it for production code, backend integration, delivery tracking, or de
 /agile-proto onboarding wizard with account, team, and review steps
 ```
 
-The default target is `.agents/plans/<initiative>/proto/`; existing projects may use `{app}/client-proto/`.
+The target for an initiative is `<planning-root>/<initiative>/proto/`; existing projects may use `{app}/client-proto/`.
 
 ## Stack contract
 

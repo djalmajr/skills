@@ -26,7 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
-- Planning artifacts and browser prototypes this skill reads default to `.agents/plans/…` (business rules under `.agents/plans/<initiative>/business/*.md`, prototypes under `.agents/plans/<initiative>/proto/`): `.agents/plans/` is the project's local, git-ignored workspace; design indexes are read from `designs/<initiative>/README.md`. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
+- Planning artifacts and browser prototypes this skill reads live under the planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` (business rules under `<planning-root>/<initiative>/business/*.md`, prototypes under `<planning-root>/<initiative>/proto/`); design indexes are read first from `designs/<initiative>/README.md`, then from `<planning-root>/<initiative>/design/README.md`.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -35,6 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Enforcement mode (when installing) | Hard-to-undo policy choice | warn · block · keep current |
 | Test strategy (when ambiguous) | Affects file layout | sibling · sibling_dir · tests_root |
 | Exempt a specific path | Edits guardrails config | yes · no · review later |
@@ -96,7 +97,7 @@ Pick layers by project type, not by fixed percentages: `references/by-project-ty
 
 Coverage is a signal, not the goal. Use it to find untested critical code; a project's coverage floors, if it has them, live in its contract and CI. A line covered by a test that would still pass with the code broken proves nothing.
 
-When a project keeps business rules in `.agents/plans/<initiative>/business/*.md`, use those rule IDs to decide what deserves tests. Tests should prove behavior behind important rules, not restate the rule text.
+When a project keeps business rules in `<planning-root>/<initiative>/business/*.md`, use those rule IDs to decide what deserves tests. Tests should prove behavior behind important rules, not restate the rule text.
 
 ## Accepted tests
 
