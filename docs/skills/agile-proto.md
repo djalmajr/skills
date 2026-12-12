@@ -19,7 +19,7 @@ Docs and official examples: `https://djalmajr.github.io/htm-ui/`, [`apps/docs`](
 - exploring responsive behavior and real interactions;
 - sending verified running screens to Figma.
 
-Do not use it for production code, backend integration, delivery tracking, or design-tool prototypes (use `/agile-design` for Paper, Figma, Pen.dev, Penpot).
+Do not use it for production code, backend integration, delivery tracking, or design-tool prototypes (use `/agile-design` for Paper, Figma, Pen.dev, Penpot, OpenPencil).
 
 ## Invoke
 

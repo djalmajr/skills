@@ -93,10 +93,10 @@ Every screen and state has exactly one note using `templates/screen-note.md`. (A
 - the requirement, story, and business-rule IDs it satisfies;
 - the trigger that reaches this screen or state;
 - what the user can do here and where each action leads (destination IDs);
-
-Mark each on-screen action with a **badge** `<flow letter><n>` (A1, A2, B1…, one letter per flow), repeat the same badge in the paired note, and, when the tool draws connectors, link the action to its destination frame without crossings. Record the badges in the prototype index's action-badge table.
 - validation and edge rules visible in the frame;
 - open questions.
+
+Mark each on-screen action with a **badge** `<flow letter><n>` (A1, A2, B1…, one letter per flow), repeat the same badge in the paired note, and, when the tool draws connectors, link the action to its destination frame without crossings. Record the badges in the prototype index's action-badge table.
 
 Notes are the traceability contract. A story that cites `checkout-review-error` must find that ID in the design file and in the prototype index.
 
