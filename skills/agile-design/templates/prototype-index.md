@@ -1,7 +1,8 @@
 # Design prototype: <Initiative>
 
-**Tool:** <Paper | Figma | Pen.dev | Penpot | other>
+**Tool:** <OpenPencil | Paper | Figma | Pen.dev | Penpot | other>
 **File / link:** <path or URL>
+**Icon set:** <one Iconify set for the project, e.g. `lucide` | none>
 **Identity source:** <root `DESIGN.md` | brief below | tool defaults>
 **Planning refs:** <intake / roadmap / epic paths>
 
@@ -21,6 +22,13 @@ Goal: <what the user achieves>
 1. `<screen-id>` — <one line>
 2. `<screen-id-state>` — <one line>
 3. `<screen-id>` — <one line>
+
+### Action badges
+
+| Flow | Badge | Step | Action | Destination ID |
+|---|---|---|---|---|
+| <A> | A1 | 1 | <action on screen> | `<screen-id>` |
+| <A> | A2 | 1 | <action on screen> | `<screen-id>` |
 
 ## Screens and states
 
@@ -44,6 +52,9 @@ Goal: <what the user achieves>
 - [ ] Identity follows `DESIGN.md` or the brief above
 - [ ] No overlapping frames; sections ordered by flow
 - [ ] Visible copy has no internal notes, IDs, or placeholder text
+- [ ] Icons come from the recorded icon set, never from typed glyphs
+- [ ] Navigation connectors do not cross; every badged action is listed in its screen's flow note
+- [ ] The tool's lint is clean (when the tool has one)
 
 ## Open questions
 

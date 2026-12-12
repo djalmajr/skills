@@ -1,6 +1,6 @@
 ---
 name: agile-design
-description: Prototype screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, Excalidraw, tldraw, or another canvas) with a tool-neutral organization, stable screen IDs, paired notes, and traceability to planning artifacts. Use when asked to prototype, mock up, or wireframe a flow in a design tool, to organize an existing design file, or to align stories and requirements with design screens before implementation. Do not use for browser HTML prototypes (agile-proto) or for production UI under the root DESIGN.md contract (design-workflow).
+description: Prototype screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, OpenPencil, Excalidraw, tldraw, or another canvas) with a tool-neutral organization, stable screen IDs, paired notes, and traceability to planning artifacts. Use when asked to prototype, mock up, or wireframe a flow in a design tool, to organize an existing design file, or to align stories and requirements with design screens before implementation. Do not use for browser HTML prototypes (agile-proto) or for production UI under the root DESIGN.md contract (design-workflow).
 ---
 
 # Prototyping in a design tool
@@ -26,10 +26,13 @@ Use the harness's structured-question tool for choices that materially branch th
 | Decision | Suggested choices |
 |---|---|
 | Planning root | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
-| Design tool | Detected tool from project or session · Paper · Figma · Pen.dev · Penpot · Other canvas |
+| Prototype format | Design file (`.fig` and similar, in OpenPencil, Figma, Penpot…) · Navigable HTML prototype (`agile-proto`) |
+| Design tool | Detected tool from project or session · OpenPencil · Paper · Figma · Pen.dev · Penpot · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
 | Existing file | Extend existing · Start a new file/page |
 | Identity source | Root `DESIGN.md` · Brief defined now · Tool defaults |
+
+Ask *Prototype format* before *Design tool*. Recommend the design file when the project already has a design tool or a `designs/` folder; otherwise recommend the navigable HTML prototype. When the user picks the HTML prototype, hand off to `agile-proto` and stop — this skill does not build it. In no-pause mode, use the recommended format.
 
 Infer the tool without asking when the project already has a design file, a tool link in planning docs, or the session has that tool's MCP connected. Free-form prompts cover file names, links, and screen names.
 
@@ -97,7 +100,7 @@ Notes are the traceability contract. A story that cites `checkout-review-error` 
 
 ## Prototype index
 
-Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file in `designs/<initiative>/` (no `design/` subfolder). When the project already keeps the index at `<planning-root>/<initiative>/design/README.md`, keep it there. It lists the tool, the file or link, the brief or `DESIGN.md` pointer, every flow with its ordered IDs, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
+Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file in `designs/<initiative>/` (no `design/` subfolder). When the project already keeps the index at `<planning-root>/<initiative>/design/README.md`, keep it there. It lists the tool, the file or link, the brief or `DESIGN.md` pointer, the icon set, every flow with its ordered IDs and badged actions, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
 
 Do not store screenshots as the primary record. Export images only when a stakeholder review needs them, and name the exports by ID.
 
@@ -112,7 +115,11 @@ Before calling the prototype ready:
 - states that change behavior have their own frame; purely decorative variants do not;
 - identity follows `DESIGN.md` or the recorded brief; no new tokens were invented silently;
 - frames do not overlap and section pages are ordered by flow;
-- visible copy contains no internal notes, IDs, or placeholder lorem ipsum.
+- visible copy contains no internal notes, IDs, or placeholder lorem ipsum;
+- icons come from one icon library (recorded in the index), never from typed glyph characters;
+- navigation connectors between frames do not cross;
+- each flow note lists the badged actions on its screen and where they lead;
+- the design tool's own lint (when it has one) is clean.
 
 Review changed screens visually in the tool (screenshot or preview) and compare them with the note before reporting completion. Gaps are reported as warnings and follow-up debt; they do not block downstream work unless the user enables a strict gate.
 
