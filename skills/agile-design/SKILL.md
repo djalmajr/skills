@@ -32,7 +32,7 @@ Use the harness's structured-question tool for choices that materially branch th
 | Existing file | Extend existing · Start a new file/page |
 | Identity source | Root `DESIGN.md` · Brief defined now · Tool defaults |
 
-Ask *Prototype format* before *Design tool*. Recommend the design file when the project already has a design tool or a `designs/` folder; otherwise recommend the navigable HTML prototype. When the user picks the HTML prototype, hand off to `agile-proto` and stop — this skill does not build it. In no-pause mode, use the recommended format.
+Ask *Prototype format* before *Design tool*, and only when neither the request nor the project already settles it. It is settled as a design file when the request names a design tool; the project has a design file, a `designs/` folder, or a tool link in its planning docs; or a design tool's MCP is connected in the session. It is settled as HTML when the request asks for a browser or HTML prototype (then this skill does not apply — `agile-proto` owns it). Otherwise ask, recommending the navigable HTML prototype. When the user picks HTML, hand off to `agile-proto` with the same initiative and IDs, and stop — this skill does not build it. In no-pause mode: pick the design file when any of those signals exists, otherwise hand off; state the choice in the summary.
 
 Infer the tool without asking when the project already has a design file, a tool link in planning docs, or the session has that tool's MCP connected. Free-form prompts cover file names, links, and screen names.
 
@@ -87,12 +87,14 @@ Keep visible UI copy realistic and in the product locale. Internal commentary st
 
 ## Paired notes
 
-Every screen and state has exactly one note using `templates/screen-note.md`. The note records:
+Every screen and state has exactly one note using `templates/screen-note.md`. (A flow note is this paired note; this skill says "paired note" throughout.) The note records:
 
 - the ID and the flow it belongs to;
 - the requirement, story, and business-rule IDs it satisfies;
 - the trigger that reaches this screen or state;
 - what the user can do here and where each action leads (destination IDs);
+
+Mark each on-screen action with a **badge** `<flow letter><n>` (A1, A2, B1…, one letter per flow), repeat the same badge in the paired note, and, when the tool draws connectors, link the action to its destination frame without crossings. Record the badges in the prototype index's action-badge table.
 - validation and edge rules visible in the frame;
 - open questions.
 
@@ -117,8 +119,8 @@ Before calling the prototype ready:
 - frames do not overlap and section pages are ordered by flow;
 - visible copy contains no internal notes, IDs, or placeholder lorem ipsum;
 - icons come from one icon library (recorded in the index), never from typed glyph characters;
-- navigation connectors between frames do not cross;
-- each flow note lists the badged actions on its screen and where they lead;
+- when connectors are drawn, they link each badged action to its destination without crossing;
+- each paired note lists the badged actions on its screen and where they lead;
 - the design tool's own lint (when it has one) is clean.
 
 Review changed screens visually in the tool (screenshot or preview) and compare them with the note before reporting completion. Gaps are reported as warnings and follow-up debt; they do not block downstream work unless the user enables a strict gate.

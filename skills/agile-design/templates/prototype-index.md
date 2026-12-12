@@ -53,7 +53,7 @@ Goal: <what the user achieves>
 - [ ] No overlapping frames; sections ordered by flow
 - [ ] Visible copy has no internal notes, IDs, or placeholder text
 - [ ] Icons come from the recorded icon set, never from typed glyphs
-- [ ] Navigation connectors do not cross; every badged action is listed in its screen's flow note
+- [ ] When connectors are drawn, they do not cross; every badged action is listed in its screen's paired note
 - [ ] The tool's lint is clean (when the tool has one)
 
 ## Open questions

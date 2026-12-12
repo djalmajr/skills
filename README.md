@@ -69,7 +69,7 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | agile-router | Guidance on which agile skill to use |
 | agile-onboarding | New member onboarding guide |
 | agile-proto | Static browser prototype process; UI via the `htm-ui` skill |
-| agile-design | Screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot…) |
+| agile-design | Screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, OpenPencil…) |
 | agile-tdd | TDD cycle + pragmatic testing strategy |
 
 ### Design (2)
