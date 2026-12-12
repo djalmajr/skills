@@ -14,6 +14,8 @@ This matters most for multi-repo sessions (e.g., the skills repo open while plan
 
 Covered: every skill that writes artifacts. `agile-onboarding` and `agile-router` write none, so they have no section.
 
+Default artifact locations: planning artifacts (intake, roadmap, epics, stories, business rules, status, closures, reconcile, sprint, review, retro, refinement) go to `.agents/plans/<initiative>/…` — `.agents/plans/` is the project's local, git-ignored workspace, including period folders such as `.agents/plans/retros/` and `.agents/plans/roadmaps/`. Design-tool prototypes from `agile-design` live flat and versioned in `designs/<initiative>/` (visual file plus `README.md` index, no `design/` subfolder); static HTML prototypes from `agile-proto` go to `.agents/plans/<initiative>/proto/`. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
+
 ## How a skill asks you a question — `## Prompting`
 
 Every `SKILL.md` includes a `## Prompting` section listing the **decision points** that warrant the harness's **structured-question tool** vs. free-form text. The tool by harness:
@@ -45,7 +47,7 @@ The agile skills share one way to say whether work is proven:
 
 ## Project tracker — optional
 
-Artifacts are files under `planning/` by default. `agile-intake` asks once per initiative whether the team uses a tracker (Linear, Jira, GitHub Projects, or similar); if so, intake, epic, and story content also feeds its items. Skills never assume a specific tool.
+Artifacts are files under `.agents/plans/` by default. `agile-intake` asks once per initiative whether the team uses a tracker (Linear, Jira, GitHub Projects, or similar); if so, intake, epic, and story content also feeds its items. Skills never assume a specific tool.
 
 ## Real-world evidence — `samples/`
 

@@ -36,7 +36,7 @@ Sprint 23 just ended. The team delivered 3 of 5 stories and hit 2 major blockers
 3. It separates facts from perceptions.
 4. It analyzes what worked and what didn't, with root causes.
 5. It defines 2 actions with owners and deadlines.
-6. Save to: `planning/retros/retro-2026-04-11.md`
+6. Save to: `.agents/plans/retros/retro-2026-04-11.md`
 
 ### Example 2: Retro after a delivery closure
 
@@ -45,7 +45,7 @@ The team just finished Phase 1 of the platform migration:
 1. Start by invoking: `/agile-retro platform-migration phase 1`
 2. The skill reads the closure report and reflects on delivery outcomes.
 3. Structures what worked, what didn't, and what to do differently.
-4. Save to: `planning/platform-migration/retro.md`
+4. Save to: `.agents/plans/platform-migration/retro.md`
 
 ## Workflow integration
 

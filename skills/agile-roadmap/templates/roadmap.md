@@ -1,6 +1,6 @@
 # Roadmap: <Period or initiative>
 
-**Origin:** `planning/<initiative>/intake.md` or strategic context
+**Origin:** `.agents/plans/<initiative>/intake.md` or strategic context
 **Type:** Trajectory / Quarterly
 
 ## Context
@@ -45,4 +45,4 @@ Each row maps to a Roadmap objective above. Initiatives = what we do; objectives
 ## Recommended next step
 - `/agile-epic` for the first initiative
 
-<!-- Save to: planning/<initiative>/roadmap.md or planning/roadmaps/ -->
+<!-- Save to: .agents/plans/<initiative>/roadmap.md or .agents/plans/roadmaps/ -->

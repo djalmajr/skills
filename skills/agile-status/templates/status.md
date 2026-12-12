@@ -122,4 +122,4 @@ Report real results with counts. Say what was proven, no more.
 - Consolidation -> `/agile-status` (closure) if delivery finished, `/agile-review` if sprint ended
 - Closure -> for a **single story** closure: next `/agile-story` or none. For a **cycle-end** closure (epic complete, sprint ended): `/agile-review` and then `/agile-retro`.
 
-<!-- Standalone plans: present inline, or save next to the plan. Save to: planning/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md (slug disambiguates multi-delivery days, e.g. closure-2026-05-12-story-01.md) -->
+<!-- Standalone plans: present inline, or save next to the plan. Save to: .agents/plans/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md (slug disambiguates multi-delivery days, e.g. closure-2026-05-12-story-01.md) -->

@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -110,7 +111,7 @@ Validates planning artifacts against the following checks:
 
 ### Format
 - [ ] File naming follows convention (`00-overview.md`, `NN-story-name.md`)
-- [ ] Folder structure follows convention (`planning/<initiative>/epics/NN-<epic>/`)
+- [ ] Folder structure follows convention (`.agents/plans/<initiative>/epics/NN-<epic>/`)
 - [ ] Templates are properly filled (no leftover placeholder text)
 
 ### Scope conflicts
@@ -124,7 +125,7 @@ Validates planning artifacts against the following checks:
 
 ### Process
 
-1. Identify the scope: a single file, an epic folder, or the entire `planning/` tree.
+1. Identify the scope: a single file, an epic folder, or the entire `.agents/plans/` tree.
 2. Read all artifacts in scope.
 3. Run each check category above.
 4. Produce an inline report grouped by category with specific issues and locations.
@@ -160,7 +161,7 @@ The author's own self-check is not a review. The review is done by someone witho
 
 ## Output
 
-The report is inline by default. When a closure or a pull request will cite the review, save it where the team keeps reviews (a PR comment, or `planning/<initiative>/reviews/<slug>.md`) with the commit, verdict, findings, and their responses. The report contains:
+The report is inline by default. When a closure or a pull request will cite the review, save it where the team keeps reviews (a PR comment, or `.agents/plans/<initiative>/reviews/<slug>.md`) with the commit, verdict, findings, and their responses. The report contains:
 - Issues grouped by category
 - Severity: `blocker` or `minor` for code review; for planning lint, red flag (reject), warning (fix before proceeding), info (consider)
 - Specific file and line references, with a failure scenario for code findings

@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts and browser prototypes this skill reads default to `.agents/plans/…` (business rules under `.agents/plans/<initiative>/business/*.md`, prototypes under `.agents/plans/<initiative>/proto/`): `.agents/plans/` is the project's local, git-ignored workspace; design indexes are read from `designs/<initiative>/README.md`. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -95,7 +96,7 @@ Pick layers by project type, not by fixed percentages: `references/by-project-ty
 
 Coverage is a signal, not the goal. Use it to find untested critical code; a project's coverage floors, if it has them, live in its contract and CI. A line covered by a test that would still pass with the code broken proves nothing.
 
-When a project keeps business rules in `planning/<initiative>/business/*.md`, use those rule IDs to decide what deserves tests. Tests should prove behavior behind important rules, not restate the rule text.
+When a project keeps business rules in `.agents/plans/<initiative>/business/*.md`, use those rule IDs to decide what deserves tests. Tests should prove behavior behind important rules, not restate the rule text.
 
 ## Accepted tests
 

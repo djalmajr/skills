@@ -24,7 +24,7 @@ The tool is inferred from the project (existing file, link in planning docs, or 
 - IDs are assigned before drawing (`<initiative>-<screen>`, `<initiative>-<screen>-<state>`) and never change after a story cites them.
 - One page or board per functional section; screens in rows of at most three; states next to their screen in trigger order.
 - Every screen and state has one paired note (`templates/screen-note.md`) with refs, trigger, actions with destination IDs, visible rules, and open questions.
-- `planning/<initiative>/design/README.md` (`templates/prototype-index.md`) lists tool, file, identity source, flows, screens, states, and validation.
+- `designs/<initiative>/README.md` (`templates/prototype-index.md`) lists tool, file, identity source, flows, screens, states, and validation.
 - Root `DESIGN.md` is the identity source when it exists; otherwise a short brief is recorded in the index.
 - Internal commentary stays in notes and the index, never in the product surface.
 

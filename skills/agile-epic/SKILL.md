@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/<initiative>/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -87,8 +88,9 @@ Read the intake, roadmap, or provided material. Identify:
 - Which areas are impacted
 - Constraints and premises
 - Estimated scope and complexity
-- Existing prototypes under `planning/<initiative>/proto/`, when UI/product flows matter
-- Existing business rules under `planning/<initiative>/business/*.md`, when domain behavior matters
+- Existing prototypes under `.agents/plans/<initiative>/proto/`, when UI/product flows matter
+- Existing design index at `designs/<initiative>/README.md`, when a design-tool prototype exists
+- Existing business rules under `.agents/plans/<initiative>/business/*.md`, when domain behavior matters
 
 If the initiative is UI-heavy and prototypes are an agreed gate, do not finalize epics until the relevant prototype routes/screens exist or the user explicitly waives the gate.
 
@@ -139,7 +141,7 @@ When the team has 2+ developers:
 The epic produces multiple files:
 
 ```
-planning/<initiative>/epics/NN-<epic-name>/
+.agents/plans/<initiative>/epics/NN-<epic-name>/
 ├── 00-overview.md         (the epic overview: context, backlog, roadmap, risks)
 ├── 01-story-name.md       (first story: context + tasks inline)
 ├── 02-story-name.md       (second story: context + tasks inline)
@@ -153,10 +155,10 @@ planning/<initiative>/epics/NN-<epic-name>/
 
 ## Where to save
 
-- Epic folder: `planning/<initiative>/epics/NN-<epic-name>/`
-- If the initiative doesn't have a folder in `planning/`, ask the user for the name
-- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: one item draft per story, with its acceptance criteria and proofs, linked from the story file once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under `planning/` stays the default; reuse the answer recorded in the intake; when there is none, ask and record it in the epic overview (`Context`), and do not assume a specific tool.
-- **Path-conflict gate:** if the user passes a save path that does not match the convention above (e.g., `planning/<initiative>/<epic-name>/` instead of the `epics/NN-<epic-name>/` shape), surface the conflict before writing. Honor the user's path only after explicit confirmation; otherwise apply the convention and tell the user why. Use the harness's question tool (see `## Prompting`) to disambiguate.
+- Epic folder: `.agents/plans/<initiative>/epics/NN-<epic-name>/`
+- If the initiative doesn't have a folder in `.agents/plans/`, ask the user for the name
+- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: one item draft per story, with its acceptance criteria and proofs, linked from the story file once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under `.agents/plans/` stays the default; reuse the answer recorded in the intake; when there is none, ask and record it in the epic overview (`Context`), and do not assume a specific tool.
+- **Path-conflict gate:** if the user passes a save path that does not match the convention above (e.g., `.agents/plans/<initiative>/<epic-name>/` instead of the `epics/NN-<epic-name>/` shape), surface the conflict before writing. Honor the user's path only after explicit confirmation; otherwise apply the convention and tell the user why. Use the harness's question tool (see `## Prompting`) to disambiguate.
 
 ## Roadmap diagram
 
@@ -170,20 +172,20 @@ Pick the Mermaid type that fits the work:
 Always include at the top of `00-overview.md`:
 
 ```
-**Origin:** `planning/<initiative>/intake.md`
+**Origin:** `.agents/plans/<initiative>/intake.md`
 ```
 
 Each story file includes:
 
 ```
-**Origin:** `planning/<initiative>/epics/NN-<epic-name>/00-overview.md`
+**Origin:** `.agents/plans/<initiative>/epics/NN-<epic-name>/00-overview.md`
 ```
 
 When available, also include:
 
 ```
-**Prototype refs:** `planning/<initiative>/proto` route/screen IDs
-**Business rules:** `planning/<initiative>/business/*.md` rule IDs
+**Prototype refs:** `.agents/plans/<initiative>/proto` route/screen IDs
+**Business rules:** `.agents/plans/<initiative>/business/*.md` rule IDs
 ```
 
 ## Chaining

@@ -4,7 +4,7 @@
 # evolution without a frozen copy inside this skill.
 set -euo pipefail
 
-DEST="${1:?pass the target directory, e.g. planning/<initiative>/proto}"
+DEST="${1:?pass the target directory, e.g. .agents/plans/<initiative>/proto}"
 SKILL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 HTM_UI_ORIGIN="${HTM_UI_ORIGIN:-https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@main}"
 THEMING_URL="${HTM_UI_THEMING:-$HTM_UI_ORIGIN/THEMING.md}"

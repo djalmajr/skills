@@ -33,7 +33,7 @@ Sprint 23 is done. Three stories delivered, two were not:
 1. Start by invoking: `/agile-review Sprint 23`
 2. The skill collects data from completed issues, status closure reports, and checkpoints.
 3. It organizes the demo by business value, identifies undelivered items, fills the metrics section, and collects feedback.
-4. Save to: `planning/sprints/sprint-23-review.md`
+4. Save to: `.agents/plans/sprints/sprint-23-review.md`
 
 ### Example 2: Lean sprint review for a solo dev
 

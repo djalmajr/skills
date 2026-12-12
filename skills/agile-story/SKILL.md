@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/<initiative>/…` (or `.agents/plans/<name>.md` standalone): `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -82,7 +83,7 @@ If coming from an epic story file, read the story and extract:
 - Objective
 - Impacted files
 - Acceptance criteria
-- Prototype routes/screens involved
+- Prototype routes/screens involved (HTML prototypes under `.agents/plans/<initiative>/proto/`; design-tool index at `designs/<initiative>/README.md`)
 - Business rule IDs/files involved
 
 If standalone, ask the user and explore the code to understand context.
@@ -123,7 +124,7 @@ When the story file already exists from `/agile-epic`, this skill **adds executi
 
 ## Where to save
 
-- If part of an initiative: `planning/<initiative>/epics/NN-<epic>/NN-story-name.md`
+- If part of an initiative: `.agents/plans/<initiative>/epics/NN-<epic>/NN-story-name.md`
   - When the story file from the epic already exists, add/update the Tasks and Verification sections in place.
 - If standalone: `.agents/plans/<name>.md` (for items without an epic)
 
@@ -134,7 +135,7 @@ When the story file already exists from `/agile-epic`, this skill **adds executi
 If the plan comes from an epic, include at the top:
 
 ```
-**Origin:** `planning/<initiative>/epics/NN-<epic>/00-overview.md`
+**Origin:** `.agents/plans/<initiative>/epics/NN-<epic>/00-overview.md`
 ```
 
 ## Chaining

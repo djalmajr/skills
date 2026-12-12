@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/…` (`.agents/plans/<initiative>/retro.md`, or `.agents/plans/retros/retro-YYYY-MM-DD.md` for a sprint/period retro): `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -122,8 +123,8 @@ When running after a delivery closure:
 
 ## Where to save
 
-- `planning/<initiative>/retro.md` if it's a retro for an initiative
-- `planning/retros/retro-YYYY-MM-DD.md` if it's a sprint/period retro
+- `.agents/plans/<initiative>/retro.md` if it's a retro for an initiative
+- `.agents/plans/retros/retro-YYYY-MM-DD.md` if it's a sprint/period retro
 
 ## Chaining
 

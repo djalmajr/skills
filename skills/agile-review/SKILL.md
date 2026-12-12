@@ -21,6 +21,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -119,7 +120,7 @@ Register stakeholder questions and feedback:
 
 ### 6. Generate artifact
 
-Use the template below to document the review. Save to `planning/sprints/sprint-review-YYYY-MM-DD.md` (or present inline for a lean solo cycle).
+Use the template below to document the review. Save to `.agents/plans/sprints/sprint-review-YYYY-MM-DD.md` (or present inline for a lean solo cycle).
 
 ## Template
 

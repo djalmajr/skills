@@ -33,7 +33,7 @@ A team spent a milestone upgrading a backend and three frontends. Along the way 
 2. The skill reads the release branches against the main branches of each repository, the merge requests, and the tracker cards.
 3. It classifies: the upgrades are *planned*; a serialization regression introduced by the new server and a planned screen that QA returned are *consequences*; the voucher, the credentials, the advisories and the flaky tests are *added value*; credential revocation is *pending on third parties*; whether expired vouchers can be reissued is an *open business decision*.
 4. It maps each item to its card and proposes cards for the four that had none.
-5. The artifact goes to `planning/<initiative>/reconcile-YYYY-MM-DD.md`, and its *added value* section feeds `/agile-review`.
+5. The artifact goes to `.agents/plans/<initiative>/reconcile-YYYY-MM-DD.md`, and its *added value* section feeds `/agile-review`.
 
 ## Related skills
 

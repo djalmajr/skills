@@ -68,4 +68,4 @@
 ## Recommended next step
 - `/agile-retro` to capture sprint learnings
 
-<!-- Save to: planning/sprints/sprint-review-YYYY-MM-DD.md -->
+<!-- Save to: .agents/plans/sprints/sprint-review-YYYY-MM-DD.md -->

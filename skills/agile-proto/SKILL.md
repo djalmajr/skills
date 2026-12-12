@@ -9,7 +9,7 @@ Build standalone prototypes that validate flows and interactions before producti
 
 "Static" describes the delivery architecture: directly servable HTML, CSS, and JavaScript with no backend or required build pipeline. The prototype may still include realistic client-side interactions.
 
-When a prototype belongs to an agile initiative, place it in `planning/<initiative>/proto/` beside the intake, roadmap, business rules, and future epic artifacts. Use `{app}/client-proto/` only when the project already follows that convention.
+When a prototype belongs to an agile initiative, place it in `.agents/plans/<initiative>/proto/` beside the intake, roadmap, business rules, and future epic artifacts. Use `{app}/client-proto/` only when the project already follows that convention.
 
 ## Complementary skill: htm-ui
 
@@ -36,6 +36,8 @@ Write every artifact and reply in the user's language, with correct grammar and 
 ## Project root
 
 Resolve all paths from the repository where the prototype lives, not from the skills repository. If the active directory is a sibling repository, prepend the explicit project root. Ask only when the target is genuinely ambiguous.
+
+Prototypes for an initiative default to `.agents/plans/<initiative>/proto/`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location (such as an established `{app}/client-proto/` convention), that location wins.
 
 ## Prompting
 
@@ -92,7 +94,7 @@ Do not import the `AppShell` from HTM UI `apps/docs` — that file is documentat
 The template in this skill is only the **proto glue** (z-proto, routes, Figma). UI and theme come from HTM UI.
 
 ```text
-planning/<initiative>/proto/
+.agents/plans/<initiative>/proto/
 ├── index.html
 ├── index.css
 ├── index.js
@@ -106,8 +108,8 @@ Add one scene per file in `routes/` and register it in `SCENES`. If the product 
 
 ```bash
 SKILL_DIR="<folder containing this SKILL.md>"
-bash "$SKILL_DIR/templates/scripts/bootstrap.sh" planning/<initiative>/proto
-cd planning/<initiative>/proto
+bash "$SKILL_DIR/templates/scripts/bootstrap.sh" .agents/plans/<initiative>/proto
+cd .agents/plans/<initiative>/proto
 bunx serve -s .
 ```
 
@@ -176,7 +178,7 @@ Keep `?route=<scene-id>` support. Figma capture uses the URL hash, so the templa
 
 - Pre-fill forms and use realistic inline mock data.
 - Do not expose internal architecture, testing notes, providers, or business-rule explanations in visible UI unless the shipped product would show them.
-- Record discovered domain rules in `planning/<initiative>/business/*.md` with stable IDs.
+- Record discovered domain rules in `.agents/plans/<initiative>/business/*.md` with stable IDs.
 - Make basic and variant examples meaningfully different in data, configuration, and behavior.
 - Use semantic tokens and built-in component variants; avoid raw palette classes for product surfaces.
 - Preserve standard input, select, and button heights.
@@ -230,7 +232,7 @@ For manual Figma desktop paste, set `figma-key` on `<z-proto>` and use its captu
 ## Checklist
 
 - [ ] `htm-ui` skill located, or user warned and CDN/docs used as fallback
-- [ ] Bootstrap ran (`templates/scripts/bootstrap.sh`) at the correct project/planning root
+- [ ] Bootstrap ran (`templates/scripts/bootstrap.sh`) at the correct project root (`.agents/plans/<initiative>/proto/` by default)
 - [ ] HTM UI importmap points to the verified public origin or an explicit local source
 - [ ] `theme.css` and `ui.css` are linked from the HTM UI CDN
 - [ ] `@theme` block injected from `THEMING.md` (`htm-ui-theme` markers)

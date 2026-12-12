@@ -23,6 +23,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/<initiative>/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the work spans several repositories, save the artifact in the repository or documents folder the user names; confirm it with the harness question tool when it is ambiguous.
 
 ## Prompting
@@ -34,7 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 | Reference scope | Defines what counts as planned | Sprint · Milestone · Epic · Tracker label |
 | Test and validation tooling | Changes which group it lands in | Separate group (recommended) · Part of the plan |
 | Unmapped items | Writing to the tracker is outward-facing | Propose only (recommended) · Create cards after approval |
-| Where the artifact lives | Internal content may not belong in the repository | Commit it in the planning folder · Keep it out of the repository (ignored scratch folder) |
+| Where the artifact lives | Internal content may not belong in the repository | Commit it in the `.agents/plans/` folder · Keep it out of the repository (ignored scratch folder) |
 
 Free-form prompts (no structured tool):
 
@@ -125,7 +126,7 @@ For each item, find its card in the tracker by reference in the commit or merge 
 
 ### 5. Write the artifact
 
-Use `templates/reconcile.md` from this skill. Save to `planning/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. Whether to commit it is a decision point: when the reconciliation is internal (tracker hygiene, change requests to close), keep it outside the repository, in the project's ignored scratch folder, and say where. Every row carries its evidence: commit hash or merge/pull request, and the card.
+Use `templates/reconcile.md` from this skill. Save to `.agents/plans/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. Whether to commit it is a decision point: when the reconciliation is internal (tracker hygiene, change requests to close), keep it outside the repository, in the project's ignored scratch folder, and say where. Every row carries its evidence: commit hash or merge/pull request, and the card.
 
 ### 6. Hand off
 

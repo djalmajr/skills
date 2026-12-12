@@ -34,7 +34,7 @@ The team needs to align on Q2 priorities:
 3. You provide: "Three priorities: (1) launch payments MVP, (2) reduce onboarding drop-off, (3) infrastructure reliability."
 4. The skill structures the quarterly roadmap with initiatives, order, risks, and out-of-scope items.
 5. Each initiative points to its corresponding epic.
-6. Save to: `planning/roadmaps/Q2-2026.md`
+6. Save to: `.agents/plans/roadmaps/Q2-2026.md`
 7. The skill offers: "Do you want me to decompose Initiative 1 with `/agile-epic`?"
 
 ### Example 2: Initiative roadmap for the payments overhaul
@@ -42,9 +42,9 @@ The team needs to align on Q2 priorities:
 After the intake, the payments initiative needs a phased delivery plan:
 
 1. Start by invoking: `/agile-roadmap payment-system-overhaul`
-2. The skill reads `planning/payment-system-overhaul/intake.md`.
+2. The skill reads `.agents/plans/payment-system-overhaul/intake.md`.
 3. It structures the initiative roadmap with phases, critical path, and intermediate validations.
-4. Save to: `planning/payment-system-overhaul/roadmap.md`
+4. Save to: `.agents/plans/payment-system-overhaul/roadmap.md`
 
 ## Workflow integration
 

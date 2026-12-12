@@ -41,7 +41,7 @@ The team needs to overhaul the payment system, touching billing, invoices, and p
    - `04-customer-migration.md` -- Story 4 (large, depends on 1)
    - `05-legacy-decommission.md` -- Story 5 (small, depends on 1-4)
 4. Each story file contains context, acceptance criteria, files, tasks, and verification.
-5. Save to: `planning/payment-system-overhaul/epics/01-payment-overhaul/`
+5. Save to: `.agents/plans/payment-system-overhaul/epics/01-payment-overhaul/`
 6. The skill suggests: "Do you want to create the execution plan for Story 1 with `/agile-story`?"
 
 ### Example 2: Decomposing an onboarding optimization
@@ -56,7 +56,7 @@ A quarterly objective needs to be broken into deliverable stories:
 ## File structure
 
 ```
-planning/<initiative>/epics/NN-<epic-name>/
+.agents/plans/<initiative>/epics/NN-<epic-name>/
 ├── 00-overview.md         (epic overview: context, backlog, roadmap, risks)
 ├── 01-story-name.md       (story 1: context + tasks)
 ├── 02-story-name.md       (story 2: context + tasks)

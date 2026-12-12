@@ -41,7 +41,7 @@ A bug report shows password reset tokens never expire:
 
 A story from the payments epic needs an execution plan:
 
-1. Start by invoking: `/agile-story planning/payment-migration/epics/01-payment-overhaul/02-webhook-handler.md`
+1. Start by invoking: `/agile-story .agents/plans/payment-migration/epics/01-payment-overhaul/02-webhook-handler.md`
 2. The skill reads the story file and adds detailed execution tasks and file mappings.
 3. The tasks and verification sections are added to the existing story file.
 4. Implement following the checklist.
@@ -49,7 +49,7 @@ A story from the payments epic needs an execution plan:
 ## File locations
 
 - **Standalone:** `.agents/plans/<name>.md`
-- **Part of an initiative:** `planning/<initiative>/epics/NN-<epic>/NN-story-name.md` (tasks added to story file)
+- **Part of an initiative:** `.agents/plans/<initiative>/epics/NN-<epic>/NN-story-name.md` (tasks added to story file)
 
 ## Workflow integration
 

@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/<initiative>/…`: `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -80,7 +81,7 @@ Quick status update — progress, blockers, next step. Under 5 minutes.
 
 **Where to save:**
 - Present inline by default (checkpoints are short)
-- If the user asks to save: `planning/<initiative>/status/YYYY-MM-DD.md`
+- If the user asks to save: `.agents/plans/<initiative>/status/YYYY-MM-DD.md`
 
 ### Consolidation (was `/status-report`)
 
@@ -99,7 +100,7 @@ Period or milestone summary — what was completed, deviations, risks, decisions
 4. Define next steps with owners.
 
 **Where to save:**
-- `planning/<initiative>/status/report-YYYY-MM-DD.md`
+- `.agents/plans/<initiative>/status/report-YYYY-MM-DD.md`
 - Or present inline if it's a short report
 
 ### Closure (was `/post-impl`)
@@ -128,7 +129,7 @@ Formal delivery closure — plan vs result, verification, remaining risks, hando
 - **Cycle-end closure** — epic complete, sprint ended, or initiative finished. Recommend `/agile-review` (demo + metrics) and then `/agile-retro`.
 
 **Where to save:**
-- `planning/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md` — `<slug>` disambiguates multiple closures on the same day (e.g., `closure-2026-05-12-story-01.md`).
+- `.agents/plans/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md` — `<slug>` disambiguates multiple closures on the same day (e.g., `closure-2026-05-12-story-01.md`).
 - If standalone plan: present inline
 
 ## How to decide the mode

@@ -25,7 +25,7 @@ Do not use it for production code, backend integration, delivery tracking, or de
 /agile-proto onboarding wizard with account, team, and review steps
 ```
 
-The default target is `planning/<initiative>/proto/`; existing projects may use `{app}/client-proto/`.
+The default target is `.agents/plans/<initiative>/proto/`; existing projects may use `{app}/client-proto/`.
 
 ## Stack contract
 

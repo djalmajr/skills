@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning artifacts default to `.agents/plans/…` (`.agents/plans/<initiative>/roadmap.md`, or `.agents/plans/roadmaps/Q<N>-YYYY.md` for a quarterly roadmap): `.agents/plans/` is the project's local, git-ignored workspace. When the project's own instructions (`AGENTS.md` or `CLAUDE.md`) name another location, that location wins.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -104,8 +105,8 @@ Use when stakeholders expect a period-based view (common for product/exec audien
 
 ## Where to save
 
-- Initiative/trajectory roadmap: `planning/<initiative>/roadmap.md`
-- Quarterly roadmap: `planning/roadmaps/Q<N>-YYYY.md`
+- Initiative/trajectory roadmap: `.agents/plans/<initiative>/roadmap.md`
+- Quarterly roadmap: `.agents/plans/roadmaps/Q<N>-YYYY.md`
 
 ## Collaborative work
 
