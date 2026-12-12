@@ -23,6 +23,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root.
 - When the work spans several repositories, save the artifact in the repository or documents folder the user names; confirm it with the harness question tool when it is ambiguous.
 
 ## Prompting
@@ -31,10 +32,11 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Reference scope | Defines what counts as planned | Sprint · Milestone · Epic · Tracker label |
 | Test and validation tooling | Changes which group it lands in | Separate group (recommended) · Part of the plan |
 | Unmapped items | Writing to the tracker is outward-facing | Propose only (recommended) · Create cards after approval |
-| Where the artifact lives | Internal content may not belong in the repository | Commit it in the planning folder · Keep it out of the repository (ignored scratch folder) |
+| Where the artifact lives (only when the planning root is versioned) | Internal content may not belong in the repository | Commit it under `<planning-root>/` · Keep it out of the repository (the local `.agents/plans/` or another ignored folder) |
 
 Free-form prompts (no structured tool):
 
@@ -125,7 +127,7 @@ For each item, find its card in the tracker by reference in the commit or merge 
 
 ### 5. Write the artifact
 
-Use `templates/reconcile.md` from this skill. Save to `planning/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. Whether to commit it is a decision point: when the reconciliation is internal (tracker hygiene, change requests to close), keep it outside the repository, in the project's ignored scratch folder, and say where. Every row carries its evidence: commit hash or merge/pull request, and the card.
+Use `templates/reconcile.md` from this skill. Save to `<planning-root>/<initiative>/reconcile-YYYY-MM-DD.md`, or to the documents folder the user names. When the planning root is local, the artifact is already outside the repository. When it is versioned, whether to commit it is a decision point: when the reconciliation is internal (tracker hygiene, change requests to close), keep it outside the repository, in the local `.agents/plans/` or another ignored folder, and say where. Every row carries its evidence: commit hash or merge/pull request, and the card.
 
 ### 6. Hand off
 

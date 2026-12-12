@@ -2,6 +2,8 @@
 
 Prototype screens, states, and flows in **any design tool** (Paper, Figma, Pen.dev, Penpot, Excalidraw, tldraw, or another canvas). The skill owns the process: a tool-neutral canvas organization, stable screen and state IDs, one paired note per frame, and a prototype index that planning and implementation read. It does not own a component catalog, a capture pipeline, or a design-to-code mapping.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## Use it when
 
 - validating a UI flow in a design tool before production implementation;
@@ -24,7 +26,7 @@ The tool is inferred from the project (existing file, link in planning docs, or 
 - IDs are assigned before drawing (`<initiative>-<screen>`, `<initiative>-<screen>-<state>`) and never change after a story cites them.
 - One page or board per functional section; screens in rows of at most three; states next to their screen in trigger order.
 - Every screen and state has one paired note (`templates/screen-note.md`) with refs, trigger, actions with destination IDs, visible rules, and open questions.
-- `planning/<initiative>/design/README.md` (`templates/prototype-index.md`) lists tool, file, identity source, flows, screens, states, and validation.
+- `designs/<initiative>/README.md` — or the existing `<planning-root>/<initiative>/design/README.md`, when the project already keeps it there — (`templates/prototype-index.md`) lists tool, file, identity source, flows, screens, states, and validation.
 - Root `DESIGN.md` is the identity source when it exists; otherwise a short brief is recorded in the index.
 - Internal commentary stays in notes and the index, never in the product surface.
 

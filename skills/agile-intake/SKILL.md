@@ -24,8 +24,9 @@ Write the artifact in the user's language. Use another language only when the us
 
 This skill writes artifacts at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
 
-- If invoked from inside the project, use the relative paths shown in this skill (e.g., `planning/<initiative>/intake.md`).
+- If invoked from inside the project, use the relative paths shown in this skill (e.g., `<planning-root>/<initiative>/intake.md`).
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -34,6 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Next artifact in the flow | Branches the chain | /agile-roadmap · /agile-epic · /agile-story |
 | Save the intake | Hard-to-undo write | Save · Present inline only |
 | Does the team use a project tracker? (once per initiative) | Decides where items live | No, files only · Yes (name it: Linear, Jira, GitHub Projects…) |
@@ -125,9 +127,9 @@ Register the recommendation in the intake and confirm with the user.
 ### 4. Save the intake
 
 - Ask for the initiative name (e.g., `component-tests`, `auth-refactor`, `mvp-reserva`). Pick a **kebab-case slug** describing the initiative (not the artifact). Avoid sequential numbers, dates, or labels like `intake-1`; pick a slug stable enough to survive scope evolution.
-- Save at `planning/<initiative>/intake.md`
+- Save at `<planning-root>/<initiative>/intake.md`
 - If the user prefers not to save, present inline
-- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: draft the matching item with the problem, scope, and open questions, and link it from the intake once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under `planning/` stays the default; ask once per initiative and do not assume a specific tool.
+- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: draft the matching item with the problem, scope, and open questions, and link it from the intake once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under the planning root stays the artifact; ask once per initiative and do not assume a specific tool.
 
 ### 5. Chain
 

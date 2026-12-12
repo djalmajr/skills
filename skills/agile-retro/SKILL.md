@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root (e.g. `<planning-root>/<initiative>/retro.md`, or `<planning-root>/retros/retro-YYYY-MM-DD.md` for a sprint/period retro).
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -34,6 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Retro scope | Affects depth and template | Per-story · Per-sprint · Per-epic |
 | Facilitation style | Shapes the prompts | Start-Stop-Continue · Mad-Sad-Glad · 4Ls · Free-form |
 
@@ -122,8 +124,8 @@ When running after a delivery closure:
 
 ## Where to save
 
-- `planning/<initiative>/retro.md` if it's a retro for an initiative
-- `planning/retros/retro-YYYY-MM-DD.md` if it's a sprint/period retro
+- `<planning-root>/<initiative>/retro.md` if it's a retro for an initiative
+- `<planning-root>/retros/retro-YYYY-MM-DD.md` if it's a sprint/period retro
 
 ## Chaining
 

@@ -2,6 +2,8 @@
 
 Validates planning artifacts and reviews code for quality, consistency, and completeness. Operates in two modes: planning lint (check cross-references, dependencies, completeness, consistency, format, scope conflicts, stale content) and code review (security, coherence, over-engineering, scope, quality). Use at any point in the flow as a quality gate.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - Before starting implementation -- lint the planning artifacts for issues
@@ -32,7 +34,7 @@ Example: `/agile-refinement planning` or `/agile-refinement code`
 
 Before sprint planning, you want to validate that all epic stories are consistent:
 
-1. Start by invoking: `/agile-refinement planning/payment-migration/epics/01-payment-overhaul/`
+1. Start by invoking: `/agile-refinement <planning-root>/payment-migration/epics/01-payment-overhaul/`
 2. The skill reads all files in the epic folder.
 3. It checks cross-references (Origin fields), dependencies (no circular deps), completeness (required sections present), consistency (sizing matches), format (naming conventions), and stale content.
 4. It produces an inline report: "Story 03 references a dependency on Story 06 which doesn't exist. Story 02 is missing acceptance criteria. Story 04 has tasks completed but status is still 'not started'."

@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root.
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -34,6 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Save path when user-passed path conflicts with convention | Hard-to-undo write | Use convention · Honor user path · Ask |
 | Roadmap diagram type | Affects template fit | Mermaid flowchart · Mermaid gantt |
 | Which story to detail first via /agile-story | Branches the next skill | first by dependency · pick |
@@ -87,8 +89,9 @@ Read the intake, roadmap, or provided material. Identify:
 - Which areas are impacted
 - Constraints and premises
 - Estimated scope and complexity
-- Existing prototypes under `planning/<initiative>/proto/`, when UI/product flows matter
-- Existing business rules under `planning/<initiative>/business/*.md`, when domain behavior matters
+- Existing prototypes under `<planning-root>/<initiative>/proto/`, when UI/product flows matter
+- Existing design index at `designs/<initiative>/README.md` first, then `<planning-root>/<initiative>/design/README.md`, when a design-tool prototype exists
+- Existing business rules under `<planning-root>/<initiative>/business/*.md`, when domain behavior matters
 
 If the initiative is UI-heavy and prototypes are an agreed gate, do not finalize epics until the relevant prototype routes/screens exist or the user explicitly waives the gate.
 
@@ -139,7 +142,7 @@ When the team has 2+ developers:
 The epic produces multiple files:
 
 ```
-planning/<initiative>/epics/NN-<epic-name>/
+<planning-root>/<initiative>/epics/NN-<epic-name>/
 ├── 00-overview.md         (the epic overview: context, backlog, roadmap, risks)
 ├── 01-story-name.md       (first story: context + tasks inline)
 ├── 02-story-name.md       (second story: context + tasks inline)
@@ -153,10 +156,10 @@ planning/<initiative>/epics/NN-<epic-name>/
 
 ## Where to save
 
-- Epic folder: `planning/<initiative>/epics/NN-<epic-name>/`
-- If the initiative doesn't have a folder in `planning/`, ask the user for the name
-- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: one item draft per story, with its acceptance criteria and proofs, linked from the story file once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under `planning/` stays the default; reuse the answer recorded in the intake; when there is none, ask and record it in the epic overview (`Context`), and do not assume a specific tool.
-- **Path-conflict gate:** if the user passes a save path that does not match the convention above (e.g., `planning/<initiative>/<epic-name>/` instead of the `epics/NN-<epic-name>/` shape), surface the conflict before writing. Honor the user's path only after explicit confirmation; otherwise apply the convention and tell the user why. Use the harness's question tool (see `## Prompting`) to disambiguate.
+- Epic folder: `<planning-root>/<initiative>/epics/NN-<epic-name>/`
+- If the initiative doesn't have a folder under the planning root, ask the user for the name
+- **Project tracker:** if the team uses one (Linear, Jira, GitHub Projects, Azure Boards, or similar), the artifact's content also feeds its items: one item draft per story, with its acceptance criteria and proofs, linked from the story file once it exists. Publishing to a tracker or code host (cards, comments, issues, release pages) is never automatic: draft it, show it to the developer, and publish only what they approve, item by item. The file under the planning root stays the artifact; reuse the answer recorded in the intake; when there is none, ask and record it in the epic overview (`Context`), and do not assume a specific tool.
+- **Path-conflict gate:** if the user passes a save path that does not match the convention above (e.g., `<planning-root>/<initiative>/<epic-name>/` instead of the `epics/NN-<epic-name>/` shape), surface the conflict before writing. Honor the user's path only after explicit confirmation; otherwise apply the convention and tell the user why. Use the harness's question tool (see `## Prompting`) to disambiguate.
 
 ## Roadmap diagram
 
@@ -170,20 +173,20 @@ Pick the Mermaid type that fits the work:
 Always include at the top of `00-overview.md`:
 
 ```
-**Origin:** `planning/<initiative>/intake.md`
+**Origin:** `<planning-root>/<initiative>/intake.md`
 ```
 
 Each story file includes:
 
 ```
-**Origin:** `planning/<initiative>/epics/NN-<epic-name>/00-overview.md`
+**Origin:** `<planning-root>/<initiative>/epics/NN-<epic-name>/00-overview.md`
 ```
 
 When available, also include:
 
 ```
-**Prototype refs:** `planning/<initiative>/proto` route/screen IDs
-**Business rules:** `planning/<initiative>/business/*.md` rule IDs
+**Prototype refs:** `<planning-root>/<initiative>/proto` route/screen IDs
+**Business rules:** `<planning-root>/<initiative>/business/*.md` rule IDs
 ```
 
 ## Chaining

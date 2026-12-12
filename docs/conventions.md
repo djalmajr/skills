@@ -14,6 +14,15 @@ This matters most for multi-repo sessions (e.g., the skills repo open while plan
 
 Covered: every skill that writes artifacts. `agile-onboarding` and `agile-router` write none, so they have no section.
 
+Planning root: planning artifacts (intake, roadmap, epics, stories, business rules, status, closures, reconcile, sprint, review, retro, refinement reports, and the period folders `retros/` and `roadmaps/`) live under a planning root — `planning/` or `.agents/plans/` — resolved in this order:
+
+1. The project's own instructions (`AGENTS.md` or `CLAUDE.md`) name a location: use it.
+2. A `planning/` folder already exists at the project root: use `planning/`, which is versioned. If only `.agents/plans/` exists: use it, which is local.
+3. Otherwise ask the user, as a structured prompt, whether the planning will be versioned. **Versioned:** `planning/<initiative>/`. **Not versioned:** `.agents/plans/<initiative>/`, the project's local, git-ignored workspace — suggest adding `/.agents/` to `.gitignore` if it is missing.
+4. After an answer, suggest recording the choice in the project's instructions so the question is not repeated. Do not write the instructions file without the user's approval.
+
+In the skills, `<planning-root>` stands for the resolved root. Design-tool prototypes from `agile-design` default to `designs/<initiative>/` at the project root, flat and versioned (visual file plus `README.md` index, no `design/` subfolder); if the project already keeps them at `planning/<initiative>/design/`, keep that layout. Project instructions win either way. Readers of the design index (`agile-epic`, `agile-story`, `agile-tdd`) look in `designs/<initiative>/README.md` first, then `<planning-root>/<initiative>/design/README.md`. Static HTML prototypes from `agile-proto` go to `<planning-root>/<initiative>/proto/`.
+
 ## How a skill asks you a question — `## Prompting`
 
 Every `SKILL.md` includes a `## Prompting` section listing the **decision points** that warrant the harness's **structured-question tool** vs. free-form text. The tool by harness:
@@ -26,7 +35,7 @@ Every `SKILL.md` includes a `## Prompting` section listing the **decision points
 
 Structured prompts are used when the choice is a small discrete set (2–4 options), branches the skill's next steps, requires confirmation before something hard to undo, or selects from a known list (multi-select). Free-form is used for paths, names, descriptions, and any value the skill cannot enumerate.
 
-When the user runs in **no-pause mode** (explicit "do not stop for clarifications"), or the skill runs as a delegated, non-interactive agent with nobody to ask, the skill applies the recommended option for every structured prompt, records it under *Open questions* (or equivalent), and proceeds without blocking.
+When the user runs in **no-pause mode** (explicit "do not stop for clarifications"), or the skill runs as a delegated, non-interactive agent with nobody to ask, the skill applies the recommended option for every structured prompt, records it under *Open questions* (or equivalent), and proceeds without blocking. For *Planning root*, the recommended option is Local (`.agents/plans/`, not versioned): use it without asking and record it under *Open questions* — an unattended run must not add files to the repository by picking the versioned root.
 
 ## Verification vocabulary — shared by the agile skills
 
@@ -45,7 +54,7 @@ The agile skills share one way to say whether work is proven:
 
 ## Project tracker — optional
 
-Artifacts are files under `planning/` by default. `agile-intake` asks once per initiative whether the team uses a tracker (Linear, Jira, GitHub Projects, or similar); if so, intake, epic, and story content also feeds its items. Skills never assume a specific tool.
+Artifacts are files under the planning root (see *Where artifacts get saved* above). `agile-intake` asks once per initiative whether the team uses a tracker (Linear, Jira, GitHub Projects, or similar); if so, intake, epic, and story content also feeds its items. Skills never assume a specific tool.
 
 ## Real-world evidence — `samples/`
 

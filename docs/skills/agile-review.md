@@ -2,6 +2,8 @@
 
 Consolidates sprint deliveries into a clear, objective review and demo format for stakeholders, including the sprint's quantitative metrics. It shows what was delivered, the numbers, what changed in scope, what's pending, and what decisions are needed. The review shows what **was delivered**, not what's in progress -- for status updates, use `/agile-status`.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - At the end of a sprint, before the retro
@@ -33,7 +35,7 @@ Sprint 23 is done. Three stories delivered, two were not:
 1. Start by invoking: `/agile-review Sprint 23`
 2. The skill collects data from completed issues, status closure reports, and checkpoints.
 3. It organizes the demo by business value, identifies undelivered items, fills the metrics section, and collects feedback.
-4. Save to: `planning/sprints/sprint-23-review.md`
+4. Save to: `<planning-root>/sprints/sprint-23-review.md`
 
 ### Example 2: Lean sprint review for a solo dev
 

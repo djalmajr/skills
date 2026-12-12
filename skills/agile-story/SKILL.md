@@ -26,6 +26,7 @@ This skill writes artifacts at paths relative to the **project root** (the repo 
 
 - If invoked from inside the project, use the relative paths shown in this skill.
 - If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
+- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root (or `<planning-root>/<name>.md` standalone).
 - When the project root is ambiguous, confirm with the user via the harness question tool before writing.
 
 ## Prompting
@@ -34,6 +35,7 @@ Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Promptin
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Implementation mode | Branches the closing flow | Plan-only (stop after artifact) · Plan-then-implement (continue in this session) |
 | Test strategy (when adding companion tests) | Affects file layout | sibling · sibling_dir · tests_root |
 
@@ -82,7 +84,7 @@ If coming from an epic story file, read the story and extract:
 - Objective
 - Impacted files
 - Acceptance criteria
-- Prototype routes/screens involved
+- Prototype routes/screens involved (HTML prototypes under `<planning-root>/<initiative>/proto/`; design-tool index at `designs/<initiative>/README.md` first, then `<planning-root>/<initiative>/design/README.md`)
 - Business rule IDs/files involved
 
 If standalone, ask the user and explore the code to understand context.
@@ -123,9 +125,9 @@ When the story file already exists from `/agile-epic`, this skill **adds executi
 
 ## Where to save
 
-- If part of an initiative: `planning/<initiative>/epics/NN-<epic>/NN-story-name.md`
+- If part of an initiative: `<planning-root>/<initiative>/epics/NN-<epic>/NN-story-name.md`
   - When the story file from the epic already exists, add/update the Tasks and Verification sections in place.
-- If standalone: `.agents/plans/<name>.md` (for items without an epic)
+- If standalone: `<planning-root>/<name>.md` (for items without an epic)
 
 > Task plans are execution artifacts. They reference their parent story or epic via the Origin field. When part of an initiative, the story file already contains context — the task adds execution detail.
 
@@ -134,7 +136,7 @@ When the story file already exists from `/agile-epic`, this skill **adds executi
 If the plan comes from an epic, include at the top:
 
 ```
-**Origin:** `planning/<initiative>/epics/NN-<epic>/00-overview.md`
+**Origin:** `<planning-root>/<initiative>/epics/NN-<epic>/00-overview.md`
 ```
 
 ## Chaining

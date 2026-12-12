@@ -26,7 +26,7 @@ How the tool-neutral organization in `SKILL.md` maps onto each design tool, and 
 
 ## Common rules across tools
 
-- The prototype index under `planning/<initiative>/design/README.md` is the artifact planning reads; the design file is the visual source.
+- The prototype index under `designs/<initiative>/README.md` (or the existing `<planning-root>/<initiative>/design/README.md`, when the project already keeps it there) is the artifact planning reads; the design file is the visual source.
 - Do not export screenshots as the primary record. Export by ID only for stakeholder review.
 - Do not maintain a catalog that mirrors a code component library, and do not record design-layer-to-code mappings.
 - When the tool has native prototyping links, wire actions to destination frames; the note still lists destination IDs so the flow is readable without the tool.

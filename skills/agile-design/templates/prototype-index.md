@@ -40,7 +40,7 @@ Goal: <what the user achieves>
 - [ ] Every screen and state has a stable ID, a matching name in the tool, and one paired note
 - [ ] Every action points to an existing destination ID or is marked out of scope
 - [ ] Every flow walks from entry to exit using only IDs in this index
-- [ ] Every referenced requirement, story, and business-rule ID exists in planning
+- [ ] Every referenced requirement, story, and business-rule ID exists in the planning artifacts under `<planning-root>/<initiative>/`
 - [ ] Identity follows `DESIGN.md` or the brief above
 - [ ] No overlapping frames; sections ordered by flow
 - [ ] Visible copy has no internal notes, IDs, or placeholder text
@@ -53,4 +53,4 @@ Goal: <what the user achieves>
 
 - `/agile-epic` or `/agile-story` with these IDs under **Prototype refs**
 
-<!-- Save to: planning/<initiative>/design/README.md -->
+<!-- Save to: designs/<initiative>/README.md -->
