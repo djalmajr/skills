@@ -51,8 +51,26 @@ def opt_out():
     return True
 
 
-def task_count(session_id):
-    folder = os.path.join(os.path.expanduser("~/.claude/tasks"), session_id)
+def tasks_root(data=None):
+    """Folder that holds <session_id>/ task files for the running Claude Code profile.
+
+    Claude Code keeps tasks under its config dir: CLAUDE_CONFIG_DIR when the
+    session runs a custom profile, else ~/.claude. When the variable did not
+    reach the hook, the transcript path (<config dir>/projects/...) names it.
+    """
+    config = (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip()
+    if not config and isinstance(data, dict):
+        transcript = data.get("transcript_path") or ""
+        marker = os.sep + "projects" + os.sep
+        if isinstance(transcript, str) and marker in transcript:
+            config = os.path.expanduser(transcript).split(marker, 1)[0]
+    if not config:
+        config = "~/.claude"
+    return os.path.join(os.path.expanduser(config), "tasks")
+
+
+def task_count(session_id, data=None):
+    folder = os.path.join(tasks_root(data), session_id)
     try:
         return sum(1 for name in os.listdir(folder) if name.endswith(".json"))
     except OSError:
@@ -73,7 +91,7 @@ def main():
     session_id = data.get("session_id") or ""
     if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
         return
-    if task_count(session_id) > 0:
+    if task_count(session_id, data) > 0:
         return
     reason = (
         "This soho worker has no native checklist. Before editing, use TaskCreate to record each "

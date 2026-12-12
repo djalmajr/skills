@@ -32,7 +32,7 @@ these settings are shared by every session on the machine.
 
 | Target | Settings and hook locations under the home directory |
 |---|---|
-| `claude` | `.claude/settings.json` and `.claude/hooks/`. Registers Stop, PreToolUse for edits, and a read-only SessionStart notice. |
+| `claude` | `.claude/settings.json` and `.claude/hooks/`. Registers Stop, PreToolUse for edits, and a read-only SessionStart notice. The guards read the session's tasks from the running profile: `$CLAUDE_CONFIG_DIR/tasks/`, else the config directory in the hook's `transcript_path`, else `~/.claude/tasks/`. |
 | `codex` | `.codex/hooks.json` and `.codex/hooks/`. Trust newly installed hooks in Codex and check them with `/hooks`. |
 | `grok` | `.grok/hooks/checklist-guard.json` and scripts beside it. |
 | `pi` | `.pi/agent/extensions/checklist-table.ts`, discovered by pi. |
