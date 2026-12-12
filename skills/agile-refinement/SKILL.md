@@ -162,7 +162,7 @@ The author's own self-check is not a review. The review is done by someone witho
 
 ## Output
 
-The report is inline by default. When a closure or a pull request will cite the review, save it where the team keeps reviews (a PR comment, or `<planning-root>/<initiative>/reviews/<slug>.md`) with the commit, verdict, findings, and their responses. The report contains:
+The report is inline by default. When a closure or a pull request will cite the review, save it where the team keeps reviews (a PR comment, or `<planning-root>/<initiative>/reviews/<slug>.md` when the planning root is versioned; with a local root, a pull request cites the review as a PR comment) with the commit, verdict, findings, and their responses. The report contains:
 - Issues grouped by category
 - Severity: `blocker` or `minor` for code review; for planning lint, red flag (reject), warning (fix before proceeding), info (consider)
 - Specific file and line references, with a failure scenario for code findings
