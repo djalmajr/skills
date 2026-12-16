@@ -1,4 +1,4 @@
-// Copy this file and `go-model.mjs` to the project's e2e suite directory, then
+// Copy this file, `go-model.mjs` and `planner-envelope.mjs` to the project's e2e suite directory, then
 // pass `--config e2e.explore.go.config.ts` to `e2e doctor --check-model` and to
 // `e2e explore`. It is a variant of `e2e.explore.config.ts` for OpenCode Go
 // models; use it when the subscription is the model path, and the generic
@@ -16,6 +16,7 @@ import { web } from "@e2e-dev/web"
 import { defineConfig } from "e2e"
 import { opencodeConsole } from "e2e/oauth/opencode-console"
 import { withGoChatSettings } from "./go-model.mjs"
+import { withPlannerEnvelope } from "./planner-envelope.mjs"
 
 // The operator of the project writes this policy for the environment the run
 // touches: what the agent may do here and what it must not do. The runner's
@@ -53,7 +54,8 @@ if (maxInputTokens === undefined) {
 // The Go chat route builds createOpenAICompatible without
 // supportsMultiPartToolContent and without supportsStructuredOutputs; the
 // adapter corrects both on each request (see go-model.mjs).
-const model = withGoChatSettings(opencodeConsole(goModelId))
+// The planner envelope sits outside the Go settings, so the Go adapter sees the plan schema.
+const model = withPlannerEnvelope(withGoChatSettings(opencodeConsole(goModelId)))
 
 export default defineConfig({
   projectId: "ux-flows",
