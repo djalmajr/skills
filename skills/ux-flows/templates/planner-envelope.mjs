@@ -2,23 +2,35 @@
 //
 // The explore planner runs as an agent.extract call: the runner asks for the
 // envelope { found, value, missing } with the plan inside `value`, while the
-// planning instruction itself ends with "Respond with ... {"decision": ...}".
-// Some models (seen with Qwen4-35B-A3B) reason the plan correctly, follow that
-// last line, and when strict structured output forces the envelope they answer
+// planning instruction ends with "Respond with ... {"decision": ...}", a
+// top-level shape. Some models (seen with Qwen4-35B-A3B) reason the plan, and
+// under strict structured output answer
 // { "found": false, "value": null, "missing": null }. Two such answers in a row
-// end the exploration as `aborted`.
+// end the exploration as `aborted` (upstream: e2e-inc/e2e#3195).
 //
-// This wrapper removes the conflict for planning calls only: it asks the model
-// for the plan object itself (the non-null branch of `value`) and wraps the
-// answer back into { found: true, value, missing: null } before the runner
-// validates it. Every other call passes through untouched.
+// For the planner's calls only (the next-step plan and the closing
+// assessment), this wrapper asks the model for the plan object itself (the
+// non-null branch of `value`) and wraps the answer back into
+// { found: true, value, missing: null } before the runner validates it. Every
+// other call, including any other agent.extract in a shared config, passes
+// through untouched.
 //
 // Set E2E_PLANNER_ENVELOPE=off to disable it without editing the config.
-const PLANNING_REQUEST = 'Plan the next step of an exploratory test run'
+
+// The runner writes the instruction as "<instruction>\n<text>" in the user
+// message (@e2e-dev/core buildPrompt). Matching the block, and only user
+// messages, keeps the phrase in `context` (system message) or on screen from
+// turning another call into a planning call.
+const PLANNER_INSTRUCTIONS = [
+  '<instruction>\nPlan the next step of an exploratory test run',
+  '<instruction>\nFinish an exploratory test run',
+]
+const PLAN_FIELDS = ['decision', 'instruction', 'summary', 'title']
 
 function promptText(prompt) {
   const texts = []
   for (const message of prompt ?? []) {
+    if (message.role !== 'user') continue
     if (typeof message.content === 'string') texts.push(message.content)
     else for (const part of message.content ?? []) if (part.type === 'text') texts.push(part.text)
   }
@@ -33,13 +45,17 @@ function planSchemaOf(schema) {
   const branches = props.value.anyOf ?? []
   const plan = branches.find((branch) => branch?.type !== 'null')
   if (!plan || branches.length !== 2) return null
+  const fields = Object.keys(plan.properties ?? {}).sort()
+  if (fields.join() !== PLAN_FIELDS.join()) return null
   const { definitions, $defs } = schema
   return { ...plan, ...(definitions ? { definitions } : {}), ...($defs ? { $defs } : {}) }
 }
 
 function isPlanningCall(options) {
   const rf = options.responseFormat
-  return rf?.type === 'json' && planSchemaOf(rf.schema) !== null && promptText(options.prompt).includes(PLANNING_REQUEST)
+  if (rf?.type !== 'json' || planSchemaOf(rf.schema) === null) return false
+  const text = promptText(options.prompt)
+  return PLANNER_INSTRUCTIONS.some((marker) => text.includes(marker))
 }
 
 function wrapText(text) {
