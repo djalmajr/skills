@@ -20,7 +20,7 @@ Write the artifact in the user's language. Use another language only when the us
 Paths relative to **project root** (work repo), not cwd.
 
 - Inside project: relative paths as shown. Elsewhere (sibling repo/project elsewhere): prepend `<project-root>/`.
-- Planning root, in order: (1) `AGENTS.md`/`CLAUDE.md` naming a location wins; (2) existing `planning/` (versioned), or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask structured (see *Planning root*, `## Prompting`) if versioned. After answer, suggest recording choice in project instructions; never write it without approval. Below: `<planning-root>/…`.
+- Planning root, in order: (1) `AGENTS.md`/`CLAUDE.md` naming a location wins; (2) existing `planning/` (versioned), or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask, as a structured prompt, whether planning will be versioned (see *Planning root*, `## Prompting`). After answer, suggest recording choice in project instructions; never write it without approval. Below: `<planning-root>/…`.
 - Root ambiguous: confirm via harness question tool before writing.
 
 ## Prompting

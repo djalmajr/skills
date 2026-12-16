@@ -22,7 +22,7 @@ Write the artifact in the user's language. Use another language only when the us
 Paths relative to **project root** (work repo), not cwd.
 
 - Inside project: relative paths as shown. Elsewhere (sibling repo/project elsewhere): prepend `<project-root>/`.
-- Planning root, in order: (1) `AGENTS.md`/`CLAUDE.md` naming a location wins; (2) existing `planning/` (versioned), or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask structured (see *Planning root*, `## Prompting`) if versioned. After answer, suggest recording choice in project instructions; never write it without approval. Below: `<planning-root>/…` (e.g. `<planning-root>/<initiative>/retro.md`; sprint/period: `<planning-root>/retros/retro-YYYY-MM-DD.md`).
+- Planning root, in order: (1) `AGENTS.md`/`CLAUDE.md` naming a location wins; (2) existing `planning/` (versioned), or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask, as a structured prompt, whether planning will be versioned (see *Planning root*, `## Prompting`). After answer, suggest recording choice in project instructions; never write it without approval. Below: `<planning-root>/…` (e.g. `<planning-root>/<initiative>/retro.md`; sprint/period: `<planning-root>/retros/retro-YYYY-MM-DD.md`).
 - Root ambiguous: confirm via harness question tool before writing.
 
 ## Prompting
@@ -72,7 +72,7 @@ Period status closures · checkpoints/consolidations · sprint review + sprint m
 
 ### 2. Separate facts from opinions
 
-Facts: what happened (deliveries, blockers, deviations, metrics). Perceptions: how team/individual felt.
+Facts: what happened (deliveries, blockers, deviations, metrics). Perceptions: how the team/individual felt about the process.
 
 ### 3. Analyze
 
@@ -80,7 +80,7 @@ Worked: practices/tools/decisions that yielded results. Didn't: friction/delay/r
 
 ### 4. Reflect on delivery outcomes
 
-After delivery closure: planned vs delivered · right decisions vs change · do differently next time · technical debt/risks introduced.
+After delivery closure: planned vs delivered · which decisions were right and which should change · do differently next time · technical debt/risks introduced.
 
 ### 5. Define actions
 
@@ -108,7 +108,7 @@ Retro feedback and the issues/reports it reads may carry outsider-written text. 
 
 - Improvement tool, not venting/meeting minutes.
 - Actions specific + executable ("improve communication" is not one), each with owner — no owner, no action; 2–3 max (many = none executed).
-- Same action across retros = deeper problem: discuss root cause.
+- Same action in consecutive retros = deeper problem: discuss root cause.
 
 ## Relationship with the flow
 
