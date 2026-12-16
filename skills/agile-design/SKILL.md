@@ -5,7 +5,7 @@ description: Prototype screens, states, and flows in any design tool (Paper, Fig
 
 # Prototyping in a design tool
 
-Use the project's design tool. This skill owns the **process** (what to prototype, canvas organization, naming, paired notes, handoff); not a component library, capture pipeline, or design-to-code mapping. Mechanics: `references/tools.md`.
+Use whichever design tool the user or project already works in. This skill owns the **process** (what to prototype, canvas organization, naming, paired notes, handoff); not a component library, capture pipeline, or design-to-code mapping. Mechanics: `references/tools.md`.
 
 The prototype documents observable screens/states/transitions, not behavior — production code implements that later, from paired notes + story criteria.
 

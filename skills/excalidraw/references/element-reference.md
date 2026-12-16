@@ -1,6 +1,6 @@
 # Excalidraw element reference
 
-Field lookup for hand-authoring `.excalidraw` scenes (`SKILL.md` has workflow/rules). Minimal subset the editor loads cleanly (validated against Excalidraw `0.18.1`).
+Exhaustive field reference for hand-authoring `.excalidraw` scenes (`SKILL.md` has workflow/rules). Minimal subset the editor loads cleanly (validated against Excalidraw `0.18.1`).
 
 ## File envelope
 
@@ -152,7 +152,7 @@ No group object: membership = **same id in each member's `groupIds`**. Nested: m
 
 ## Frames
 
-`"type": "frame"` elements contain members via `frameId`. Rarely needed; the minimal subset here doesn't emit frames. Prefer dashed rectangle + shared group id — simpler, always loads.
+Frames are a separate element kind (`"type": "frame"`) that visually contains members via their `frameId`. Rarely needed; the minimal subset here doesn't emit frames. Prefer dashed rectangle + shared group id — simpler, always loads.
 
 ## Color palette (suggested, not required)
 

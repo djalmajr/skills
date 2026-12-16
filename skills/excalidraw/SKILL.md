@@ -1,6 +1,6 @@
 ---
 name: excalidraw
-description: "Author and edit Excalidraw scene files (`.excalidraw`): the JSON element model (rectangle, text, arrow), two-way arrow binding, ids/z-order, coordinates & sizing, groups, and reading/updating an existing scene. By hand for small scenes/edits, or with the `scripts/` builder on Excalidraw's own `convertToExcalidrawElements`; lint geometry; render PNG/SVG previews and convert Mermaid with the official `excalidraw` CLI (`@excalidraw/cli`). Use whenever you create or modify a `.excalidraw` file directly (not through the editor UI). Mermaid is a supported INPUT, not the file format."
+description: "Author and edit Excalidraw scene files (`.excalidraw`): the JSON element model (rectangle, text, arrow), two-way arrow binding, ids/z-order, coordinates & sizing, groups, and reading/updating an existing scene. By hand for small scenes/edits, or with the `scripts/` builder on Excalidraw's own `convertToExcalidrawElements`; lint geometry; render PNG/SVG previews and convert Mermaid with the official `excalidraw` CLI (`@excalidraw/cli`). Use whenever you create or modify a `.excalidraw` file directly (not through the editor UI). Mermaid is a supported INPUT for standard diagrams, not the file format."
 metadata:
   short-description: Author & edit .excalidraw scenes — by hand or via the official JS compiler + preview/lint
 ---
@@ -216,10 +216,10 @@ Mutate fields, then signal for clean editor reconciliation:
 
 ## Reference & worked example
 
-- `references/element-reference.md` — field tables, enumerations (fontFamily, arrowhead, roundness, appState), binding/grouping.
-- `references/minimal-scene.excalidraw` — complete two-box-and-arrow scene to copy.
-- `scripts/` — `excalidraw-lib.mjs` (`Diagram` + `writeScene`), `lint-scene.mjs` (no setup), `smoke.mjs`, `setup.sh`. See `scripts/README.md`.
-- Rendering/Mermaid: **The official CLI** above. `examples/architecture.example.mjs` — runnable builder diagram.
+- `references/element-reference.md` — exhaustive per-field tables, enumerations (fontFamily, arrowhead, roundness, appState keys), binding/grouping semantics.
+- `references/minimal-scene.excalidraw` — complete, loadable two-box-and-arrow scene to copy and adapt.
+- `scripts/` — `excalidraw-lib.mjs` (the `Diagram` builder + `writeScene`), `lint-scene.mjs` (geometry linter, no setup), `smoke.mjs` (toolchain check), `setup.sh` (one-time install + bundle for the builder). See `scripts/README.md`.
+- Rendering/Mermaid: **The official CLI** above. `examples/architecture.example.mjs` — runnable end-to-end diagram built with the builder.
 
 ## Source of truth
 

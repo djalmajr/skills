@@ -2,8 +2,8 @@
 name: plan-goal
 description: >
   Write one implementation plan with a sequential checklist under
-  .agents/plans/, copy it to the clipboard, and give a paste-ready goal
-  prompt. Use on /plan-goal or when asked for a plan + paste-ready goal
+  .agents/plans/, copy that plan to the clipboard, then give a paste-ready
+  prompt to execute the goal. Use on /plan-goal or when asked for a plan + paste-ready goal
   prompt, in any language.
 argument-hint: "<objective>"
 user-invocable: true
@@ -42,7 +42,7 @@ Never write a second `*.goal.md`.
 
 ## Clipboard
 
-After writing, copy **that file** to the clipboard and say so. Prefer:
+After writing, copy **that file's contents** to the system clipboard and say that it is there. Prefer, in order:
 
 - macOS: `pbcopy < .agents/plans/<slug>.md`
 - Linux: `wl-copy < .agents/plans/<slug>.md` or `xclip -selection clipboard`
@@ -65,10 +65,10 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/plan-
 ## Content
 
 - Plan language: user's; code identifiers in English.
-- Acceptance criteria verifiable locally (tests, curl, already-logged-in browser); avoid depending on a human click.
+- Acceptance criteria the agent can verify locally (tests, curl, already-logged-in browser); avoid depending on a human click.
 - Git only what this conversation authorized. No merge to `main` unless asked.
 - **One goal per objective.** Phases/cycles are ordered `Task checklist` items (`- [ ]`), each with its done-when in the item. The implementer marks `[x]` and continues — no waiting, no new goal. First open box = next step; goal reached only when checklist and gates are `[x]`.
-- Each checklist item touches ≤5 code files (locales, CHANGELOG, generated migrations extra) — limits the step, not the goals. `Implementation approach` walks the checklist in order.
+- Each checklist item touches ≤5 code files (locales, CHANGELOG, generated migrations extra) — limits the step, not the goals. `Implementation approach` must walk the checklist in that order.
 
 ## Required closing
 
