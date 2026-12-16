@@ -156,6 +156,14 @@ Suggested `context`:
 
 Why `context` matters: the planner is an `agent.extract` call, and the extract system prompt asks for structured data extraction. A model read that as "there is nothing to extract here" and answered `found: false`; one failure is covered by a built-in charter, and two in a row end the exploration as `aborted` (`e2e/dist/explore/body.js:79-105`). Naming the planning request in `context` was part of what fixed that run. That fix was not isolated from a reasoning-setting change, so treat `context` as an observed mitigation, not as a proven single cause. The same field also has to carry the operator policy: the runner's exploration rules encourage submissions and sign-ins (`e2e/dist/explore/executor.js:17-25`), and `system` does not reach the planner call.
 
+### The planner envelope adapter
+
+The `context` line is a mitigation, not a guarantee. The planning request ends with "Respond with every field present: {"decision": "step", ...}", while the extract call constrains the answer to the envelope `{ "found", "value", "missing" }` (`@e2e-dev/core/dist/agent/protocol.js`, `extractSchema`). A model can reason the right plan, follow that last line, and then, forced into the envelope by the strict schema, answer `{"found": false, "value": null, "missing": null}`. The run looks like one that stopped early with nothing captured: the report ends with `ended: aborted` and the planner entries fail with `ASSERTION_INCONCLUSIVE` ("nothing to extract").
+
+Both templates wrap the model with [`planner-envelope.mjs`](../templates/planner-envelope.mjs). For a planning call only (an extract whose prompt holds "Plan the next step of an exploratory test run"), it asks the model for the plan object itself, the non-null branch of `value`, and wraps the answer back into `{ "found": true, "value": <plan>, "missing": null }` before the runner validates it. Every other call passes through unchanged. The adapter and the `context` line work together: the adapter removes the conflict in the grammar, and the line still reaches the planner if a project drops the adapter. Keep the adapter outermost when another adapter wraps the model (the Go template wraps `withGoChatSettings`), so the inner adapter sees the plan schema. `E2E_PLANNER_ENVELOPE=off` turns it off without editing the config, for an A/B or to rule it out.
+
+To diagnose an aborted run, read the planner entries in `report.json` (`api: "agent.extract"` with a label that starts with "Plan the next step"): their `status` and `error.code`, and, with `--ai-trace`, the raw answer of each call in `ai-trace.json`.
+
 ### Evidence rule
 
 Append these two paragraphs, separated by a space, to both `system` and `context` after the operator policy. Without them the model tends to report numbers, titles and links that are not on the screen, and to present transient visual states as defects.
