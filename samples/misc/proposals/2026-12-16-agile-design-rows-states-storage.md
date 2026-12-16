@@ -1,7 +1,7 @@
 ---
 status: applied
 reviewed: 2026-12-16
-resolution: "agile-design organizes the canvas as one row per flow under a title band (empty → loading → content → variants and errors), checks five states for every listing and asynchronous action, records assumed behavior as open questions, adds screen conventions and OpenPencil layout mechanics, and makes versioning optional through the `design` section of `skills.config.json` (`root`, `storage`: `repository` or `tracker`)."
+resolution: "agile-design organizes the canvas as one row per flow under a title band (initial → loading → content → no results → variants and errors), checks five states for every listing and asynchronous action, records assumed behavior as open questions, adds screen conventions and OpenPencil layout mechanics, and makes versioning optional through the `design` section of `skills.config.json` (`root`, `storage`: `repository` or `tracker`)."
 ---
 
 # agile-design: rows per flow, required states, optional versioning

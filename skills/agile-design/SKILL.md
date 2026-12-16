@@ -19,9 +19,9 @@ Resolve design files and index from the initiative's repository, not the skills 
 
 Versioning the prototype is optional. The **design root** is the folder that holds the visual file (e.g. `.fig`) and the `README.md` index flat, side by side, in `<design-root>/<initiative>/` (no `design/` subfolder). Resolve where it lives, in order:
 
-1. `skills.config.json` at the project root, section `design` (starter: `templates/skills.config.json`). `root` names the design root (default `designs`). `storage` says what happens to it: `repository` versions it for team review; `tracker` keeps it out of version control (git-ignored or excluded) as the working copy, and the reviewed version lives in the initiative's tracker item — the visual file and the exported frames as attachments, the index as the item's description. Read only the `design` section and leave other skills' settings intact.
+1. `skills.config.json` at the project root, section `design` (starter: `templates/skills.config.json`). `root` names the design root (default `designs`). `storage` says what happens to it: `repository` versions it for team review; `tracker` keeps it out of version control as the working copy (suggest adding `/<root>/` to `.gitignore`; write it only with approval), and the reviewed version lives in the initiative's tracker item — the visual file and the exported frames as attachments, the index as the item's description. Read only the `design` section and leave other skills' settings intact; when the file already exists, merge the section into it instead of copying the template over it.
 2. Project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location.
-3. An existing `designs/<initiative>/` or `planning/<initiative>/design/`: keep that layout, versioned.
+3. An existing `designs/<initiative>/` or `planning/<initiative>/design/`: keep that layout. It is versioned only if git tracks it; a git-ignored or excluded folder means `tracker` storage — confirm with the developer when unsure.
 4. Otherwise ask (*Prototype storage* in `## Prompting`). Then suggest recording the answer in `skills.config.json`: show the change and write it only with approval.
 
 Whatever the storage, design files are saved in a visible folder (some tools refuse hidden ones).
@@ -35,18 +35,18 @@ Use the harness's structured-question tool when a choice materially branches the
 | Decision | Suggested choices |
 |---|---|
 | Planning root | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
-| Prototype storage | Repository (`designs/<initiative>/`, versioned) · Tracker item (attached to the initiative's card, working copy not versioned) |
+| Prototype storage | Repository (`<design-root>/<initiative>/`, versioned) (recommended) · Tracker item (attached to the initiative's tracker item, working copy not versioned) |
 | Prototype format | Design file (`.fig` and similar, in OpenPencil, Figma, Penpot…) · Navigable HTML prototype (`agile-proto`) |
 | Design tool | Detected tool from project or session · OpenPencil · Paper · Figma · Pen.dev · Penpot · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
 | Existing file | Extend existing · Start a new file/page |
 | Identity source | Root `DESIGN.md` · Brief defined now · Tool defaults |
 
-Ask *Prototype format* before *Design tool*, only when unsettled. Settled as **design file** when: the request names a design tool; the project has a design file, a `designs/` folder, or a tool link in planning docs; or a design tool's MCP is connected. Settled as **HTML** when the request asks for a browser/HTML prototype (then `agile-proto` owns it). Otherwise ask, recommending HTML. On HTML: hand off to `agile-proto` with the same initiative and IDs and stop — this skill does not build it. No-pause mode: design file if any signal above exists, else hand off; state the choice in the summary.
+Ask *Prototype format* before *Design tool*, only when unsettled. Settled as **design file** when: the request names a design tool; the project has a design file, a design root folder, or a tool link in planning docs; or a design tool's MCP is connected. Settled as **HTML** when the request asks for a browser/HTML prototype (then `agile-proto` owns it). Otherwise ask, recommending HTML. On HTML: hand off to `agile-proto` with the same initiative and IDs and stop — this skill does not build it. No-pause mode: design file if any signal above exists, else hand off; state the choice in the summary.
 
 Infer the tool without asking from a project design file, a planning-doc tool link, or a connected MCP. Free-form prompts: file names, links, screen names.
 
-Explicit uninterrupted execution, or delegated with nobody to ask: record unresolved choices under *Open questions* in the index and proceed with the safest reversible assumption. For *Planning root*, use recommended Local (`.agents/plans/`, not versioned) without asking; record it. For *Prototype storage*, save under `designs/<initiative>/` without committing or publishing it, and record the question.
+Explicit uninterrupted execution, or delegated with nobody to ask: record unresolved choices under *Open questions* in the index and proceed with the safest reversible assumption. For *Planning root*, use recommended Local (`.agents/plans/`, not versioned) without asking; record it. For *Prototype storage*, use the recommended Repository layout under `<design-root>/<initiative>/` but leave it uncommitted and unpublished, report the untracked path in the summary, and record the question.
 
 ## Improving this skill
 
@@ -84,7 +84,7 @@ Assign stable IDs before drawing: `<initiative>-<screen>`, `<initiative>-<screen
 Same organization in any tool; map to its containers (pages, artboards, boards, frames, sections) per `references/tools.md`:
 
 1. One **page/board per functional section** (e.g. `Onboarding`, `Checkout`, `Settings`). Small initiatives: one page with sections.
-2. **One row per flow** (the badge letter), under a **title band** spanning the row that names the flow and who uses it (e.g. `A · Access conditions and audit — profile manager`). Within a row, frames run in the order the user meets them: empty → loading → content → variants and errors. What the affected end user sees (a refusal, a notice, a toast) gets a row of its own. An optional "Today" row of current-screen captures sits above the proposal, under its own band.
+2. **One row per flow** (the badge letter), under a **title band** spanning the row that names the flow and who uses it (e.g. `A · Access conditions and audit — profile manager`). Within a row, frames run in the order the user meets them: initial → loading → content → no results → variants and errors. What the affected end user sees (a refusal, a notice, a toast) gets a row of its own. An optional "Today" row of current-screen captures sits above the proposal, under its own band.
 3. **One paired note** per screen/state, directly below it, named after it.
 4. Reusable pieces (shell, navigation, repeated cards) at the top of the section or on a dedicated `Components` page, via the tool's native component/symbol feature when available. No catalog mirroring a code library.
 5. No overlapping frames; consistent gutter between screens, states, notes.
@@ -142,7 +142,7 @@ Before calling ready:
 - Every referenced requirement/story/business-rule ID exists under `<planning-root>/<initiative>/`.
 - Behavior-changing states have their own frame; purely decorative variants do not.
 - Every listing, panel and asynchronous action has its initial, loading, content, no-results and error states drawn, or a note saying why one does not apply.
-- One row per flow under a title band; frames ordered empty → loading → content → variants and errors.
+- One row per flow under a title band; frames ordered initial → loading → content → no results → variants and errors.
 - Persistent actions keep their place across a screen's states (no layout shift).
 - Every assumed behavior is listed as an open question, in the note and the index.
 - Identity follows `DESIGN.md`/brief; no silently invented tokens.
