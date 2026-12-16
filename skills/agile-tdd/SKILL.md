@@ -195,7 +195,7 @@ Run the layers the contract requires for this change. During iteration run only 
 
 This skill ships hook templates that turn the TDD rule into a project-level guardrail: a pre-write hook warns or blocks when a source file in `source_paths` has no companion test, a Stop hook audits the session diff, and a SessionStart hook announces the rule. Project-type templates (`templates/project-types/<type>/`) add type-specific evidence, such as the `tauri` build and screenshot checks.
 
-The hooks check file-pair existence only: not Red-before-Green order, not that the test exercises the source, not that it passes. Semantic discipline stays with the agent.
+The hooks check file-pair existence only: not Red-before-Green order, not that the test exercises the source, not that it passes. Semantic discipline stays with the agent. Installing the hooks changes harness settings: show the change and ask before writing it, and back up any settings file you edit.
 
 - Installing, configuring (`.tdd-guardrails.yml`), harness matrix, project types, and bypassing: `references/enforcement.md`.
 - Tauri validation flow, gotchas, and Definition of Done: `references/tauri.md`.

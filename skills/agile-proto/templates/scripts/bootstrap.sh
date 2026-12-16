@@ -6,12 +6,33 @@ set -euo pipefail
 
 DEST="${1:?pass the target directory, e.g. <planning-root>/<initiative>/proto}"
 SKILL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-HTM_UI_ORIGIN="${HTM_UI_ORIGIN:-https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@main}"
+# Each prototype pins HTM UI and z-proto to the commit that is current when it
+# is created, so a later push to those repositories never changes the code an
+# existing prototype runs. A new prototype still starts from the latest commit.
+# Set HTM_UI_REF or Z_PROTO_REF to a commit to choose another version.
+resolve_ref() {
+  local ref
+  ref="$(git ls-remote "https://github.com/$1.git" refs/heads/main 2>/dev/null | cut -f1)"
+  if [[ ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "error: could not resolve the current commit of $1; set $2 to a commit SHA" >&2
+    exit 1
+  fi
+  printf '%s' "$ref"
+}
+HTM_UI_REF="${HTM_UI_REF:-$(resolve_ref djalmajr/htm-ui HTM_UI_REF)}"
+Z_PROTO_REF="${Z_PROTO_REF:-$(resolve_ref djalmajr/z-proto Z_PROTO_REF)}"
+for ref in "$HTM_UI_REF" "$Z_PROTO_REF"; do
+  [[ "$ref" =~ ^[0-9a-f]{7,40}$ ]] || { echo "error: not a commit SHA: $ref" >&2; exit 1; }
+done
+HTM_UI_ORIGIN="${HTM_UI_ORIGIN:-https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@$HTM_UI_REF}"
 THEMING_URL="${HTM_UI_THEMING:-$HTM_UI_ORIGIN/THEMING.md}"
 
 mkdir -p "$DEST/routes"
 cp "$SKILL_DIR/index.html" "$SKILL_DIR/index.css" "$SKILL_DIR/index.js" "$DEST/"
 cp "$SKILL_DIR/routes/home.js" "$DEST/routes/"
+HTM_UI_REF="$HTM_UI_REF" Z_PROTO_REF="$Z_PROTO_REF" perl -pi -e \
+  's/\{\{HTM_UI_REF\}\}/$ENV{HTM_UI_REF}/g; s/\{\{Z_PROTO_REF\}\}/$ENV{Z_PROTO_REF}/g' "$DEST/index.html"
+echo "Pinned HTM UI at $HTM_UI_REF and z-proto at $Z_PROTO_REF"
 
 export DEST THEMING_URL
 python3 - <<'PY'

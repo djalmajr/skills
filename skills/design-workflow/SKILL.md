@@ -39,10 +39,12 @@ canonical. With `--project <path>`, prepend it.
 
 ## Install, adopt, update
 
-**Install the skill** (per machine/agent, repo-standard mechanism):
+**Install the skill** (per machine/agent, repo-standard mechanism), from a
+reviewed commit of this repository, so a later push cannot change what is
+installed:
 
 ```bash
-bunx skills add djalmajr/skills --skill design-workflow
+bunx skills add https://github.com/djalmajr/skills/tree/<commit>/skills/design-workflow
 ```
 
 **Adopt in a project** — new or existing, the path is the same:
@@ -51,7 +53,8 @@ scaffold: inventory the existing contract, equivalent agent rule, `x-parity`
 configuration, vendored scripts, and CI provider before changing anything.
 Re-running it MUST NOT replace the project-owned `DESIGN.md`, duplicate an
 equivalent rule/job, or change CI provider. It only fills missing pieces and
-refreshes vendored scripts after showing their diff.
+refreshes vendored scripts after showing their diff. Ask the owner
+before adding an agent rule or a CI job.
 
 The starting material differs:
 
@@ -65,8 +68,8 @@ The starting material differs:
 
 **Update**:
 
-- Skill itself: `bunx skills add djalmajr/skills --skill design-workflow`
-  again (re-installs the current version).
+- Skill itself: review the changes since the installed commit, then run the
+  install command again with the newer commit.
 - Consumers: the gate scripts are VENDORED (`scripts/design/`), so consumer
   repos do not auto-update. After a skill update, re-run bootstrap to compare
   and refresh both scripts. Drift checks:
