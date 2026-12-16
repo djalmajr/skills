@@ -93,7 +93,7 @@ Ask with the structured-question tool when the answer changes the artifact:
   like every deletion.
 
 Non-interactive runs take the recommended option, recorded under Open
-questions; `adopt` there delivers the plan and stops. Exception: `convert`
+questions in the delivery note; `adopt` there delivers the plan and stops. Exception: `convert`
 delivers the plan (or staging-tree proof, if reached) and **stops** —
 replacing/deleting never rides the shortcut. Free-form: paths, chapter
 titles, attribute names. Sole exception is the project root (structured tool
@@ -172,7 +172,7 @@ fictional sources — under [templates/README.md](templates/README.md); CI jobs
 5. **Independent review.** Fresh session/agent/person per slice vs code,
    [references/review-checklist.md](references/review-checklist.md). **P1**
    misleads on behavior/security/actionable numbers; **P2** wrong detail,
-   limited blast radius; **P3** style/drift without a wrong claim. Answer all
+   limited blast radius; **P3** style/wording/drift without a wrong claim. Answer all
    P1/P2 before shipping.
 6. **Fix and re-review.** Re-review restates each finding fixed/regressed/
    open and lists ruled-out items with evidence. Stop when a round opens no
@@ -245,7 +245,7 @@ particular gate ran: `--require-mermaid`/`--require-render` (and `REQUIRE_*`
 conf keys) decide what a run accepts, never what the stamp records; the conf
 is versioned, so a policy change is a code change in the diff. Drift always
 runs against the stamped commit, whatever the current conf: changing policy
-never hides a pending report nor sends you to restamp. The conf counts as
+never hides or erases a pending report nor sends you to restamp. The conf counts as
 cited by every citation — it decides which file each names — so a committed
 conf change lists every citation as `config changed` for review before the
 next stamp; because the report reads the conf's own diff, not today's
@@ -285,7 +285,7 @@ fix one at a time.
 **Frequency.** `lint` every PR touching cited code (CI, `templates/ci/`).
 `update` per release or team-picked period, as CI job (drift step in
 `templates/ci/`) or harness scheduler; nonempty drift = the ticket. No stamp
-yet: `--stamp` once lint is green.
+yet (fresh adoption, or the first run after migrating docs): `--stamp` once lint is green.
 
 ## Mode: convert
 Move a tree between AsciiDoc and Markdown without changing what it says.

@@ -11,7 +11,7 @@ run accepts, never the stamp's content. Adding/renaming/removing a chapter
 never invalidates it nor hides drift. `sh docs/tools/verificar.sh --stamp`
 writes it after a green run; `check-drift.py` always answers against the
 stamped SHA whatever the current conf — flipping policy never refuses the
-stamp, hides a pending report, or sends you to restamp over unreviewed drift
+stamp, never hides or erases a pending report, and never sends you to restamp over unreviewed drift
 (a committed conf change is reported for review: `config changed`, below).
 Baseline, not lock: a later green run overwrites it; nothing outside depends
 on it. No stamp → lint normally; first green `--stamp` starts the cycle.
