@@ -1,6 +1,6 @@
 ---
 name: agile-status
-description: Tracks delivery progress in three modes — checkpoint (daily), consolidation (period report), and closure (post-implementation). Use when you need to record progress, consolidate a period, or formally close a delivery.
+description: Tracks delivery progress in three modes — checkpoint (daily), consolidation (period report), closure (post-implementation). Use to record progress, consolidate a period, or formally close a delivery.
 compatibility: opencode
 metadata:
   audience: engineering
@@ -9,12 +9,9 @@ metadata:
 
 # Status
 
-Use this skill to track delivery progress. It adapts to what the user needs: a quick checkpoint, a period consolidation, or a delivery closure.
+Track delivery progress: quick checkpoint, period consolidation, or delivery closure — per the user's need.
 
-Initial context received via slash: $ARGUMENTS
-
-If `$ARGUMENTS` is filled (e.g., initiative name, issue, plan reference, "daily", "report", "close"), use as starting point.
-If empty, ask the user what they need: a checkpoint, a consolidation, or a closure.
+Initial context via slash: $ARGUMENTS — filled (initiative, issue, plan ref, "daily"/"report"/"close"): starting point; empty: ask which of the three.
 
 ## Language
 
@@ -22,30 +19,24 @@ Write the artifact in the user's language. Use another language only when the us
 
 ## Project root
 
-This skill writes artifacts at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
+Paths relative to the **project root**, not the agent's current working directory: inside → as shown; from elsewhere (sibling repo, project elsewhere) → prepend `<project-root>/` to every artifact path.
 
-- If invoked from inside the project, use the relative paths shown in this skill.
-- If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
-- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root.
-- When the project root is ambiguous, confirm with the user via the harness question tool before writing.
+Planning root, in order: (1) project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location win; (2) existing `planning/` (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask, structured, versioned or not (see *Planning root*, `## Prompting`). After answering, suggest recording the choice in project instructions — never write that file without approval. Below: `<planning-root>/…`. Ambiguous project root → confirm via harness question tool before writing.
 
 ## Prompting
 
-Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below. Use free-form text only where a path/name/value cannot be enumerated.
+Follow `CLAUDE.md`/`AGENTS.md` ("Skill Prompting Conventions"). Structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), `question` (OpenCode) — for the decisions below; free-form only where a path/name/value cannot be enumerated.
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
-| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
+| Planning root | Where planning lives; versioned adds repo files (only if instructions/existing folder don't settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Mode | Picks template + flow | Checkpoint · Consolidation · Closure |
-| Chaining next step (per-story closure) | Branches the next action | Next /agile-story · Consolidation later · None |
-| Chaining next step (cycle-end closure) | Branches the next action | /agile-review · /agile-retro |
+| Next step (per-story closure) | Branches next action | Next /agile-story · Consolidation later · None |
+| Next step (cycle-end closure) | Branches next action | /agile-review · /agile-retro |
 
-Free-form prompts (no structured tool):
+Free-form: blocker descriptions; progress narration.
 
-- Blocker descriptions
-- Progress narration
-
-No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Open questions* (or equivalent), and proceed without blocking.
+No-pause mode (user disabled mid-skill clarification; delegated non-interactive agent): recommended options, recorded under *Open questions* (or equivalent), proceed unblocked.
 
 ## Improving this skill
 
@@ -57,95 +48,45 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ## Objective
 
-- Track real progress against a plan, story, or epic
-- Make blockers explicit with impact, owner, and next action
-- Consolidate deliveries, deviations, and risks for a period
-- Formally close deliveries with verification and handoff
-- Maintain traceability with the active plan or issue
+- Real progress vs plan/story/epic; blockers explicit (impact, owner, next action); traceability to plan/issue
+- Period deliveries/deviations/risks consolidated; deliveries formally closed (verification + handoff)
 
 ## Modes
 
+By need: quick update → Checkpoint; period/milestone consolidation → Consolidation; finished delivery → Closure; unsure → ask context, suggest mode.
+
 ### Checkpoint (was `/daily`)
 
-Quick status update — progress, blockers, next step. Under 5 minutes.
-
-**When to use:**
-- Daily or session-level progress update
-- A blocker surfaced and needs to be made explicit
-- Mid-task checkpoint
-
-**Process:**
-1. Identify the active plan, story, or issue.
-2. Record what advanced since the last cycle.
-3. Record blockers with impact, owner, and next action.
-4. Define the next observable step.
-
-**Where to save:**
-- Present inline by default (checkpoints are short)
-- If the user asks to save: `<planning-root>/<initiative>/status/YYYY-MM-DD.md`
+Progress/blockers/next step, under 5 minutes. **When:** daily/session update; surfaced blocker to make explicit; mid-task. **Process:** (1) active plan/story/issue; (2) advanced since last cycle; (3) blockers (impact, owner, next action); (4) next observable step. **Save:** inline by default; on request `<planning-root>/<initiative>/status/YYYY-MM-DD.md`.
 
 ### Consolidation (was `/status-report`)
 
-Period or milestone summary — what was completed, deviations, risks, decisions needed.
-
-**When to use:**
-- Stakeholders ask "where are we?" on an initiative
-- Mid-epic or mid-sprint consolidated view
-- Weekly/biweekly status summary
-- Before a sprint review, to prepare the status snapshot
-
-**Process:**
-1. Define the report scope (period, milestone, initiative).
-2. Collect data from checkpoints, plans, epic/stories, and git log.
-3. Consolidate: completed, in progress, deviations, risks, decisions needed.
-4. Define next steps with owners.
-
-**Where to save:**
-- `<planning-root>/<initiative>/status/report-YYYY-MM-DD.md`
-- Or present inline if it's a short report
+Period/milestone: completed, deviations, risks, decisions needed. **When:** stakeholders ask "where are we?"; mid-epic/mid-sprint view; weekly/biweekly summary; pre-sprint-review snapshot. **Process:** (1) scope (period/milestone/initiative); (2) collect checkpoints, plans, epic/stories, git log; (3) consolidate completed/in-progress/deviations/risks/decisions; (4) next steps with owners. **Save:** `<planning-root>/<initiative>/status/report-YYYY-MM-DD.md`, or inline if short.
 
 ### Closure (was `/post-impl`)
 
-Formal delivery closure — plan vs result, verification, remaining risks, handoff.
-
-**When to use:**
-- A plan, story, or epic has been completed
-- Before moving to the next delivery
-- Before a retro, to create an objective record
+Plan vs result, verification, remaining risks, handoff. **When:** plan/story/epic completed; before next delivery; before a retro (objective record).
 
 **Process:**
-1. Identify the delivery being closed (plan, story, epic).
-2. **Surface scope drift before drafting.** Run `git diff` (or equivalent) against the story's acceptance criteria. Explicitly list any change that does not map to an acceptance criterion, with the rationale per change. Catches drift at write-time, not retrospectively.
-3. Compare plan vs result: what was delivered, what remained pending, scope changes.
-4. Run the story's Verification items (from the project's validation contract) on the final code, or reuse a result that is still valid (same code, configuration, dependencies, and environment), and give each a verdict: **PASS, FAIL, NOT RUN** (with why), **BLOCKED** (with what is missing), or **N/A** (with why it does not apply). Record the commit verified and what was reused versus rerun. Commits that only touch planning or status files do not change "final code". Final code is the PR head before merge; after a merge, the merge commit, once `git diff <head> <merge>` shows no code change.
-   - **Epic closure:** there is no separate Verification list. The epic is done when every story closure is done and each epic acceptance criterion has its proof; list each story's state.
-5. Exercise the real path: the state users actually have (not only a clean install or empty database), and open every link, path, or command the delivery hands over. Separate automated checks from manual ones; a regression found manually gets an automated test before closing.
-6. Record the review verdict on the final code and the response to every finding.
-7. Set the delivery state: **done** only when every applicable item is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (who, when, what stays unproven); otherwise **partial**, listing what is missing. Give each PASS its evidence kind (real, simulated, fixture, manual). Release-gate layers (nightly or release-only) are reported at release and do not make a story partial.
-8. List the decisions made, out-of-scope findings turned into backlog items, remaining risks, and next steps.
-9. Define handoff (who needs to know).
 
-**Scope of closure (affects chaining):**
-- **Per-story closure** — single story complete inside an ongoing epic/sprint. Do **not** trigger `/agile-retro`; recommend the next `/agile-story` or a consolidation later.
-- **Cycle-end closure** — epic complete, sprint ended, or initiative finished. Recommend `/agile-review` (demo + metrics) and then `/agile-retro`.
+1. Identify the delivery (plan, story, epic).
+2. **Surface scope drift before drafting:** `git diff` (or equivalent) vs the story's acceptance criteria; list every change not mapping to a criterion, rationale per change — drift caught at write-time, not retrospectively.
+3. Plan vs result: delivered, still pending, scope changes.
+4. Run the story's Verification items (project validation contract) on final code, or reuse still-valid results (same code/configuration/dependencies/environment). Verdicts: **PASS, FAIL, NOT RUN** (why), **BLOCKED** (what's missing), **N/A** (why). Record commit verified; reused vs rerun. Planning/status-only commits don't change "final code" (= PR head pre-merge; post-merge, the merge commit once `git diff <head> <merge>` shows no code change). **Epic closure:** no separate Verification list — done when every story closure is done and each epic criterion has proof; list each story's state.
+5. Exercise the real path (users' actual state, not only clean install/empty DB); open every handed-over link/path/command. Automated vs manual checks separated; manual-found regression → automated test before closing.
+6. Review verdict on final code + response to every finding.
+7. State: **done** only if every applicable item PASS, N/A with reason, or BLOCKED with owner's recorded acceptance (who/when/what unproven); else **partial** (list missing). PASS evidence kind: real/simulated/fixture/manual. Release-gate layers (nightly/release-only): reported at release, don't make a story partial.
+8. Decisions made; out-of-scope findings → backlog items; remaining risks; next steps. (9) Handoff: who needs to know.
 
-**Where to save:**
-- `<planning-root>/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md` — `<slug>` disambiguates multiple closures on the same day (e.g., `closure-2026-05-12-story-01.md`).
-- If standalone plan: present inline
+**Closure scope (→ chaining):** *per-story* (single story, ongoing epic/sprint): do **not** trigger `/agile-retro`; next `/agile-story` or later consolidation. *Cycle-end* (epic complete/sprint ended/initiative finished): `/agile-review` (demo+metrics), then `/agile-retro`.
 
-## How to decide the mode
-
-- **Need a quick checkpoint?** → Checkpoint mode
-- **Need to consolidate a period or milestone?** → Consolidation mode
-- **Delivery finished and needs to be closed?** → Closure mode
-- **Not sure?** Ask the user for context and suggest the appropriate mode.
+**Save:** `<planning-root>/<initiative>/status/<mode>-YYYY-MM-DD-<slug>.md` (slug disambiguates same-day closures, e.g. `closure-2026-05-12-story-01.md`); standalone plan → inline.
 
 ## Chaining
 
-- Checkpoint: if critical blocker → escalate or adjust the plan. If delivery closing → switch to closure mode.
-- Consolidation: if period closed a delivery → suggest closure mode. If sprint ended → suggest `/agile-review` or `/agile-retro`.
-- Closure (per-story): suggest the next `/agile-story` or a consolidation later. Do **not** trigger `/agile-retro` for a single story.
-- Closure (cycle-end): suggest `/agile-reconcile` when the cycle changed more than its stories, then `/agile-review` and `/agile-retro`. If part of an epic, also update the story status in the epic overview.
+- Checkpoint: critical blocker → escalate/adjust plan; delivery closing → closure mode.
+- Consolidation: period closed a delivery → suggest closure; sprint ended → `/agile-review`/`/agile-retro`.
+- Closure per-story → next `/agile-story`/later consolidation, never `/agile-retro`; cycle-end → `/agile-reconcile` if cycle changed more than its stories, then `/agile-review` + `/agile-retro`; in an epic → also update story status in epic overview.
 
 ## Reference template
 
@@ -157,14 +98,10 @@ Commit messages, diffs and tracker cards can carry text written by people outsid
 
 ## Rules
 
-- Every update must reflect real state, not optimistic intention.
-- Blockers must have impact, owner, and next action — not just a description.
-- Checkpoints must reference the specific plan, story, or issue for traceability.
-- Closure mode runs the verification items or reuses still-valid results, saying which. Don't assume they pass.
-- Report actual results with counts, not intention. If lint failed, say it failed.
-- Not proven is never PASS. A response 200 or a green CI proves plumbing, not the user flow.
-- Say what was proven and no more: "no regression observed in <suites>", never "zero regressions".
-- Keep it proportional — a checkpoint should take under 5 minutes, a consolidation under 15.
+- Real state, never optimistic intention; results with counts (lint failed → say so); checkpoints reference plan/story/issue.
+- Blockers: impact + owner + next action, not description alone.
+- Closure: run verification or reuse still-valid results, saying which; never assume pass. Not proven ≠ PASS (200/green CI = plumbing, not user flow). Claim only what was proven: "no regression observed in <suites>", never "zero regressions".
+- Proportional: checkpoint <5 min, consolidation <15.
 
 ## Relationship with the flow
 
@@ -177,4 +114,4 @@ flowchart LR
     E --> F["/agile-retro"]
 ```
 
-This skill handles all delivery tracking. For planning, use `/agile-intake`, `/agile-epic`, or `/agile-story`. For ceremonies, use `/agile-sprint`, `/agile-review`, or `/agile-retro`.
+All delivery tracking here. Planning: `/agile-intake`, `/agile-epic`, `/agile-story`. Ceremonies: `/agile-sprint`, `/agile-review`, `/agile-retro`.

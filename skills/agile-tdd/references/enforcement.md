@@ -1,46 +1,38 @@
 # TDD enforcement (optional, opt-in per project)
 
-Read when installing, changing, or bypassing the hook guardrails. Paths are relative to this skill directory.
+Read when installing, changing, or bypassing the hook guardrails. Paths relative to this skill directory.
 
-Beyond advisory guidance, this skill ships hook templates that turn the TDD rule into a project-level guardrail. When a project enables them, every implementation session is checked at the file-write level — without the agent having to remember to invoke this skill.
+Hook templates turn TDD into a project-level guardrail: enabled projects get every session checked at file-write level, without the agent having to invoke this skill.
 
 ## What gets enforced
 
-- **PreToolUse on `Write|Edit|MultiEdit`** — if the target file matches `source_paths` in `.tdd-guardrails.yml` and a companion test does not exist, the hook warns (`mode: warn`) or blocks the tool call (`mode: block`).
-- **Stop hook** — at session end, scans the git diff and reports source files touched without a companion test.
-- **SessionStart hook** — announces "TDD enforcement active" so the agent knows the rule is in force.
+- **PreToolUse on `Write|Edit|MultiEdit`** — target matches `source_paths` in `.tdd-guardrails.yml` and no companion test exists: warn (`mode: warn`) or block the call (`mode: block`)
+- **Stop hook** — session end: scans git diff, reports source files touched without a companion test
+- **SessionStart hook** — announces "TDD enforcement active"
 
-The hook templates live at `templates/hooks/*.sh.tmpl` and the config schema at `templates/tdd-guardrails.yml.tmpl`.
+Templates: `templates/hooks/*.sh.tmpl`; config schema: `templates/tdd-guardrails.yml.tmpl`.
 
 ## Config (`.tdd-guardrails.yml`)
 
 | Key | Meaning |
 |---|---|
 | `enabled` | Global on/off |
-| `mode` | `warn` (stderr only) or `block` (PreToolUse rejects the call) |
-| `source_paths` | Globs that require a companion test |
-| `test_strategy` | `sibling` (`foo.ts` → `foo.test.ts`), `sibling_dir` (`__tests__/foo.test.ts`), or `tests_root` (`<app>/tests/integration/foo.test.ts`) |
+| `mode` | `warn` (stderr only) or `block` (PreToolUse rejects) |
+| `source_paths` | Globs requiring a companion test |
+| `test_strategy` | `sibling` (`foo.ts` → `foo.test.ts`), `sibling_dir` (`__tests__/foo.test.ts`), `tests_root` (`<app>/tests/integration/foo.test.ts`) |
 | `exemptions` | Globs allowed without a test (entry points, generated files, UI primitives) |
 
-**Pattern semantics:** the hook scripts use **bash `case` globs**, not extended globstar. In bash `case` patterns, `*` matches any sequence of characters including `/`; there is **no** `**`. So `apps/*/src/*.ts` matches both `apps/server/src/handler.ts` and `apps/server/src/auth/handler.ts`. Do not use `**` in `source_paths` or `exemptions`.
+**Pattern semantics:** bash `case` globs, not extended globstar: `*` matches any characters including `/`; no `**`. So `apps/*/src/*.ts` matches `apps/server/src/handler.ts` and `apps/server/src/auth/handler.ts`. Never use `**` in `source_paths`/`exemptions`.
 
-## Enforcement caveats
+## Caveats
 
-The hook checks file-pair existence — it does not, and cannot, verify:
-
-- That the test was written **before** the source (no Red-before-Green order check).
-- That the test actually exercises the source (no semantic match).
-- That the test currently passes (no test execution).
-
-Semantic discipline (one behavior per test, factories over hardcoded data, descriptive names, AAA) still belongs to the agent. The hooks are guardrails, not a guarantee.
+File-pair existence only — cannot verify: test written **before** source (no Red-before-Green check), test exercises source (no semantic match), test passes (no execution). Semantic discipline (one behavior/test, factories over hardcoded data, descriptive names, AAA) stays with the agent; hooks are guardrails, not a guarantee.
 
 ## Manual install (until a `tdd-init` script exists)
 
-Per-harness mechanics differ — Claude Code and Codex run shell hooks directly; OpenCode runs a JS plugin that orchestrates the same shell scripts.
+Per-harness: Claude Code/Codex run shell hooks directly; OpenCode runs a JS plugin orchestrating the same shell scripts.
 
-1. Copy `templates/tdd-guardrails.yml.tmpl` to `<project-root>/.tdd-guardrails.yml` and edit `source_paths` and `exemptions` to match the repo layout.
-
-   **Then run the project-type detectors** to populate `project_types`:
+1. Copy `templates/tdd-guardrails.yml.tmpl` → `<project-root>/.tdd-guardrails.yml`; edit `source_paths`/`exemptions` to the repo layout. **Run project-type detectors** to populate `project_types`:
 
    ```bash
    for type in .claude/skills/agile-tdd/templates/project-types/*/; do
@@ -50,132 +42,56 @@ Per-harness mechanics differ — Claude Code and Codex run shell hooks directly;
    done
    ```
 
-   For each detected type, append its `guardrails.partial.yml` to the
-   newly-created `.tdd-guardrails.yml` (or merge if the block already
-   exists) and add the type slug to the `project_types` list.
-
-2. Copy the hook templates. From `templates/hooks/` to
-   `<project-root>/.claude/hooks/`, `<project-root>/.codex/hooks/`, **and**
-   `<project-root>/.opencode/hooks/` (the OpenCode plugin invokes the
-   same scripts via `node:child_process.spawn`). Drop the `.tmpl` suffix and
-   `chmod +x`.
-
-   **Also copy** the shared helpers:
-
-   ```
-   templates/lib/audit-helpers.sh.tmpl → .claude/hooks/lib/audit-helpers.sh
-   ```
-
-   and the project-types directory:
-
-   ```
-   templates/project-types/ → .claude/hooks/project-types/
-   ```
-
-   The session-audit script searches both locations. Codex/OpenCode
-   should mirror under `.codex/hooks/` and `.opencode/hooks/`.
-
-3. Register the hooks in each harness config:
-
-   - **Claude Code** (`.claude/settings.json`): add a `PreToolUse` entry matching `Write|Edit|MultiEdit` calling `$CLAUDE_PROJECT_DIR/.claude/hooks/tdd-pre-write.sh`, a `Stop` entry calling `tdd-session-audit.sh`, and a `SessionStart` entry calling `tdd-announce.sh`. Merge with existing hooks — do not replace.
-   - **Codex** (`.codex/hooks.json`): add `PreToolUse` matching `apply_patch|Edit|Write|MultiEdit`, `Stop`, and `SessionStart` entries. Use `bash "$(git rev-parse --show-toplevel)/.codex/hooks/<script>.sh"` as the command form (Codex pattern). Include `statusMessage` field for each.
-   - **OpenCode**: copy `templates/opencode-plugin.js.tmpl` to `<project-root>/.opencode/plugins/tdd-guardrails.js`. The plugin subscribes to `tool.execute.before` (PreToolUse equivalent), `session.created` (SessionStart equivalent), and `session.idle` (closest to Stop — the audit shell is idempotent via a tmp state file so multi-firing is safe). The plugin spawns the same `.opencode/hooks/tdd-*.sh` scripts via `node:child_process.spawn`. OpenCode does **not** invoke shell scripts directly; the plugin is the entry point.
-
-4. Append the contents of `templates/agents-block.md.tmpl` to `AGENTS.md` and `CLAUDE.md` so the agent is told the project has TDD enforcement.
-
-   **For each detected project-type**, also append its
-   `templates/project-types/<type>/agents-block.partial.md` to the same
-   files (preserving the `<!-- agile-tdd:<type>:start --> / :end`
-   markers so re-installs can update in place).
-
-5. **Register the type-specific matchers** in `.claude/settings.json`:
-
-   - For `tauri`: a `PostToolUse` entry matching
-     `mcp__tauri__webview_screenshot|mcp__tauri__webview_execute_js|mcp__tauri__webview_dom_snapshot|mcp__tauri__manage_window`
-     calling `$CLAUDE_PROJECT_DIR/.claude/hooks/tdd-record-mcp.sh`.
-
-   The Codex equivalent goes in `.codex/hooks.json`; for OpenCode,
-   subscribe to `tool.execute.after` filtered by tool name and spawn
-   the same shell via `node:child_process.spawn`.
-
-The hooks are guardrails, not a guarantee — they check file-pair existence, not test quality. Semantic discipline (one behavior per test, factories over hardcoded data) still belongs to the agent.
+   Per detected type: append `guardrails.partial.yml` to `.tdd-guardrails.yml` (merge if the block exists); add the type slug to `project_types`.
+2. Copy hooks from `templates/hooks/` → `<project-root>/.claude/hooks/`, `.codex/hooks/`, **and** `.opencode/hooks/` (OpenCode plugin invokes them via `node:child_process.spawn`); drop `.tmpl`, `chmod +x`. Also `templates/lib/audit-helpers.sh.tmpl` → `.claude/hooks/lib/audit-helpers.sh`, and `templates/project-types/` → `.claude/hooks/project-types/` (the session-audit searches both locations; Codex/OpenCode mirror under `.codex/hooks/`/`.opencode/hooks/`).
+3. Register in each harness config:
+   - **Claude Code** (`.claude/settings.json`): `PreToolUse` matching `Write|Edit|MultiEdit` → `$CLAUDE_PROJECT_DIR/.claude/hooks/tdd-pre-write.sh`; `Stop` → `tdd-session-audit.sh`; `SessionStart` → `tdd-announce.sh`. Merge with existing hooks, never replace.
+   - **Codex** (`.codex/hooks.json`): `PreToolUse` matching `apply_patch|Edit|Write|MultiEdit`, `Stop`, `SessionStart`; command form `bash "$(git rev-parse --show-toplevel)/.codex/hooks/<script>.sh"`; include `statusMessage` per entry.
+   - **OpenCode**: copy `templates/opencode-plugin.js.tmpl` → `<project-root>/.opencode/plugins/tdd-guardrails.js`. Subscribes to `tool.execute.before` (PreToolUse), `session.created` (SessionStart), `session.idle` (closest to Stop; audit script is idempotent via a tmp state file, so multi-firing is safe). Spawns the same `.opencode/hooks/tdd-*.sh` via `node:child_process.spawn`; OpenCode never invokes shell scripts directly — the plugin is the entry point.
+4. Append `templates/agents-block.md.tmpl` to `AGENTS.md` and `CLAUDE.md`. Per detected type, also append `templates/project-types/<type>/agents-block.partial.md` (keep `<!-- agile-tdd:<type>:start -->` / `:end` markers for in-place re-install updates).
+5. **Type matchers** (e.g. `tauri`) in each harness: Claude Code `.claude/settings.json` `PostToolUse` matching `mcp__tauri__webview_screenshot|mcp__tauri__webview_execute_js|mcp__tauri__webview_dom_snapshot|mcp__tauri__manage_window` → `$CLAUDE_PROJECT_DIR/.claude/hooks/tdd-record-mcp.sh`; Codex `.codex/hooks.json` same matcher, command `bash "$(git rev-parse --show-toplevel)/.codex/hooks/tdd-record-mcp.sh"`; OpenCode: subscribe `tool.execute.after` filtered by tool name, spawn same shell via `node:child_process.spawn`. Generalized in *Installing types* step 4 below.
 
 ## Harness compatibility matrix
 
 | Harness | Entry point | Pre-write event | Stop equivalent | Session start |
 |---|---|---|---|---|
-| Claude Code | `.claude/settings.json` hooks | `PreToolUse` (matcher `Write\|Edit\|MultiEdit`) | `Stop` | `SessionStart` |
-| Codex | `.codex/hooks.json` hooks | `PreToolUse` (matcher `apply_patch\|Edit\|Write\|MultiEdit`) | `Stop` | `SessionStart` |
-| OpenCode | `.opencode/plugins/tdd-guardrails.js` JS plugin | `tool.execute.before` | `session.idle` (closest available; audit is idempotent) | `session.created` |
+| Claude Code | `.claude/settings.json` hooks | `PreToolUse` (`Write\|Edit\|MultiEdit`) | `Stop` | `SessionStart` |
+| Codex | `.codex/hooks.json` hooks | `PreToolUse` (`apply_patch\|Edit\|Write\|MultiEdit`) | `Stop` | `SessionStart` |
+| OpenCode | `.opencode/plugins/tdd-guardrails.js` | `tool.execute.before` | `session.idle` (closest; audit idempotent) | `session.created` |
 
 ## Bypassing intentionally
 
-- For one path: add it to `.tdd-guardrails.yml → exemptions`.
-- For one session: temporarily set `enabled: false` (and revert before commit).
-- Never delete the test file just to silence the hook — that defeats the point.
+- One path: `.tdd-guardrails.yml → exemptions`
+- One session: temporarily `enabled: false` (revert before commit)
+- Never delete the test file to silence the hook
 
 ## Project-type templates
 
-Beyond the base companion-test rule, `agile-tdd` ships **project-type
-templates** under `templates/project-types/<type>/`. Each template
-opts into project-specific evidence that the Stop hook checks in
-addition to companion tests. The session-audit script composes the
-base check with one fragment per active type — modes are independent
-per type, so you can run TDD in `warn` and a stricter type in `block`.
+Under `templates/project-types/<type>/`: opts into type-specific evidence the Stop hook checks beyond companion tests. Session-audit composes base check + one fragment per active type; modes independent per type (TDD `warn` + stricter type `block`).
 
 ### Available types
 
-| Type | Detects | Enforces (in addition to companion tests) |
+| Type | Detects | Enforces (beyond companion tests) |
 |---|---|---|
-| `tauri` | `src-tauri/Cargo.toml` (single-repo or monorepo) | `cargo check` fresh + `bun run typecheck` fresh + ≥1 `mcp__tauri__webview_screenshot` per affected app after the last edit |
+| `tauri` | `src-tauri/Cargo.toml` (single-repo or monorepo) | `cargo check` fresh + `bun run typecheck` fresh + ≥1 `mcp__tauri__webview_screenshot` per affected app after last edit |
 | `pwa` | (planejado) `manifest.webmanifest` + service worker | service worker rebuilt + offline smoke test |
 | `mobile` | (planejado) `app.json` (Expo) / `Podfile` / `android/build.gradle` | platform build green + simulator screenshot |
 | `desktop` | (planejado) electron/forge config | electron-builder validate + window screenshot |
 
-Active types are listed in `.tdd-guardrails.yml → project_types`. At
-install, each `templates/project-types/<type>/detect.sh` runs against
-the repo; types that succeed get appended to the config along with
-their `guardrails.partial.yml` block.
+Active types: `.tdd-guardrails.yml → project_types`. At install, each `templates/project-types/<type>/detect.sh` runs against the repo; successes append to config with their `guardrails.partial.yml`.
 
 ### Anatomy of a type
 
-A type is a folder with:
+Folder with: `detect.sh` (exit 0 = applies); `guardrails.partial.yml` (block appended to `.tdd-guardrails.yml`); `agents-block.partial.md` (appended to `CLAUDE.md`/`AGENTS.md` inside `<!-- agile-tdd:<type>:start -->` markers); `audit.partial.sh` (sourced by `tdd-session-audit.sh`; exports `check_<type>_evidence "$ROOT"` returning textual violations; sets `<TYPE>_MODE` uppercase for block-vs-warn); `hooks/*.sh.tmpl` (optional extra hooks, e.g. PostToolUse recorder); `README.md` (human description).
 
-- `detect.sh` — exits 0 when the type applies to the repo.
-- `guardrails.partial.yml` — block appended to `.tdd-guardrails.yml`.
-- `agents-block.partial.md` — section appended to `CLAUDE.md`/`AGENTS.md`
-  inside `<!-- agile-tdd:<type>:start -->` markers.
-- `audit.partial.sh` — sourced by `tdd-session-audit.sh`. Exports
-  `check_<type>_evidence "$ROOT"` returning textual violations. Sets
-  `<TYPE>_MODE` (uppercase) so the framework can decide block vs warn.
-- `hooks/*.sh.tmpl` — optional extra hooks the type registers (e.g.
-  PostToolUse evidence recorder).
-- `README.md` — human description of the type.
-
-The framework calls helpers from `templates/lib/audit-helpers.sh` for
-yml parsing, glob matching, app-root discovery, and freshness checks.
-Adding a new type does not require touching the framework script.
+Framework helpers live in `templates/lib/audit-helpers.sh` (yml parsing, glob matching, app-root discovery, freshness). New types need no framework-script changes.
 
 ### Installing types
 
-The base `agile-tdd` install already follows the "Manual install" steps
-above. For each detected type:
+Base install above already covers this. Per detected type:
 
-1. Append `templates/project-types/<type>/guardrails.partial.yml` to
-   `.tdd-guardrails.yml` (or merge if the block already exists).
-2. Append `agents-block.partial.md` to `CLAUDE.md`/`AGENTS.md` between
-   the marker pair.
-3. Copy `hooks/*.sh.tmpl` to `.claude/hooks/`, `.codex/hooks/`, and
-   `.opencode/hooks/`, dropping the `.tmpl` suffix and `chmod +x`-ing.
-4. Add the type's matcher to each harness config:
-   - **Claude Code** (`.claude/settings.json` → `PostToolUse`): add a
-     matcher entry for the type's PostToolUse hooks. For `tauri`:
-     `mcp__tauri__webview_screenshot|mcp__tauri__webview_execute_js|mcp__tauri__webview_dom_snapshot|mcp__tauri__manage_window`
-     calling `$CLAUDE_PROJECT_DIR/.claude/hooks/tdd-record-mcp.sh`.
-   - **Codex** (`.codex/hooks.json`): same matcher pattern; command
-     uses `bash "$(git rev-parse --show-toplevel)/.codex/hooks/tdd-record-mcp.sh"`.
-   - **OpenCode**: extend `.opencode/plugins/tdd-guardrails.js` to
-     subscribe to `tool.execute.after` with a filter on tool name,
-     spawning the same shell script via `node:child_process.spawn`.
-5. Append the type slug (e.g. `tauri`) to `project_types` in
-   `.tdd-guardrails.yml`. The session-audit reads this list at run.
+1. Append/merge `guardrails.partial.yml` into `.tdd-guardrails.yml`
+2. Append `agents-block.partial.md` to `CLAUDE.md`/`AGENTS.md` between the marker pair
+3. Copy `hooks/*.sh.tmpl` → `.claude/hooks/`, `.codex/hooks/`, `.opencode/hooks/`; drop `.tmpl`, `chmod +x`
+4. Add the type's matcher per harness (step 5 above; `tauri` example given there for all three harnesses)
+5. Append the slug (e.g. `tauri`) to `project_types`; session-audit reads it at run

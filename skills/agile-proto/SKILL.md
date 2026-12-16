@@ -5,29 +5,23 @@ description: Create static, browser-based UI prototypes with a zero-build stack 
 
 # Static browser prototyping
 
-Build standalone prototypes that validate flows and interactions before production implementation. Keep them zero-build and browser-native.
-
-"Static" describes the delivery architecture: directly servable HTML, CSS, and JavaScript with no backend or required build pipeline. The prototype may still include realistic client-side interactions.
-
-When a prototype belongs to an agile initiative, place it in `<planning-root>/<initiative>/proto/` beside the intake, roadmap, business rules, and future epic artifacts. Use `{app}/client-proto/` only when the project already follows that convention.
+Standalone, zero-build prototypes validating flows/interactions before production. "Static" = delivery only: directly servable HTML/CSS/JS, no backend/build required; client-side interaction allowed. No build tool, package install, JSX, or TypeScript required.
 
 ## Complementary skill: htm-ui
 
-`/agile-proto` is the **process**: where to write, scenes, z-proto, Figma capture, chaining. Components, tokens, importmap, API, and **UI examples** belong to the **`htm-ui`** skill (`https://github.com/djalmajr/htm-ui`). This package does not bundle that skill or its example catalog.
+`/agile-proto` = **process** (where to write, scenes, z-proto, Figma capture, chaining). Components, tokens, importmap, API, **UI examples** = **`htm-ui`** (`https://github.com/djalmajr/htm-ui`); not bundled or catalogued here — never duplicate official examples in this package.
 
 Before implementing scenes:
 
 1. Look for `htm-ui/SKILL.md` in the harness skill roots (`.agents/skills/`, `.claude/skills/`, `.opencode/skills/`, and their `~/` equivalents).
-2. If it exists, read it and follow it for component choice, theme, and API validation.
-3. If it does **not** exist, say the complement is missing. Do not pretend this skill replaces `htm-ui`. Ask the user before installing it, since it changes the agent's skills:
+2. If present, read and follow it for component choice, theme, API validation.
+3. If absent, say the complement is missing — do not pretend this skill replaces `htm-ui`. Ask before installing, since it changes the agent's skills (`--agent` flags: reuse those used to install this package when the machine has several agents):
 
 ```bash
 bunx skills add djalmajr/htm-ui --skill htm-ui
 ```
 
-Use the same `--agent` flags used to install this package when the machine has several agents.
-
-4. Without the skill installed, do not block the prototype in this session: use the live docs at `https://djalmajr.github.io/htm-ui/` and the CDN modules. Official examples: [`apps/docs`](https://github.com/djalmajr/htm-ui/tree/main/apps/docs) and [`apps/todo`](https://github.com/djalmajr/htm-ui/tree/main/apps/todo). Do not copy the component catalog into the prototype.
+4. If not installed, do not block this session: use live docs `https://djalmajr.github.io/htm-ui/` and CDN modules. Official examples: [`apps/docs`](https://github.com/djalmajr/htm-ui/tree/main/apps/docs), [`apps/todo`](https://github.com/djalmajr/htm-ui/tree/main/apps/todo). Never copy the component catalog into the prototype.
 
 ## Language
 
@@ -35,9 +29,11 @@ Write every artifact and reply in the user's language, with correct grammar and 
 
 ## Project root
 
-Resolve all paths from the repository where the prototype lives, not from the skills repository. If the active directory is a sibling repository, prepend the explicit project root. Ask only when the target is genuinely ambiguous.
+Resolve paths from the prototype's repository, not the skills repository; from a sibling repo, prepend the explicit project root. Ask only if genuinely ambiguous.
 
-Prototypes for an initiative go to `<planning-root>/<initiative>/proto/`, beside the intake, roadmap, business rules, and future epic artifacts. Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. When the project's own instructions name another location (such as an established `{app}/client-proto/` convention), that location wins. Paths below use `<planning-root>/…` for the resolved root.
+- Initiative prototypes: `<planning-root>/<initiative>/proto/`, beside intake, roadmap, business rules, future epic artifacts. Use `{app}/client-proto/` only if the project already follows that convention.
+- Resolve `<planning-root>` in order: (1) project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location; (2) existing `planning/` at project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording it in project instructions; never write that file without user approval.
+- A project-named location (e.g. established `{app}/client-proto/`) wins over the above.
 
 ## Prompting
 
@@ -51,7 +47,7 @@ Use the harness's structured-question tool for choices that materially branch th
 | Existing prototype | Extend existing · Start fresh |
 | `htm-ui` skill missing | Install now · Continue with CDN/docs only |
 
-If the user has explicitly requested uninterrupted execution, or the skill runs as a delegated agent with nobody to ask, record unresolved choices and proceed with the safest reversible assumption. For *Planning root*, use the recommended Local option (`.agents/plans/`, not versioned) without asking and record it under *Open questions*.
+If the user requested uninterrupted execution, or the skill runs as a delegated agent with nobody to ask: record unresolved choices, proceed with the safest reversible assumption. For *Planning root*, use recommended Local (`.agents/plans/`, not versioned) unasked; record under *Open questions*.
 
 ## Improving this skill
 
@@ -63,38 +59,32 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ## Stack
 
-- **z-proto** for device presets, zoom, framing, and capture controls.
-- **HTM UI** for components — verified public origin, never a catalog copied into the prototype.
-- **Tailwind CSS v4 browser mode** with the canonical HTM UI semantic-token mapping (see the `htm-ui` skill / `THEMING.md`).
-- **Preact + htm + preact-iso** for rendering, state, and scene routing.
-- **Iconify** through HTM UI's `Icon` component.
+- **z-proto**: device presets, zoom, framing, capture controls.
+- **HTM UI**: components — verified public origin, never a catalog copied into the prototype.
+- **Tailwind CSS v4 browser mode**: canonical HTM UI semantic-token mapping (see `htm-ui` skill / `THEMING.md`).
+- **Preact + htm + preact-iso**: rendering, state, scene routing.
+- **Iconify**: via HTM UI's `Icon` — `<${Icon} icon="lucide:..." />`; never add `lucide-react`.
 
-Consumer importmap:
+Consumer importmap: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/`
 
-```text
-https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/
-```
-
-The bootstrap pins HTM UI and z-proto to the commit that is current when the prototype is created (`HTM_UI_REF`, `Z_PROTO_REF`). Never point a prototype at a branch name: a later push would change the code it runs.
-
-Do not point at `esm.sh/htm-ui` until an npm release is verified. Do not copy HTM UI source modules into `components/ui/`.
+Bootstrap pins HTM UI and z-proto to the commit current at prototype creation (`HTM_UI_REF`, `Z_PROTO_REF`). Never pin a branch name — a later push would change the code it runs. Do not point at `esm.sh/htm-ui` until an npm release is verified. Do not copy HTM UI source modules into `components/ui/`.
 
 ## What comes from HTM UI (live)
 
-Do not freeze UI copies in this skill. At boot, pull from HTM UI:
+Never freeze UI copies in this skill. At boot, pull from HTM UI:
 
 | Piece | Source |
 |---|---|
 | Components | importmap `htm-ui/<module>.js` (CDN) |
-| Tokens | `packages/ui/theme.css` and `ui.css` (CDN) |
+| Tokens | `packages/ui/theme.css`, `ui.css` (CDN) |
 | Tailwind `@theme` mapping | HTM UI `THEMING.md`, injected by `templates/scripts/bootstrap.sh` |
 | Product shell / scenes | compose with HTM UI primitives via the `htm-ui` skill |
 
-Do not import the `AppShell` from HTM UI `apps/docs` — that file is documentation chrome (HTM UI branding, GitHub stars), not a product starter.
+Never import `AppShell` from HTM UI `apps/docs` — documentation chrome (HTM UI branding, GitHub stars), not a product starter.
 
 ## Structure
 
-The template in this skill is only the **proto glue** (z-proto, routes, Figma). UI and theme come from HTM UI.
+This skill's template is only the **proto glue** (z-proto, routes, Figma); UI/theme come from HTM UI.
 
 ```text
 <planning-root>/<initiative>/proto/
@@ -105,7 +95,7 @@ The template in this skill is only the **proto glue** (z-proto, routes, Figma). 
     └── home.js
 ```
 
-Add one scene per file in `routes/` and register it in `SCENES`. If the product needs a shell (sidebar, topbar), compose it with `htm-ui/sidebar.js` etc. — do not copy a local catalog.
+One scene/file in `routes/`, registered in `SCENES`. Shell (sidebar/topbar): compose with `htm-ui/sidebar.js` etc., never copy a catalog.
 
 ## Bootstrap
 
@@ -114,25 +104,18 @@ SKILL_DIR="<folder containing this SKILL.md>"
 bash "$SKILL_DIR/templates/scripts/bootstrap.sh" <planning-root>/<initiative>/proto
 cd <planning-root>/<initiative>/proto
 bunx serve -s .
+# application convention instead: bash "$SKILL_DIR/templates/scripts/bootstrap.sh" my-app/client-proto && cd my-app/client-proto && bunx serve -s .
 ```
 
-For the application convention:
-
-```bash
-bash "$SKILL_DIR/templates/scripts/bootstrap.sh" my-app/client-proto
-cd my-app/client-proto
-bunx serve -s .
-```
-
-The script copies the glue, pins HTM UI and z-proto to their current commits, and injects the `@theme` block from HTM UI `THEMING.md` at that commit. Use SPA mode so direct reloads of preact-iso routes resolve to `index.html`.
+Script: copies glue, pins HTM UI/z-proto to current commits, injects `@theme` from HTM UI `THEMING.md` at that commit. SPA mode: direct preact-iso route reloads resolve to `index.html`.
 
 ## Scene implementation
 
-Follow the `htm-ui` skill (or the docs/CDN if it is not installed):
+Follow the `htm-ui` skill (or docs/CDN if uninstalled):
 
-1. Inspect the existing prototype and project rules.
-2. Check the live documentation and the actual module exports.
-3. Select existing components and variants before writing custom markup.
+1. Inspect existing prototype and project rules.
+2. Check live documentation and actual module exports.
+3. Prefer existing components/variants over custom markup.
 4. Import per file:
 
 ```js
@@ -140,20 +123,18 @@ import { Button } from "htm-ui/button.js";
 import { Card, CardContent, CardHeader, CardTitle } from "htm-ui/card.js";
 ```
 
-5. Keep every component opening/closing expression on its own line in multi-line templates.
-6. Make each promised interaction observable and reversible where appropriate.
+5. Component opening/closing expressions each on own line (multi-line templates).
+6. Promised interactions observable, reversible where appropriate.
 
-Docs: `https://djalmajr.github.io/htm-ui/components/<slug>`. Runtime: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/<module>.js`, with the commit the prototype's importmap pins. Never infer the API from React shadcn.
+Docs: `https://djalmajr.github.io/htm-ui/components/<slug>`. Runtime: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/<module>.js` (commit pinned in the importmap). Never infer the API from React shadcn.
 
 ## Implementation handoff
 
-The browser prototype is self-describing implementation evidence: stable scene IDs and routes identify flows; `htm-ui/<module>.js` imports identify primitives. Do not add a second mandatory catalog merely to duplicate those imports.
-
-Missing mappings are warnings, never automatic blockers.
+Self-describing evidence: stable scene IDs/routes identify flows; `htm-ui/<module>.js` imports identify primitives. No second mandatory catalog duplicating imports. Missing mappings = warnings, never blockers.
 
 ## Scene pattern
 
-Each scene lives in its own file and is registered in `SCENES` with a stable `id` and `path`. The skeleton renders the scene directly; compose a shell with HTM UI primitives when the product needs one.
+Own file per scene, registered in `SCENES` with stable `id` and `path`. Skeleton renders the scene directly; compose a shell with HTM UI primitives when needed.
 
 ```js
 import { html } from "htm/preact";
@@ -175,85 +156,65 @@ export function InvitePage() {
 }
 ```
 
-Keep `?route=<scene-id>` support. Figma capture uses the URL hash, so the template's route bridge must preserve `#figmacapture` while selecting the scene from the query string.
+Keep `?route=<scene-id>`. Figma capture uses URL hash: route bridge preserves `#figmacapture`, scene selected from query string.
 
 ## Product fidelity
 
-- Pre-fill forms and use realistic inline mock data.
-- Do not expose internal architecture, testing notes, providers, or business-rule explanations in visible UI unless the shipped product would show them.
+- Pre-fill forms; realistic inline mock data, local to the scene; no backend.
+- No internal architecture/testing notes/providers/business-rule explanations in visible UI unless shipped product shows them.
 - Record discovered domain rules in `<planning-root>/<initiative>/business/*.md` with stable IDs.
-- Make basic and variant examples meaningfully different in data, configuration, and behavior.
-- Use semantic tokens and built-in component variants; avoid raw palette classes for product surfaces.
-- Preserve standard input, select, and button heights.
-- Use `ScrollArea` for bounded scroll regions and prevent competing document scroll.
-- Test overlay collision handling and ensure dropdown/popover content is not clipped by the prototype frame.
+- Basic and variant examples meaningfully different in data, configuration, behavior.
+- Semantic tokens/variants, not raw colors/palette classes on product surfaces.
+- Preserve standard input/select/button heights.
+- `ScrollArea` for bounded scroll; no competing document scroll. Single explicit scroll owner per scene.
+- Overlay collision handling tested; dropdown/popover not clipped by frame.
 
 ## Interaction validation
 
-Validate the prototype page by page. Do not wait for reviewers to discover inert examples.
+Page by page — never wait for reviewers to find inert examples. Per interactive scene (validation = part of done):
 
-For every interactive scene:
+- click all primary/secondary actions; edit inputs/selects → observable state;
+- keyboard: focus, Enter/Space, Escape, Tab order; outside-click dismissal (menus/overlays);
+- narrow/wide presets; overflow + internal scrolling;
+- no console errors/failed modules; UI copy = implemented behavior.
 
-- click every primary and secondary action;
-- edit inputs and selects and verify observable state;
-- test keyboard focus, Enter/Space, Escape, and Tab order;
-- test outside-click dismissal for menus and overlays;
-- test narrow and wide viewport presets;
-- test content overflow and internal scrolling;
-- confirm no console errors or failed modules;
-- compare UI copy with the behavior actually implemented.
-
-Static screenshots are insufficient for buttons, forms, toggles, menus, sortable lists, segmented inputs, or overlays.
+Static screenshots are insufficient for buttons, forms, toggles, menus, sortable lists, segmented inputs, overlays.
 
 ## Figma export
 
-Build and validate the HTML prototype first, then capture the running surface. Do not manually redraw an approximation as the primary deliverable.
+Validate HTML first, then capture running surface — never hand-redraw an approximation as primary deliverable.
 
-1. Ensure `index.html` loads `https://mcp.figma.com/mcp/html-to-design/capture.js`.
-2. Serve the prototype on localhost or HTTPS.
+1. `index.html` loads `https://mcp.figma.com/mcp/html-to-design/capture.js`.
+2. Serve on localhost or HTTPS.
 3. Open each scene with `?route=<scene-id>#figmacapture=<captureId>&figmaselector=%23app`.
-4. Reuse the same capture ID while polling; do not generate a replacement while pending.
-5. Place captures on a dedicated source-captures page, name them by route, and arrange them for review.
-6. Label any earlier hand-built approximation as outdated.
+4. Reuse the same capture ID while polling; never generate a replacement while pending.
+5. Place captures on a dedicated source-captures page; name by route; arrange for review.
+6. Label any earlier hand-built approximation outdated.
 
-For manual Figma desktop paste, set `figma-key` on `<z-proto>` and use its capture action. The key is the user's personal credential: the user pastes it into the local copy used for the capture; never write it into a committed file or print it, and remove it after the capture.
-
-## Rules
-
-1. No build tool, package install, JSX, or TypeScript is required for the prototype.
-2. Import components only from `htm-ui/<module>.js`; never create a local copied UI catalog.
-3. Use `<${Icon} icon="lucide:..." />`; never add `lucide-react`.
-4. Keep one scene per file and register it in `SCENES`.
-5. Compose the shell with `htm-ui/` primitives (`htm-ui` skill); do not copy `apps/docs` or a local catalog.
-6. Keep mock data local to the scene; do not add a backend.
-7. Give each scene a single, explicit scroll owner.
-8. Use semantic theme tokens rather than raw colors.
-9. Treat interaction validation as part of done.
-10. Capture the running prototype when a Figma handoff is requested.
-11. Do not duplicate official HTM UI examples in this package; read the `htm-ui` skill or the docs.
+Manual Figma desktop paste: set `figma-key` on `<z-proto>`, use capture action. Personal credential: user pastes into local capture copy; never commit/print it; remove after.
 
 ## Checklist
 
-- [ ] `htm-ui` skill located, or user warned and CDN/docs used as fallback
-- [ ] Bootstrap ran (`templates/scripts/bootstrap.sh`) at the correct project root (`<planning-root>/<initiative>/proto/`)
-- [ ] HTM UI importmap points to the verified public origin or an explicit local source
-- [ ] `theme.css` and `ui.css` are linked from the HTM UI CDN
-- [ ] `@theme` block injected from `THEMING.md` (`htm-ui-theme` markers)
-- [ ] No `~/components/ui/` imports or copied primitives remain
-- [ ] Components are imported per file from `htm-ui/`
-- [ ] Every multi-line component is on its own line
-- [ ] Scenes and variants differ meaningfully
-- [ ] Buttons, forms, toggles, menus, and overlays were exercised
+- [ ] `htm-ui` skill located, or user warned + CDN/docs fallback used
+- [ ] Bootstrap ran (`templates/scripts/bootstrap.sh`) at correct root (`<planning-root>/<initiative>/proto/`)
+- [ ] Importmap points to verified public origin or explicit local source
+- [ ] `theme.css` + `ui.css` linked from HTM UI CDN
+- [ ] `@theme` injected from `THEMING.md` (`htm-ui-theme` markers)
+- [ ] No `~/components/ui/` imports or copied primitives
+- [ ] Components imported per file from `htm-ui/`
+- [ ] Every multi-line component on its own line
+- [ ] Scenes/variants differ meaningfully
+- [ ] Buttons, forms, toggles, menus, overlays exercised
 - [ ] Dropdown/popover positioning avoids clipping
-- [ ] Standard control heights remain consistent
+- [ ] Standard control heights consistent
 - [ ] Scroll ownership works at every device preset
 - [ ] `?route=<scene-id>` works for capture
-- [ ] Figma captures, when requested, come from the running prototype
+- [ ] Figma captures (when requested) from the running prototype
 
 ## Chaining
 
-After the prototype is validated:
+After validation:
 
-- UI-heavy initiative → `/agile-epic` (or `/agile-story` for a localized screen). Put the scene IDs under **Prototype refs**.
-- Optional: `/ux-flows new` (or `discover`) using the proto routes as the first catalog, then `/ux-flows run <id>` to walk the served prototype or the running product as its persona.
-- Do not jump to production implementation from an unvalidated prototype unless the user waives the gate.
+- UI-heavy → `/agile-epic` (`/agile-story` if localized); scene IDs under **Prototype refs**.
+- Optional: `/ux-flows new`/`discover` (proto routes = first catalog), then `/ux-flows run <id>` to walk the served prototype or running product as its persona.
+- No production jump from unvalidated prototype unless user waives gate.

@@ -1,20 +1,12 @@
 # Manim (Community Edition) — primary motion engine
 
-Manim CE renders **composed** frames from Python: title cards, kinetic text,
-counters, diagrams and end cards. It is the default for `--type=motion`,
-`promo` and `intro`.
+Manim CE: **composed** Python frames — title cards, kinetic text, counters, diagrams, end cards. Default for `--type=motion`, `promo`, `intro`.
 
-Remotion was dropped on 04/12/2026: its license is free only for companies of up
-to 3 people, and it was the slowest engine in the bench (11 s per 10 s piece vs
-Manim 6.9 s).
-
-For HTML-native pieces (paper-cutout/collage, illustrated explainers, kinetic
-captions), use [HyperFrames](hyperframes.md) instead; Manim remains the default
-for typography, diagrams and data.
+Remotion was dropped on 04/12/2026: its license is free only for companies of up to 3 people, and it was the slowest engine in the bench (11 s per 10 s piece vs Manim 6.9 s). HTML-native pieces → [HyperFrames](hyperframes.md); Manim stays default for typography/diagrams/data.
 
 ## Install (no global tools)
 
-Keep the engine inside the module, not in the global Python:
+Engine inside module, not global Python:
 
 ```bash
 python3.12 -m venv tmp/video/<module>/.venv
@@ -22,14 +14,7 @@ tmp/video/<module>/.venv/bin/pip install manim==0.19.0 "pillow<12"
 tmp/video/<module>/.venv/bin/manim --version
 ```
 
-macOS has no `pycairo` wheel, so the native stack must be present: cairo, pango
-and a working `pkg-config`. When the machine has no `pkg-config`, build
-`pkgconf` inside the module and put its `bin/` first on `PATH`, with a
-`PKG_CONFIG_PATH` that exposes a `cairo.pc` without `Requires.private`. Budget
-about 4 minutes for the first install; later installs only take the pip step.
-
-No LaTeX is used: `Text()`, `MarkupText()` and shapes only. That keeps the
-install small and avoids a TeX dependency on the render host.
+macOS: no `pycairo` wheel — native cairo+pango+working `pkg-config` required. No `pkg-config` → build `pkgconf` in module, its `bin/` first on `PATH`, `PKG_CONFIG_PATH` exposing `cairo.pc` without `Requires.private`. First install ~4 min; later, pip step only. No LaTeX: `Text()`/`MarkupText()`/shapes only (small install, no TeX dep on render host).
 
 ## Render a vertical piece
 
@@ -42,14 +27,10 @@ MOTION_PLAN=plan.json .venv/bin/manim -v WARNING --format mp4 \
   --media_dir media -o motion scene.py Motion
 ```
 
-* `MOTION_PLAN` is the small JSON the scene reads (default `plan.json`).
-* Output: `media/videos/scene/1920p30/motion.mp4`.
-* `--disable_caching` gives the honest, reproducible time; the cache only makes
-  reruns faster.
+* `MOTION_PLAN`: scene's JSON (default `plan.json`). Output: `media/videos/scene/1920p30/motion.mp4`.
+* `--disable_caching`: honest/reproducible time (cache only speeds reruns).
 
-`templates/motion/manim/scene.py` sets the canvas in code (`config.pixel_width`,
-`config.pixel_height`, `config.frame_rate`, `config.frame_width = 9`), so the
-scene is vertical even when the CLI does not pass `--resolution`.
+`scene.py` sets canvas in code (`config.pixel_width/height/frame_rate`, `frame_width = 9`) — vertical even without CLI `--resolution`.
 
 ## Vertical geometry
 
@@ -61,8 +42,7 @@ scene is vertical even when the CLI does not pass `--resolution`.
 | Safe margins | ≈ 90 px (0.75 unit) left/right, 120 px top/bottom |
 | Background | `plan.brand` |
 
-Layout is manual coordinates: there is no flexbox. Center a block with
-`move_to`, stack lines with `next_to`, and check the frame edges with `PX`.
+Manual coords, no flexbox: `move_to` centers, `next_to` stacks, `PX` checks edges.
 
 ## Brand palette and fonts
 
@@ -83,33 +63,23 @@ The scene takes every visual value from the plan:
 }
 ```
 
-`fontFile` is a path to a `.ttf`/`.otf`; when set, the scene registers it with
-`manimpango.register_font()` before creating text. Leave it empty to use an
-installed family. Bundle an OFL font next to the module when the deliverable
-must render the same on another machine.
+`fontFile`: `.ttf`/`.otf` path; scene registers via `manimpango.register_font()` before text. Empty → installed family. Bundle OFL font beside module if render must match on another machine.
 
-Simple logos can be redrawn with `RoundedRectangle`/`Circle`/`Line`: Manim's
-SVG loader ignores `<mask>`, so a masked SVG loses its cut-outs. A PNG logo is
-also fine via `ImageMobject`, but it is not a `VMobject`: group it with the text
-in a `Group`, never a `VGroup` (which raises `TypeError`), and fade the image in
-with `FadeIn` because `Group.set_opacity` does not reach a raster member.
+Redraw simple logos (`RoundedRectangle`/`Circle`/`Line`): Manim SVG loader ignores `<mask>` (masked SVG loses cut-outs). PNG via `ImageMobject` OK but not a `VMobject`: group with text in `Group`, never `VGroup` (`TypeError`); fade image with `FadeIn` (`Group.set_opacity` misses raster members).
 
 ## Timing the scene to the voice
 
 1. Generate the voice with `/create-audio` (one identity, one take).
 2. Measure each cue: `ffprobe -v error -show_entries format=duration -of csv=p=0 vo/<id>.wav`.
-3. Set `hold` per section in the plan to the measured duration plus a 0.3–0.5 s
-   breath. A section never runs shorter than its voice.
-4. Render the silent MP4, then mux the track — never stretch or speed the
-   picture to fit:
+3. Plan `hold` = measured duration + 0.3–0.5 s breath; never shorter than voice.
+4. Silent MP4, then mux — never stretch/speed picture to fit:
 
 ```bash
 ffmpeg -nostdin -y -i media/videos/scene/1920p30/motion.mp4 -i vo/take.wav \
   -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest out.mp4
 ```
 
-If the voice must start later, delay it with
-`-af "adelay=300|300,apad=whole_dur=<seconds>"` and cut with `-t`.
+Delayed voice: `-af "adelay=300|300,apad=whole_dur=<seconds>"`, cut `-t`.
 
 ## The template
 
@@ -125,16 +95,11 @@ scene. The scene never renders audio; mux it afterwards.
 
 ## Measured speed and license
 
-SKE-780 bench, Apple M2 Max, 10 s 1080×1920 30 fps piece: **6.86 s** warm
-uncached (43.7 fps), the fastest of the three. License: **MIT**, commercial use
-allowed. Manim was slower to install than the others; the render is fast and
-deterministic.
+SKE-780, M2 Max, 10 s 1080×1920 30 fps: **6.86 s** warm uncached (43.7 fps), fastest of three. **MIT**, commercial OK. Slower install; fast deterministic render.
 
 ## Gotchas
 
-* Pin Pillow below 12 with Manim 0.19.0: Pillow 13 breaks `ImageMobject` with
-  `ValueError: Invalid mode for data type` from `Image.fromarray` (the raster
-  logo path), while the same venv renders it with `pillow==11.3.0`.
+* Pin Pillow <12 (Manim 0.19.0): Pillow 13 breaks `ImageMobject` (`ValueError: Invalid mode for data type` from `Image.fromarray`, raster-logo path); `pillow==11.3.0` renders.
 * `Text()` is not LaTeX: no `$...$`; use `MarkupText` for inline styling.
 * Counters need `ValueTracker` + `always_redraw`, not a per-frame rebuild.
 * `config` is module-level state: set it before the first `Scene`.
