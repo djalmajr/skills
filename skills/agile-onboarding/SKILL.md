@@ -60,7 +60,7 @@ Objectives: operational model (Light Scrum + AI pair) in context; artifact flow 
 3. Decision tree: when to use task vs epic; scope assessment (small to large).
 4. Available skills and how to invoke each (path-prefixed):
 
-   `/agile-intake` problems · `/agile-roadmap` direction · `/agile-epic` decompose initiatives · `/agile-story` execution plans · `/agile-refinement` validate/review code · `/agile-status` progress (checkpoint/consolidation/closure) · `/agile-sprint` planning · `/agile-review` review/metrics/demo · `/agile-retro` retrospective · `/agile-proto` browser prototypes (UI via `htm-ui`) · `/agile-design` design-tool screens/flows · `/agile-router` which skill
+   `/agile-intake` capture problems · `/agile-roadmap` strategic direction · `/agile-epic` decompose and structure initiatives · `/agile-story` execution plans · `/agile-refinement` validate artifacts and review code · `/agile-status` track progress (checkpoint, consolidation, closure) · `/agile-sprint` sprint planning · `/agile-review` sprint review, metrics, and demo · `/agile-retro` retrospective · `/agile-proto` static browser prototypes (UI via the `htm-ui` skill) · `/agile-design` screens, states, and flows in any design tool · `/agile-router` guidance on which skill to use
 
 ### Day 2 — Practical: intake and planning (create an intake and a simple plan with AI support)
 
