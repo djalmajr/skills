@@ -1,6 +1,6 @@
 # <Task title>
 
-**Origin:** `planning/<initiative>/epics/NN-<epic>/00-overview.md` or standalone description
+**Origin:** `<planning-root>/<initiative>/epics/NN-<epic>/00-overview.md` or standalone description
 
 ## Context
 - Current problem:
@@ -91,16 +91,17 @@ or equivalent). Without one, list the project's lint, typecheck, and test
 commands and suggest creating the contract with /agile-tdd.
 Keep only the rows that apply to this change; mark others N/A with the reason.
 At closure every item gets a verdict: PASS · FAIL · NOT RUN (why) · BLOCKED (what is missing) · N/A (why).
+A PASS names its evidence kind: real · simulated · fixture · manual.
 -->
 
-| Item | Command / check | Verdict |
-|---|---|---|
-| <item from VALIDATION.md, e.g. lint> | `<project command>` | |
-| <item from VALIDATION.md, e.g. tests this change touches> | `<project command>` | |
-| Acceptance criteria proofs | see table above | |
-| Real user path on existing state | what was exercised | |
-| Manual checks (visual, device) | viewports / devices | |
-| Independent review | verdict on final code | |
+| Item | Command / check | Verdict | Evidence kind |
+|---|---|---|---|
+| <item from VALIDATION.md, e.g. lint> | `<project command>` | | |
+| <item from VALIDATION.md, e.g. tests this change touches> | `<project command>` | | |
+| Acceptance criteria proofs | see table above | | |
+| Real user path on existing state | what was exercised | | |
+| Manual checks (visual, device) | viewports / devices | | |
+| Independent review | verdict on final code | | |
 
 - [ ] Red-Green-Refactor evidence recorded when applicable
 - [ ] Findings outside this story's scope recorded as new backlog items
@@ -109,4 +110,4 @@ At closure every item gets a verdict: PASS · FAIL · NOT RUN (why) · BLOCKED (
 ## Recommended next step
 - After implementation: `/agile-status` (closure mode) to close the delivery
 
-<!-- Save to: .agents/plans/<name>.md or planning/<initiative>/epics/NN-<epic>/NN-story-name.md -->
+<!-- Save to: <planning-root>/<name>.md or <planning-root>/<initiative>/epics/NN-<epic>/NN-story-name.md -->

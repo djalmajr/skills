@@ -56,7 +56,9 @@ The same review artifact then organizes deliveries by business value:
 - "Can we prioritize customer migration in Sprint 24?"
 - "The idempotency addition is a nice touch -- good judgment call"
 
-Save to: `planning/sprints/sprint-23-review.md`
+Save to: `<planning-root>/sprints/sprint-23-review.md`
+
+Paths here use `<planning-root>` for the resolved planning root — `planning/` (versioned) or `.agents/plans/` (local), per the planning root rule in `docs/conventions.md`.
 
 #### 3. Retrospective
 
@@ -82,7 +84,7 @@ Save to: `planning/sprints/sprint-23-review.md`
 1. Add "external dependency check" to DoR -- Owner: tech lead -- Deadline: before Sprint 24 planning
 2. Map external dependencies at sprint planning and flag as risks -- Owner: scrum master -- Deadline: Sprint 24 planning
 
-Save to: `planning/retros/retro-sprint-23.md`
+Save to: `<planning-root>/retros/retro-sprint-23.md`
 
 ---
 
@@ -119,7 +121,7 @@ The skill reads the epic (5 stories, 1-3 completed), retro actions, and backlog.
 
 **Order:** DoR update first (quick win), then migration start.
 
-Save to: `planning/sprints/sprint-24-planning.md`
+Save to: `<planning-root>/sprints/sprint-24-planning.md`
 
 ---
 

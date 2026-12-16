@@ -9,26 +9,23 @@ metadata:
 
 # Router
 
-Use this skill to decide which agile skill is appropriate and get directed to the correct one.
+Decide which agile skill fits; direct the user there. Slash $ARGUMENTS: filled → context for choosing; empty → ask what they need.
 
-Initial context received via slash: $ARGUMENTS
+## Language
 
-If `$ARGUMENTS` is filled, use as context to determine the right skill.
-If empty, ask the user what they need help with.
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are.
 
 ## Prompting
 
-Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below.
+Per `CLAUDE.md`/`AGENTS.md` "Skill Prompting Conventions": structured-question tool (`AskUserQuestion` Claude Code · `ask_user_question` Codex · `question` OpenCode) below.
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
 | Suggested skill when ambiguous | Routes the work | list the 2–4 candidates with the recommendation flagged |
 
-Free-form prompts (no structured tool):
+Free-form prompt (no structured tool): problem description (so the router can decide).
 
-- Problem description (so the router can decide)
-
-No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, pick the highest-confidence recommendation and proceed; surface the decision and reasoning rather than asking.
+No-pause mode (clarification disabled / delegated non-interactive): pick highest-confidence recommendation, surface decision + reasoning, proceed.
 
 ## Improving this skill
 
@@ -40,30 +37,30 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ## Scope
 
-This skill knows only the `agile-*` skills. Requests outside them (UX walkthroughs, production UI, media, memory) are out of scope: say so and let the agent pick from its own skill list.
+Only `agile-*`. Outside (UX walkthroughs, production UI, media, memory): say so; agent picks from its own list. **Resolve prototype/test/onboarding first**, then planning/ceremony/tracking — pick by trigger:
 
-**Resolve prototype / test / onboarding first**, then fall through to planning:
+| Skill | Use when |
+|---|---|
+| `/agile-proto` | Clickable browser prototype; validate screen/mockup/flow pre-build, no backend |
+| `/agile-design` | Screens and states in a design tool (Paper, Figma, Pen.dev, Penpot…) |
+| `/agile-tdd` | TDD, coverage, red-green, test enforcement |
+| `/agile-onboarding` | Someone new needs to learn the flow |
+| `/agile-intake` | Problem/new request not yet clear — capture vague problems; also suggest before routing when the problem isn't clear |
+| `/agile-roadmap` | Multi-phase trajectory with dependencies, any duration (see *Roadmap vs epic*) |
+| `/agile-epic` | Structure initiative, decompose into stories; medium work needing richer criteria (or `/agile-story` direct if single vertical delivery) |
+| `/agile-story` | Execution plan for a single story or localized standalone change |
+| `/agile-refinement` | Validate artifacts, review code; unclear backlog → here, or decompose via `/agile-epic` |
+| `/agile-sprint` | Starting a sprint (sprint planning) |
+| `/agile-review` | Sprint ended: demo + sprint review incl. metrics (section of review artifact) |
+| `/agile-retro` | Retrospective with improvement actions |
+| `/agile-status` | Report progress: checkpoint (quick daily) · consolidation (period/milestone) · closure (delivery finished) |
+| `/agile-reconcile` | Beyond-plan work, added value, cardless items (planned vs done, card map); sprint-end: before review; release range: before `/agile-release` |
+| `/agile-release` | Client-facing release record of a (tagged) version |
+| `/agile-router` | This skill — guidance on which skill to use |
 
-| Area | Question | Skills |
-|---|---|---|
-| Prototype | Need to validate a screen, mockup, or flow before building? | `/agile-proto`, `/agile-design` |
-| Test | Need TDD, coverage, or red-green? | `/agile-tdd` |
-| Onboarding | Someone new needs to learn the flow? | `/agile-onboarding` |
-| What to create | What planning artifact fits this work? | `/agile-intake`, `/agile-roadmap`, `/agile-epic`, `/agile-story` |
-| What ceremony to run | Where are we in the sprint cycle? | `/agile-sprint`, `/agile-review`, `/agile-retro` |
-| What to track | How should I report progress? | `/agile-status` (checkpoint, consolidation, closure) |
+Sequences: sprint ended → `/agile-reconcile` → `/agile-review` → `/agile-retro`. Tagged version, client release record → `/agile-reconcile` (range) → `/agile-release`.
 
-## Decision tree
-
-### First: prototype, test, or onboarding?
-
-- **Clickable browser prototype / validate a flow without a backend** → `/agile-proto`
-- **Screens and states in a design tool (Paper, Figma, Pen.dev, Penpot…)** → `/agile-design`
-- **TDD, coverage, red-green, test enforcement** → `/agile-tdd`
-- **New team member learning the flow** → `/agile-onboarding`
-- **Otherwise** → planning, ceremony, or tracking below
-
-### Planning: What artifact do I need?
+## Planning decision tree
 
 ```mermaid
 flowchart TD
@@ -81,26 +78,9 @@ flowchart TD
     H -- Small/clear --> F
 ```
 
-> **Note on `/agile-roadmap`:** Roadmap is NOT defined by time horizon (e.g., "3-12 months"). It is defined by **trajectory complexity**. Even a 4-week initiative benefits from a roadmap if it has multiple sequenced phases with dependencies between them.
-
-> **Note on `/agile-epic`:** Handles both the epic overview and story decomposition. `/agile-story` is for a single story or a localized standalone change. Medium work that needs richer acceptance criteria goes through `/agile-epic` for structure, or directly to `/agile-story` if it's a single vertical delivery.
-
-### Ceremonies: Where am I in the cycle?
-
-- **Starting a sprint?** → `/agile-sprint`
-- **Sprint just ended?** → `/agile-review` (demo deliveries) then `/agile-retro` (reflect on process)
-- **Backlog items unclear?** → `/agile-epic` (decompose) or run `/agile-refinement` (validate)
-- **Need metrics?** → `/agile-review` (metrics are a section of the review artifact)
-
-### Tracking: How do I report progress?
-
-- **Quick daily checkpoint?** → `/agile-status` (checkpoint mode)
-- **Period or milestone consolidation?** → `/agile-status` (consolidation mode)
-- **Delivery finished?** → `/agile-status` (closure mode)
-
 ## Light sizing
 
-> **Internal reference for AI agent — not exposed to users.** Use plain language when communicating the recommendation.
+> Agent-internal — never shown to users; plain language only, no size codes.
 
 | Size | Description | Artifact | Skill |
 |---|---|---|---|
@@ -110,57 +90,19 @@ flowchart TD
 | Large | Multiple coordinated stories, needs decomposition | Epic | `/agile-epic` |
 | Extra large | Multi-story initiative, coordination needed | Epic | `/agile-epic` |
 
-## When to use roadmap vs epic
+## Roadmap vs epic
 
-Sizing alone is not enough to decide between roadmap and epic. Use this checklist:
+Criterion: **trajectory complexity**, not duration/sizing (4-week 5-phase hard-ordered work also fits; anti-pattern: roadmap = long-term plan). **`/agile-roadmap` when 2+ apply** (any duration): sequencing multiple initiatives (not all parallelizable); today's decisions constrain future ones (local optimization → tech debt); stakeholders need whole journey pre-approval; external dependencies (teams/vendors/deadlines); complexity > one epic.
 
-**Use `/agile-roadmap` when 2+ apply** (regardless of duration):
-- Multiple initiatives need sequencing (can't all run in parallel)
-- Decisions today affect future decisions (local optimization can become tech debt)
-- Stakeholders need to see the whole journey before approving individual steps
-- External dependencies (other teams, vendors, deadlines)
-- Total complexity exceeds what fits in a single epic
-
-**Use `/agile-epic` when**:
-- Single coordinated initiative with clear scope
-- Can be broken into stories without needing a parent plan
-- Fits on one delivery wave (no distinct phases with different goals)
-
-> **Anti-pattern:** Assume roadmap = "long-term strategic plan". A 4-week work with 5 phases and hard ordering also benefits from a roadmap. The criterion is **trajectory complexity**, not duration.
+**`/agile-epic` when**: single scoped initiative; decomposes without parent plan; one delivery wave (no distinct-goal phases). Epic = overview + decomposition; `/agile-story` = single/localized.
 
 ## Process
 
-1. Listen to the user's context.
-2. Determine which area applies: prototype/test/onboarding, planning, ceremony, or tracking. Outside these, say the router does not cover it.
-3. Apply the decision tree for that area.
-4. Recommend the specific skill with a brief explanation.
-5. Confirm with the user before they proceed.
+1. Listen. 2. Area: prototype/test/onboarding, planning, ceremony, tracking — outside: say uncovered. 3. Apply that area's tree. 4. Recommend skill + brief plain-language reason. 5. Confirm before proceeding.
 
 ## Rules
 
-- This is a router skill — it evaluates and directs, but does not produce artifacts.
-- If the problem isn't clear, suggest `/agile-intake` before routing.
-- Use plain language when explaining the recommendation. Do not reference size codes.
-- Always confirm the recommendation with the user.
-
-## Available skills
-
-| Skill | Purpose |
-|---|---|
-| `/agile-intake` | Capture vague problems |
-| `/agile-roadmap` | Map multi-phase trajectories with dependencies (any duration) |
-| `/agile-epic` | Structure initiatives, decompose into stories |
-| `/agile-story` | Execution plan for localized changes |
-| `/agile-refinement` | Validate planning artifacts and review code |
-| `/agile-status` | Track progress (checkpoint, consolidation, closure) |
-| `/agile-sprint` | Sprint planning ceremony |
-| `/agile-review` | Sprint review, metrics, and demo |
-| `/agile-retro` | Retrospective with improvement actions |
-| `/agile-tdd` | TDD coaching and optional enforcement |
-| `/agile-proto` | Static browser prototype process |
-| `/agile-design` | Screens, states, and flows in any design tool |
-| `/agile-onboarding` | New team member onboarding |
-| `/agile-router` | This skill — guidance on which skill to use |
+- Evaluates/directs only, no artifacts; always confirm. Unclear problem → `/agile-intake` first.
 
 ## Relationship with the flow
 
@@ -175,4 +117,4 @@ flowchart LR
     G --> H["/agile-retro"]
 ```
 
-This skill is a router. It evaluates and directs, but does not produce the final artifact. For specific work, use the recommended skill directly.
+Recommended skill produces the artifact — use it directly.

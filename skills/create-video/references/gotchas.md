@@ -24,15 +24,7 @@ Voice pitfalls live in `/create-audio`. This page is picture + mux only.
 
 ## Chrome code-sign clones
 
-Branded Google Chrome (`channel: "chrome"` or the app-bundle executable) clones
-its own app on every launch. A normal exit removes the clone; a killed or
-crashed Chrome leaves it under
-`/private/var/folders/<xx>/<id>/X/com.google.Chrome.code_sign_clone`, and macOS
-cleans that X folder only at boot. A smoke run on 04/12/2026 left 99 of them.
-
-Pass `MacAppCodeSignClone` in `--disable-features` on every automated launch.
-Chromium and other platforms ignore the unknown feature, so the flag is
-unconditional.
+Branded Chrome (`channel: "chrome"`/app-bundle executable) clones itself per launch. Normal exit removes clone; killed/crashed leaves it at `/private/var/folders/<xx>/<id>/X/com.google.Chrome.code_sign_clone` (macOS clears that X folder only at boot; smoke on 04/12/2026 left 99). Pass `MacAppCodeSignClone` in `--disable-features` on **every** automated launch — Chromium/other platforms ignore unknown feature, so unconditional.
 
 Playwright:
 
@@ -49,30 +41,15 @@ Direct spawn (headless screenshot, probe):
 spawnSync(chrome, ["--headless", "--disable-features=MacAppCodeSignClone", ...])
 ```
 
-Merge rule: if the launch already passes `--disable-features=Foo`, append the
-name to **that** argument (`--disable-features=Foo,MacAppCodeSignClone`); two
-`--disable-features` arguments do not combine. `templates/record.mjs` uses a
-constant; the narrated recorder's `mergeChromeArgs()` does the merge so a
-scenario can add its own features.
+Merge: existing `--disable-features=Foo` → append to **that** arg (`--disable-features=Foo,MacAppCodeSignClone`); two such args do not combine. `templates/record.mjs`: constant; narrated recorder `mergeChromeArgs()` merges so scenarios add features.
 
-Cleanup: reboot (the X folder is cleared then), or delete only clones that are
-not in use after `lsof` shows no Chrome holding them. Never delete a clone while
-a browser runs, and never clean up automatically from the smoke.
+Cleanup: reboot (clears X folder), or delete only unused clones after `lsof` shows no Chrome holding them. Never delete while browser runs; smoke never auto-cleans.
 
-`scripts/smoke.mjs` scans every create-video `.mjs`/`.js`/`.ts` file that calls
-`chromium.launch` or `spawnSync(CHROME, …)` and fails when a launcher lacks the
-flag; it runs on every `npm run test:create-video`.
+`scripts/smoke.mjs` scans every create-video `.mjs`/`.js`/`.ts` calling `chromium.launch`/`spawnSync(CHROME, …)`, fails launchers lacking flag; runs on every `npm run test:create-video`.
 
 ## Iterating on the smoke
 
-`SMOKE_ONLY=<name>[,<name>…]` runs only the named checks plus the cheap static
-checks (`package`, `chrome`, `privacy`, `syntax`, `nostdin`). Names are the
-short labels in the `ok`/`FAIL` lines: `assemble`, `preset`, `preset-render`,
-`teaser`/`teaser-render`, `screen-life`, `screen-life-render`,
-`screen-life-offset`, `screen-life-clip`, `motion`, `record`. A filtered run
-prints `SMOKE_ONLY: … — partial run, not a gate`; an unknown name exits 2 with
-the list of valid names. Iterate with the filter, then run the full smoke once
-before delivering:
+`SMOKE_ONLY=<name>[,<name>…]`: only named checks + cheap statics (`package`, `chrome`, `privacy`, `syntax`, `nostdin`). Names = `ok`/`FAIL` labels: `assemble`, `preset`, `preset-render`, `teaser`/`teaser-render`, `screen-life`, `screen-life-render`, `screen-life-offset`, `screen-life-clip`, `motion`, `record`. Filtered run prints `SMOKE_ONLY: … — partial run, not a gate`; unknown name exits 2 listing valid names. Iterate filtered, full smoke once before delivering:
 
 ```bash
 SMOKE_ONLY=screen-life-offset node skills/create-video/scripts/smoke.mjs

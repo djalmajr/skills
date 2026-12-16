@@ -20,6 +20,45 @@ npm install --save-dev e2e @e2e-dev/web ai @ai-sdk/openai-compatible
 
 Reference install versions: `e2e@0.26.1`, `@e2e-dev/web@0.17.2`, `ai@7.1.1`, `@ai-sdk/openai-compatible@3.0.100`. The CLI checks the Node version itself: `^22.22.3 || >=24.8.0`.
 
+## Install the e2e skill and MCP, and configure targets
+
+Whenever the project uses the e2e CLI, install and check the official `e2e` skill and the `e2e mcp` server for the harness in use, and configure the targets that apply (see [Targets](#targets)). The runner packages above are the project's test dependencies; the skill and the MCP server are the coding agent's setup, and neither replaces the other.
+
+### The official `e2e` skill
+
+The skill lives in the `e2e-inc/e2e` repository, which also carries `create-verification-skill`. Install the `e2e` skill with the `skills` CLI:
+
+- Per project: `npx skills add e2e-inc/e2e -s e2e` writes `.agents/skills/e2e/`, with a link at `.claude/skills/e2e/`.
+- Per user: add `-g` (`npx skills add e2e-inc/e2e -s e2e -g`) to write the `.agents/skills/e2e` directory in the home directory, read by Codex, OpenCode and Pi, with a link for Claude Code. To choose harnesses, pass `-a claude-code codex opencode pi`.
+
+`npx e2e init` also installs the skill and the MCP server, and it is the recommended path even in a project that already has a config: an existing config and test files stay as they are, no example test is written beside an existing config, and an existing project gets only what is missing — the skill, the MCP registration, the missing dependencies and scripts, the missing `.gitignore` entries, and the missing `AGENTS.md`/`CLAUDE.md` line. In a configured project, run it with `--yes` or choose the MCP registration files with `--mcp <files>`. Update with `npx skills update` or `e2e upgrade`; `npx e2e guide [topic]` prints the skill.
+
+### The `e2e` MCP server
+
+The server command is `npx e2e mcp` in a project. It serves the current directory and needs no model. Its tools are `open_session`, `tools`, `call` and `close_session`. For a user (global) registration, which must also work outside a project with e2e installed, use `npx -y e2e mcp` instead: `npx` uses the project's local `e2e` when one exists and downloads the current version when none does. Use the pinned `npx -y e2e@<version> mcp` form only to lock a specific version. Register it for the harness in use:
+
+- **Claude Code, global:** `claude mcp add -s user e2e -- npx -y e2e mcp`.
+- **Claude Code, per project:** a `.mcp.json` in the project root whose `mcpServers` holds `"e2e": { "command": "npx", "args": ["e2e", "mcp"] }`.
+- **Codex:** a `[mcp_servers.e2e]` table in the `.codex/config.toml` file in the home directory, with `command = "npx"` and `args = ["-y", "e2e", "mcp"]`.
+- **OpenCode:** an entry under the `mcp` key in the project's `opencode.json`: `{"mcp": {"e2e": {"type": "local", "command": ["npx", "e2e", "mcp"]}}}`.
+- **Pi:** `mcpServers.e2e` in the `.pi/agent/mcp.json` file in the home directory, with `command: "npx"` and `args: ["-y", "e2e", "mcp"]`.
+
+Check the registration with the harness's own listing — `claude mcp get e2e`, `codex mcp list` or `opencode mcp list` — and confirm the `e2e` server shows as connected; for Pi, confirm the `mcpServers.e2e` entry is present in that `.pi/agent/mcp.json` file.
+
+Node trap: the CLI requires Node 22.22.3 or newer on the 22 line, or 24.8.0 or newer; 24.3.0 is refused. With a version manager (asdf, mise), the MCP server may start under the default Node and fail that check, so point its command at an accepted Node instead — for example the absolute path of that version's `npx`, with the version manager's version variable in the server's `env`.
+
+### Targets
+
+Configure each target that applies to the project; a target that does not apply stays recorded with its reason, so a later run does not silently assume the default covers it. Install the package each non-web target uses, beside the runner in [Install](#install).
+
+- **web** — the default (`@e2e-dev/web`).
+- **API HTTP** — uses the `request` fixture; an API-only target omits `engine`.
+- **mobile** — `@e2e-dev/mobile`, with `engine: mobile({ platform: 'ios' | 'android' })`; it needs Xcode (iOS) or the Android SDK (Android), and `npx e2e doctor` diagnoses that setup.
+- **desktop macOS** — `@e2e-dev/desktop` (experimental: pin the exact version, without `^`), on macOS 13 or later, with the Accessibility and Screen Recording permissions granted.
+- **Electron** — `@e2e-dev/electron`.
+
+After the skill, the MCP server and the targets are in place, run the checks in [Verify the setup](#verify-the-setup) and confirm the MCP server is connected before the first run against each target.
+
 ## Model
 
 There is no default model. Agent steps use the model set in the selected config (`e2e/docs/models.mdx:11`). For its model section, `e2e init` scaffolds the Vercel AI Gateway flavor, `gateway('openai/gpt-6-luna-fast')` (`e2e/docs/quickstart.mdx:85-88`), and the `--yes` defaults pick `vercel` (`e2e/dist/cli/index.js:468`). It does not discover a self-hosted or OpenAI-compatible endpoint.
@@ -156,6 +195,14 @@ Suggested `context`:
 
 Why `context` matters: the planner is an `agent.extract` call, and the extract system prompt asks for structured data extraction. A model read that as "there is nothing to extract here" and answered `found: false`; one failure is covered by a built-in charter, and two in a row end the exploration as `aborted` (`e2e/dist/explore/body.js:79-105`). Naming the planning request in `context` was part of what fixed that run. That fix was not isolated from a reasoning-setting change, so treat `context` as an observed mitigation, not as a proven single cause. The same field also has to carry the operator policy: the runner's exploration rules encourage submissions and sign-ins (`e2e/dist/explore/executor.js:17-25`), and `system` does not reach the planner call.
 
+### The planner envelope adapter
+
+The `context` line is a mitigation, not a guarantee. The extract call constrains the answer to the envelope `{ "found", "value", "missing" }` (`@e2e-dev/core/dist/agent/protocol.js`, `extractSchema`), whose rules let a model answer `found: false` when the data is not on screen, and the planning request ends with "Respond with every field present: {"decision": "step", ...}", a top-level shape. A model can reason the right plan and still answer `{"found": false, "value": null, "missing": null}` under a strict schema, which breaks the envelope's own rule that `missing` names what is absent (upstream: e2e-inc/e2e#3195). The run looks like one that stopped early with nothing captured: the report ends with `ended: aborted` and the planner entries fail with `ASSERTION_INCONCLUSIVE` ("nothing to extract").
+
+Both templates wrap the model with [`planner-envelope.mjs`](../templates/planner-envelope.mjs). For the planner's calls only (an extract whose user message carries the instruction block that starts with "Plan the next step of an exploratory test run" or "Finish an exploratory test run", and whose value is the plan object), it asks the model for the plan object itself, the non-null branch of `value`, and wraps the answer back into `{ "found": true, "value": <plan>, "missing": null }` before the runner validates it. Every other call passes through unchanged, including any other `agent.extract` when the config is shared with the regression suite; the phrase in `context` does not trigger it, because only the user message is matched. The adapter and the `context` line work together: the adapter removes the conflict in the grammar, and the line still reaches the planner if a project drops the adapter. Keep the adapter outermost when another adapter wraps the model (the Go template wraps `withGoChatSettings`), so the inner adapter sees the plan schema. `E2E_PLANNER_ENVELOPE=off` turns it off without editing the config, for an A/B or to rule it out.
+
+To diagnose an aborted run, read the planner entries in `report.json` (`api: "agent.extract"` with a label that starts with "Plan the next step" or, for the closing assessment, "Finish an exploratory test run"): their `status` and `error.code`, and, with `--ai-trace`, the raw answer of each call in `ai-trace.json`.
+
 ### Evidence rule
 
 Append these two paragraphs, separated by a space, to both `system` and `context` after the operator policy. Without them the model tends to report numbers, titles and links that are not on the screen, and to present transient visual states as defects.
@@ -176,12 +223,13 @@ A finding is a hypothesis until it is reproduced deterministically. Reproduce it
 
 ### Reproducing a finding
 
-Write each reproduction as a deterministic test that asserts the **correct** behavior, so it is red while the defect is present and green once it is fixed. A red reproduction is the proof for the card, and the same test becomes the card's regression test after the fix.
+Write each reproduction as a deterministic test that asserts the **correct** behavior, so it is red while the defect is present and green once it is fixed. A red reproduction is the proof for the finding, and the same test becomes the card's regression test after the fix.
 
 - **Own data.** Each test creates the records it needs with a unique suffix (a timestamp or a random token in the name) and reads the period it checks (month, date) from the screen or the clock. It never depends on seed values or on the state an exploration left behind, so it can run again.
 - **Contradiction between two screens.** Read the value on each screen and assert that they agree; put both values in the assertion message. One capture cannot show both sides, so the message is the evidence.
 - **Title.** Keep the regression convention `<flow-id>: <criterion>` and add the finding reference at the end, for example `<flow-id>: <criterion> [finding <n>]`. The catalog audit still matches the test by the flow `id`, and the card can name the finding.
 - **No model.** The reproduction uses locators and assertions only, one worker and no retries, so a red result is the defect and not variance.
+- **Order or timing.** When the defect only shows with a particular arrival order (a cancel while a request is in flight, an older response replacing a newer one, a push event crossing a response), a native-runner test passes or fails with timing. Reproduce it with Tear, as described in [the Tear reference](tear-races.md); the replay token stays pinned in the test, not in the card.
 
 ## Flow-anchored exploration
 
@@ -215,7 +263,7 @@ Pass `--session <persona>` with the session the flow's setup test saved under th
 ### Outputs, in this order
 
 1. **Flow refinement.** A step, state, error or variation that the run observed and confirmed goes into the flow file: a step's wording, a missing intermediate screen, an error the flow did not name, a variation the flow should carry. A divergence between the script and the screen is either a correction of the flow (the script was wrong) or a defect (the screen is wrong); decide from the evidence and the persona's goal, and record it. Refining the flow is the default result of any run, even when no defect appears.
-2. **Card.** A confirmed bug or incoherence becomes one card: the flow `id`, a capture in the state the finding describes (theme, viewport), the steps that reproduce it and the expected result from the flow. A finding without a capture in the state it names stays a hypothesis and becomes no card until that capture exists ([Known false positives and traps](#known-false-positives-and-traps)). Reproduce the finding deterministically first.
+2. **Card draft.** A confirmed bug or incoherence becomes one card draft, kept in the project's findings; the developer decides whether it is published to the tracker, and nothing is published automatically. The draft carries: the flow `id`, a capture in the state the finding describes (theme, viewport), the steps that reproduce it and the expected result from the flow. A finding without a capture in the state it names stays a hypothesis and becomes no card until that capture exists ([Known false positives and traps](#known-false-positives-and-traps)). Reproduce the finding deterministically first.
 3. **Regression test.** Each corrected card gets one deterministic test in the project's regression runner (`ux.regression`), with a title that starts with the flow `id` and a negative control that fails while the defect is present. Update the coverage map that records which flows have a regression test in the same PR, so the flow, the card and the test point at each other.
 
 ### Area sweep

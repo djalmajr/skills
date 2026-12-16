@@ -64,6 +64,19 @@ const duration = Number(args.duration ?? process.env.DURATION ?? plan.stage?.dur
 const stillPath = args.still ? resolve(String(args.still)) : ""
 const stillAt = Number(args.at ?? 0)
 
+// The id names the frame directory that is deleted and recreated under OUT, and
+// the still is written where the caller says: keep both inside known roots.
+if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(id) || id.includes("..")) {
+  throw new Error("--id must be letters, digits, dot, dash or underscore: " + id)
+}
+const insideCwd = (file) => {
+  const rel = relative(process.cwd(), file)
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)
+}
+if (stillPath && !insideCwd(stillPath)) {
+  throw new Error("--still must be a path inside the current directory: " + stillPath)
+}
+
 if (!plan.stage) throw new Error(planPath + " has no stage object")
 if (!stillPath && (!Number.isFinite(duration) || duration <= 0)) {
   throw new Error("set plan.stage.duration or --duration to the take length in seconds")

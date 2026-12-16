@@ -13,6 +13,7 @@
 - **Planned:** (from sprint planning)
 - **Delivered:** (actual result)
 - **Deviations:** (if any)
+- **Blocks accepted by the owner:** (layer, what stays unproven; or none)
 - **Demo:** (how to demonstrate)
 
 ## Items not delivered
@@ -67,4 +68,4 @@
 ## Recommended next step
 - `/agile-retro` to capture sprint learnings
 
-<!-- Save to: planning/sprints/sprint-review-YYYY-MM-DD.md -->
+<!-- Save to: <planning-root>/sprints/sprint-review-YYYY-MM-DD.md -->

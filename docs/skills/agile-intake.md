@@ -2,6 +2,8 @@
 
 Transforms vague problems, initial ideas, or unstructured requests into clear intake documents that define the problem, constraints, and the next step in the flow. It's the entry point of the agile pipeline -- before anything gets planned or estimated, it needs to be captured.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - Someone brings an idea, need, or problem without defined scope
@@ -39,7 +41,7 @@ Product asks "we need SSO for enterprise customers" with no further details:
    - What constraints are known? -- "Must support SAML 2.0 and OIDC. No custom auth protocols."
 3. The skill structures the intake: context (problem: losing enterprise deals; objective: SSO integration; value signal: unblock 3 deals worth $200K), initial scope (SAML + OIDC only, no social login), open questions (which IdPs? audit requirements? migration path for existing users?).
 4. The skill recommends: "This is a large, strategic problem -> `/agile-roadmap` to plan the quarters, then `/agile-epic` to decompose it."
-5. Save to: `planning/sso-enterprise/intake.md`
+5. Save to: `<planning-root>/sso-enterprise/intake.md`
 6. You confirm and the skill offers: "Do you want me to run `/agile-roadmap` for this initiative?"
 
 ### Example 2: Bug report that turns out to be a larger issue
@@ -51,7 +53,7 @@ A dev reports "the export feature is slow and sometimes times out":
 3. You provide: "Export times out for datasets > 50K rows. Affects all pro-tier users. Needs fix before Q2 demo."
 4. The skill structures: context (problem: export timeout on large datasets; objective: reliable export under 30s for any size; constraints: must work for existing data), open questions (are we optimizing or rewriting? what's the current architecture?).
 5. The skill recommends: "This is a medium-sized problem with reasonable scope -> `/agile-epic` to structure it."
-6. Save to: `planning/export-perf/intake.md`
+6. Save to: `<planning-root>/export-perf/intake.md`
 
 ### Example 3: Quick intake for a small improvement
 

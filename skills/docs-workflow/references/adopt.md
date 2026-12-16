@@ -1,82 +1,69 @@
 # Adopt mode: auditing documentation that already exists
 
-The existing documentation is the subject of the audit, not the plan. Audit
-first, deliver the report and the slice plan, and move files only after the
-requester confirms (SKILL.md, Prompting). A run that cannot pause delivers the
-plan and stops.
+Existing docs are the audit's subject, not the plan. Audit first, deliver
+report + slice plan, move files only after the requester confirms (SKILL.md,
+Prompting). A non-pausing run delivers the plan and stops.
 
 ## 1. Inventory
 
-List every documentation artifact, whatever its format or organization: wiki
-exports, loose Markdown, AsciiDoc, one README that grew into a book, converted
-Word or PDF, diagrams checked in as images. For each entry record: path,
-format, last-touched date (the commit that touched it; for a wiki export, the
-date the export claims, else "unknown"), and the audience it reads like it
-serves. Anything that is generated from code (API references, changelogs) is
-listed and left out of the migration: it stays generated.
+Every artifact, any format/organization: wiki exports, loose Markdown,
+AsciiDoc, one-README-turned-book, converted Word/PDF, diagrams as images.
+Per entry: path, format, last-touched date (touching commit; wiki exports:
+claimed export date, else "unknown"), audience it seems to serve. Generated
+docs (API references, changelogs) are listed and left out of the migration:
+they stay generated.
 
 ## 2. Map what exists onto the structure
 
-One row per existing artifact: destination part and chapter, or `merge into`,
-or `split into`, or `drop (reason)`. The target structure is SKILL.md's
-"Output structure"; where the project's existing shape already fits it, keep
-the files where they are — adoption is a mapping, not a rename. The map is the
-contract of the migration: after it is approved, every file move must be
-traceable to a row.
+One row per artifact: destination part/chapter, `merge into`, `split into`,
+or `drop (reason)`. Target: SKILL.md's "Output structure". Where the existing
+shape already fits, keep files in place — adoption is a mapping, not a
+rename. The approved map is the migration contract: every move traces to a row.
 
 ## 3. Gaps per audience
 
-Use the chapter model as the checklist and ask, per audience, what a newcomer
-must learn and no artifact answers: the business part (why the system exists,
-the flows, the rules), the developer part (architecture, surface, how to test
-a rule), the operations part (environments, configuration, what to read when
-it fails), plus ADRs for decisions the code makes silently. Each gap becomes a
-planned chapter with the source paths that will prove it.
+Chapter model as checklist; per audience, what a newcomer must learn that
+nothing answers: business (why the system exists, flows, rules), developers
+(architecture, surface, how to test a rule), operations (environments,
+configuration, what to read on failure), plus ADRs for decisions the code
+makes silently. Each gap → planned chapter + its proving source paths.
 
 ## 4. Contradictions with the code, by sampling
 
-Reading every line of an old wiki is how audits stall. Sample, claim by claim:
+Reading every line of an old wiki stalls audits. Sample claim by claim:
 
-- Always: every number (counts, limits, durations), every default value, every
-  route, every named permission or status — the claims someone will act on.
-- Otherwise: the most load-bearing claim of each section, at least ten claims
-  per area.
+- Always: every number (counts, limits, durations), default, route, named
+  permission/status — claims someone will act on.
+- Otherwise: each section's most load-bearing claim, ≥10 claims per area.
 
-For each sampled claim, open the code. A contradiction is reported as a pair:
-the text quoted with its location, and the `path:line` that disproves or
-replaces it. A claim the code confirms gets marked confirmed and travels to
-the migration with the citation you just found — the audit's by-product is a
-citation ledger, and the migration spends it.
+Open the code per sampled claim. Contradiction = pair: quoted text + location,
+and the `path:line` disproving/replacing it. Confirmed claims are marked
+confirmed and travel with the citation found — the audit's by-product is a
+citation ledger the migration spends.
 
 ## 5. Obsolete text
 
-A claim whose subject no longer exists in the code: report it with the scoped
-absence that proves it (what you searched, the pattern, the tree) — the same
-rule as in a written chapter. Drop-list items carry these absences so nobody
-re-adds the paragraph from memory.
+Subject gone from the code: report with the scoped absence proving it (what
+searched, pattern, tree) — same rule as a written chapter. Drop-list items
+carry these absences so nobody re-adds the paragraph from memory.
 
 ## 6. The report and the slice plan
 
-The deliverable is one document:
-
-- the map (step 2), the gaps (step 3), the contradictions (step 4), the drop
-  list (step 5);
-- a slice plan: what to migrate first, in chunks one slice each, highest-wrong
-  audience first (a wrong operations chapter hurts more than a missing FAQ);
-  each slice names the artifacts it consumes, the chapters it produces, and
-  the ledger rows it spends;
-- the expected end state: the lint green over the migrated tree, with a stamp
-  set only after review.
+One document: the map (§2), gaps (§3), contradictions (§4), drop list (§5);
+a slice plan — migrate first in one-slice chunks, highest-wrong audience
+first (wrong operations hurts more than a missing FAQ), each slice naming
+artifacts consumed, chapters produced, ledger rows spent; and the end state:
+lint green over the migrated tree, stamp only after review.
 
 ## 7. Migration discipline (after confirmation)
 
-- Every claim that travels gets a citation that resolves at the migration
-  commit; text that cannot be cited is rewritten or cut, never kept "for now".
-- Existing citations and references are re-expressed in the accepted forms
-  (SKILL.md, Citation discipline); Mermaid is re-expressed in the allowed
-  forms (writing guide, Diagrams).
-- Indexes and includes are written in the same slice as the chapter: an index
-  entry with no file is `pending`, never a wish.
-- End each slice with the lint green. The review round (write mode, steps 5–6)
-  runs on migrated chapters exactly as on written ones: an old claim nobody
-  dares question is exactly the class of P1 the review exists to find.
+- Traveling claims get citations resolving at the migration commit; uncitable
+  text is rewritten or cut, never kept "for now".
+- Existing citations/references re-expressed in SKILL.md's accepted forms
+  (Citation discipline); Mermaid in the writing guide's allowed forms
+  (Diagrams).
+- Indexes/includes written in the chapter's slice: an index entry with no
+  file is `pending`, never a wish.
+- Lint green at each slice's end. The review round (write steps 5–6) runs on
+  migrated chapters exactly as written ones: an unquestioned old claim is
+  exactly the P1 class review exists to find.

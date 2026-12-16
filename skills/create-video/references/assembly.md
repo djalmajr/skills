@@ -1,20 +1,16 @@
 # Assembly (mux + BGM)
 
-Template: [templates/assemble.mjs](../templates/assemble.mjs).
-
-Requires `ffmpeg` and `ffprobe` on PATH.
+Template: [templates/assemble.mjs](../templates/assemble.mjs). Requires `ffmpeg` + `ffprobe` on PATH.
 
 ## Pipeline
 
-1. Concat VO WAVs in **narrative** order with short breath silences (0.30–0.50 s).
-2. Resample every part to **48 kHz stereo** PCM, then concat.
-3. Probe `continuous.webm` vs `vo-full.wav`.
-4. `total = max(video, audio)`.
+1. Concat VO WAVs, **narrative** order, breath silences 0.30–0.50 s.
+2. Resample all to **48 kHz stereo** PCM, concat.
+3. Probe `continuous.webm` vs `vo-full.wav`: `total = max(video, audio)`.
    - Video short → `tpad=stop_mode=clone` (freeze last frame).
-   - Audio short → `atrim=0:D,apad=whole_dur=D` (a bare `apad` never ends; with `-c:v copy` ffmpeg 6.1 can wait forever).
+   - Audio short → `atrim=0:D,apad=whole_dur=D` (bare `apad` never ends; with `-c:v copy`, ffmpeg 6.1 may wait forever).
    - **Never** `setpts` < 1.
-5. Scale/pad to 1440×900, 30 fps, yuv420p, H.264 CRF 18, AAC 192k, `+faststart`.
-6. Mix BGM unless `NO_BGM=1`.
+4. Scale/pad 1440×900, 30 fps, yuv420p, H.264 CRF 18, AAC 192k, `+faststart`; mix BGM unless `NO_BGM=1`.
 
 ## BGM
 
@@ -26,7 +22,7 @@ Requires `ffmpeg` and `ffprobe` on PATH.
 | Fade out | 2.0 s at `dur - 2` | Soft end |
 | Loop | `-stream_loop -1` | Bed shorter than the video |
 
-Pilot beds can be a generated ambient pad (no vocals). **Shipping** videos need a licensed bed (stock library or original).
+Pilot: generated ambient pad (no vocals) OK. **Shipping**: licensed bed (stock/original).
 
 ```bash
 node assemble.mjs
@@ -46,4 +42,4 @@ BGM_VOLUME=0.28 node assemble.mjs   # more presence; drop if it fights the VO
 
 ## What to keep for debug
 
-`demo-record/muxed/assemble-meta.json` — narrative list, BGM volume, shot markers. Useful when a review note says "the cut at 8s is wrong".
+`demo-record/muxed/assemble-meta.json` — narrative list, BGM volume, shot markers (e.g. “cut at 8s is wrong”).

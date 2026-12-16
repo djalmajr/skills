@@ -36,4 +36,4 @@
 ## Recommended next step
 - `/agile-sprint` for the next cycle
 
-<!-- Save to: planning/<initiative>/retro.md or planning/retros/retro-YYYY-MM-DD.md -->
+<!-- Save to: <planning-root>/<initiative>/retro.md or <planning-root>/retros/retro-YYYY-MM-DD.md -->

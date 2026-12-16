@@ -49,9 +49,9 @@ These skills are written for the common `SKILL.md` format used by `skills.sh`, C
 
 Keep frontmatter portable. Avoid agent-specific fields unless the skill truly needs them and the behavior is documented in `SKILL.md`.
 
-## Skills (22)
+## Skills (25)
 
-### Agile (14)
+### Agile (16)
 
 | Skill | Purpose |
 |-------|---------|
@@ -62,12 +62,14 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | agile-refinement | Validate planning artifacts + review code |
 | agile-status | Track progress: checkpoint, consolidation, or closure |
 | agile-sprint | Plan a sprint: objective, items, capacity |
+| agile-reconcile | Planned scope vs work actually done, added value outside the plan, card map |
+| agile-release | Client-facing release record of a version: planned scope vs what entered, with cards and MRs |
 | agile-review | Sprint review, metrics, and demo for stakeholders |
 | agile-retro | Retrospective with improvement actions |
 | agile-router | Guidance on which agile skill to use |
 | agile-onboarding | New member onboarding guide |
 | agile-proto | Static browser prototype process; UI via the `htm-ui` skill |
-| agile-design | Screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot…) |
+| agile-design | Screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, OpenPencil…) |
 | agile-tdd | TDD cycle + pragmatic testing strategy |
 
 ### Design (2)
@@ -103,6 +105,10 @@ Keep frontmatter portable. Avoid agent-specific fields unless the skill truly ne
 | product-interview | Exhaustive requirements interview that closes product details into a confirmed scope for planning, design, or estimating |
 
 ### Orchestration
+
+| Skill | Purpose |
+|---|---|
+| create-checklist | Install and check session checklist guards. See the [usage guide](docs/skills/create-checklist.md). |
 
 The former `herdr-agents` skill moved to
 [djalmajr/herdr-soho](https://github.com/djalmajr/herdr-soho) and is now

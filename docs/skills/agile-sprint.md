@@ -2,6 +2,8 @@
 
 Plans a sprint by selecting backlog items, declaring an objective, recording capacity and constraints, and defining execution order. Use at the beginning of a work cycle to align on what will be delivered and how dependencies will be managed.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - Starting a new sprint or work cycle
@@ -34,7 +36,7 @@ After Sprint 23's retro identified improvement actions:
 2. The skill reads the epic, retro actions, and backlog.
 3. It declares the sprint objective, reviews and selects items, validates DoR.
 4. It orders execution and records commitments.
-5. Save to: `planning/sprints/sprint-2026-04-11.md`
+5. Save to: `<planning-root>/sprints/sprint-2026-04-11.md`
 6. The skill suggests: "Do you want to create the execution plan with `/agile-story`?"
 
 ### Example 2: Quick sprint planning for a solo dev
@@ -43,7 +45,7 @@ A solo dev is starting a 1-week cycle:
 
 1. Start by invoking: `/agile-sprint week of April 14`
 2. The dev lists items from the backlog, the skill validates DoR and capacity.
-3. Save to: `planning/sprints/sprint-2026-04-14.md`
+3. Save to: `<planning-root>/sprints/sprint-2026-04-14.md`
 
 ## Workflow integration
 

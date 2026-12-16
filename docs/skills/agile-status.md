@@ -2,6 +2,8 @@
 
 Tracks delivery progress in three modes -- checkpoint (quick daily update), consolidation (period report), and closure (post-implementation report). Adapts to what the user needs: a quick status, a mid-flight summary, or formal delivery closure with verification.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - Quick daily checkpoint -- what advanced, what's blocked, next step
@@ -46,7 +48,7 @@ Two weeks into the payments epic, the product owner asks "where are we?":
 2. The skill identifies the mode as consolidation.
 3. It collects data from checkpoints, plans, and the epic.
 4. Consolidates: completed stories, in-progress work, deviations, risks, decisions needed.
-5. Save to: `planning/payment-system-overhaul/status/report-2026-04-11.md`
+5. Save to: `<planning-root>/payment-system-overhaul/status/report-2026-04-11.md`
 
 ### Example 3: Closing a delivery
 
@@ -56,7 +58,7 @@ The rate limiting feature is done:
 2. The skill identifies the mode as closure.
 3. It reads the plan, compares tasks against current state, runs verifications.
 4. Produces: delivered items, pending items, verification results, remaining risks, next steps.
-5. Save to: `planning/rate-limiting/status/closure-2026-04-11.md`
+5. Save to: `<planning-root>/rate-limiting/status/closure-2026-04-11.md`
 
 ## Workflow integration
 
@@ -75,7 +77,7 @@ flowchart LR
 - Blockers must have impact, owner, and next action -- "blocked on X" without resolution is useless.
 - Checkpoints should take under 5 minutes. If longer, you need consolidation mode.
 - Closure mode runs the story's verification items, or reuses still-valid results, and gives each a verdict: PASS, FAIL, NOT RUN, BLOCKED, or N/A with reason. Not proven is never PASS.
-- A delivery is done only when every applicable per-change item is PASS or N/A on the final code (planning-only commits don't count); otherwise the closure says partial and lists what is missing.
+- A delivery is done only when every applicable per-change item is PASS, N/A, or BLOCKED with the owner's recorded acceptance on the final code (planning-only commits don't count); otherwise the closure says partial and lists what is missing.
 - Keep it proportional -- a 1-week report doesn't need 5 pages.
 
 ## Chaining

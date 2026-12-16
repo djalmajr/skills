@@ -278,3 +278,75 @@ test("the exploration install hint lists the runner, engine and AI SDK packages"
   assert.match(output(npm), /WARN\s+exploration: e2e is missing \(optional\)/)
   assert.match(output(npm), /npm install --save-dev e2e @e2e-dev\/web ai @ai-sdk\/openai-compatible/)
 })
+
+test("suggests tear for order and timing regressions when it is missing", () => {
+  const root = fixture({ "e2e/flows/login.md": loginFlow })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /WARN\s+races: tear is missing \(optional\);.*@anomaly\/tear @anomaly\/tear-browser/)
+  assert.match(output(result), /chromium-headless-shell/)
+})
+
+test("reports tear as available only when both packages are installed", () => {
+  const half = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "node_modules/@anomaly/tear/package.json": "{}",
+  })
+  assert.match(output(run(half, "/usr/bin:/bin")), /WARN\s+races: tear is missing/)
+  const root = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "node_modules/@anomaly/tear/package.json": "{}",
+    "node_modules/@anomaly/tear-browser/package.json": "{}",
+  })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /OK\s+races: tear is available/)
+})
+
+test("fails when tear is required and missing, and skips it when disabled", () => {
+  const required = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "required" } } }) })
+  assert.equal(run(required, "/usr/bin:/bin").status, 1)
+  assert.match(output(run(required, "/usr/bin:/bin")), /ERROR\s+races: tear is missing \(required\)/)
+  const disabled = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "disabled" } } }) })
+  assert.match(output(run(disabled, "/usr/bin:/bin")), /SKIP\s+races: disabled by configuration/)
+})
+
+test("reports where heavy runs go: CI by default, local when the project says so", () => {
+  const byDefault = fixture({ "e2e/flows/login.md": loginFlow })
+  const out = output(run(byDefault, "/usr/bin:/bin"))
+  assert.match(out, /INFO\s+races: heavy runs go to CI by default; set ux\.races\.heavyRuns to local if the developer prefers to run them locally/)
+  assert.match(out, /INFO\s+regression: heavy runs go to CI by default/)
+  const local = fixture({
+    "e2e/flows/login.md": loginFlow,
+    "skills.config.json": JSON.stringify({ version: 1, ux: { races: { heavyRuns: "local" }, regression: { heavyRuns: "ci" } } }),
+  })
+  const result = run(local, "/usr/bin:/bin")
+  assert.equal(result.status, 0)
+  assert.match(output(result), /INFO\s+races: heavy runs stay local \(ux\.races\.heavyRuns\)/)
+  assert.match(output(result), /INFO\s+regression: heavy runs go to CI \(ux\.regression\.heavyRuns\)/)
+  const disabled = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "disabled", heavyRuns: "local" } } }) })
+  assert.doesNotMatch(output(run(disabled, "/usr/bin:/bin")), /races: heavy runs/)
+})
+
+test("rejects an unknown heavy-run place and heavyRuns on modes without heavy runs", () => {
+  const wrong = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { heavyRuns: "nightly" } } }) })
+  const result = run(wrong, "/usr/bin:/bin")
+  assert.equal(result.status, 1)
+  assert.match(output(result), /ux\.races\.heavyRuns must be ci or local/)
+  const misplaced = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { walkthrough: { heavyRuns: "local" } } }) })
+  const other = run(misplaced, "/usr/bin:/bin")
+  assert.equal(other.status, 1)
+  assert.match(output(other), /ux\.walkthrough\.heavyRuns is only valid for regression and races/)
+})
+
+test("tells to install the Chromium for the playwright-core version tear-browser pins", () => {
+  const root = fixture({ "e2e/flows/login.md": loginFlow })
+  assert.match(output(run(root, "/usr/bin:/bin")), /version that @anomaly\/tear-browser pins in its package\.json: npx playwright-core@<that version> install chromium-headless-shell/)
+})
+
+test("rejects another tool for races", () => {
+  const root = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { tool: "playwright" } } }) })
+  const result = run(root, "/usr/bin:/bin")
+  assert.equal(result.status, 1)
+  assert.match(output(result), /unsupported tool in ux\.races/)
+})

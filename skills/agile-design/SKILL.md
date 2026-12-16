@@ -1,32 +1,52 @@
 ---
 name: agile-design
-description: Prototype screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, Excalidraw, tldraw, or another canvas) with a tool-neutral organization, stable screen IDs, paired notes, and traceability to planning artifacts. Use when asked to prototype, mock up, or wireframe a flow in a design tool, to organize an existing design file, or to align stories and requirements with design screens before implementation. Do not use for browser HTML prototypes (agile-proto) or for production UI under the root DESIGN.md contract (design-workflow).
+description: Prototype screens, states, and flows in any design tool (Paper, Figma, Pen.dev, Penpot, OpenPencil, Excalidraw, tldraw, or another canvas) with tool-neutral organization, stable screen IDs, paired notes, and traceability to planning artifacts. Use to prototype, mock up, or wireframe a flow in a design tool, organize an existing design file, or align stories/requirements with design screens before implementation. Not for browser HTML prototypes (agile-proto) or production UI under the root DESIGN.md contract (design-workflow).
 ---
 
 # Prototyping in a design tool
 
-Use whichever design tool the user or project already works in. This skill owns the **process**: what to prototype, how to organize the canvas, how to name screens and states, how to pair every screen with a note, and how to hand the result to planning and implementation. It does not own a component library, a capture pipeline, or a mapping from design layers to production code. Tool mechanics live in `references/tools.md`.
+Use whichever design tool the user or project already works in. This skill owns the **process** (what to prototype, canvas organization, naming, paired notes, handoff); not a component library, capture pipeline, or design-to-code mapping. Mechanics: `references/tools.md`.
 
-The prototype documents observable screens, states, and transitions. It does not implement behavior; production code implements it later against the paired notes and the story acceptance criteria.
+The prototype documents observable screens/states/transitions, not behavior — production code implements that later, from paired notes + story criteria.
+
+## Language
+
+Write every artifact and reply in the user's language, with correct grammar and any required diacritics or script-specific characters. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. This skill and its templates are in English: translate headers and content. Code, identifiers, commands, file paths and tool names stay as they are. Product UI copy, sample data, text quoted from the product and the locale of a recorded app follow the product's locale.
 
 ## Project root
 
-Design files and the planning index are resolved from the repository where the initiative lives, not from the skills repository. If the active directory is a sibling repository, prepend the explicit project root. Ask only when the target is genuinely ambiguous.
+Resolve design files and index from the initiative's repository, not the skills repository. From a sibling repo, prepend the explicit project root. Ask only if genuinely ambiguous.
+
+Versioning the prototype is optional. The **design root** is the folder that holds the visual file (e.g. `.fig`) and the `README.md` index flat, side by side, in `<design-root>/<initiative>/` (no `design/` subfolder). Resolve where it lives, in order:
+
+1. `skills.config.json` at the project root, section `design` (starter: `templates/skills.config.json`). `root` names the design root (default `designs`). `storage` says what happens to it: `repository` versions it for team review; `tracker` keeps it out of version control as the working copy (suggest adding `/<root>/` to `.gitignore`; write it only with approval), and the reviewed version lives in the initiative's tracker item — the visual file and the exported frames as attachments, the index as the item's description. Read only the `design` section and leave other skills' settings intact; when the file already exists, merge the section into it instead of copying the template over it.
+2. Project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location.
+3. An existing `designs/<initiative>/` or `planning/<initiative>/design/`: keep that layout. It is versioned only if git tracks it; a git-ignored or excluded folder means `tracker` storage — confirm with the developer when unsure.
+4. Otherwise ask (*Prototype storage* in `## Prompting`). Then suggest recording the answer in `skills.config.json`: show the change and write it only with approval.
+
+Whatever the storage, design files are saved in a visible folder (some tools refuse hidden ones).
+
+Resolve the planning root in order: (1) project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location win; (2) existing versioned `planning/` at root, or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask (structured, see *Planning root* in `## Prompting`) whether planning is versioned, then suggest recording the answer in project instructions — never write that file without approval. Project instructions win for either location.
 
 ## Prompting
 
-Use the harness's structured-question tool for choices that materially branch the result:
+Use the harness's structured-question tool when a choice materially branches the result:
 
 | Decision | Suggested choices |
 |---|---|
-| Design tool | Detected tool from project or session · Paper · Figma · Pen.dev · Penpot · OpenPencil · Other canvas |
+| Planning root | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
+| Prototype storage | Repository (`<design-root>/<initiative>/`, versioned) (recommended) · Tracker item (attached to the initiative's tracker item, working copy not versioned) |
+| Prototype format | Design file (`.fig` and similar, in OpenPencil, Figma, Penpot…) · Navigable HTML prototype (`agile-proto`) |
+| Design tool | Detected tool from project or session · OpenPencil · Paper · Figma · Pen.dev · Penpot · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
 | Existing file | Extend existing · Start a new file/page |
 | Identity source | Root `DESIGN.md` · Brief defined now · Tool defaults |
 
-Infer the tool without asking when the project already has a design file, a tool link in planning docs, or the session has that tool's MCP connected. Free-form prompts cover file names, links, and screen names.
+Ask *Prototype format* before *Design tool*, only when unsettled. Settled as **design file** when: the request names a design tool; the project has a design file, a design root folder, or a tool link in planning docs; or a design tool's MCP is connected. Settled as **HTML** when the request asks for a browser/HTML prototype (then `agile-proto` owns it). Otherwise ask, recommending HTML. On HTML: hand off to `agile-proto` with the same initiative and IDs and stop — this skill does not build it. No-pause mode: design file if any signal above exists, else hand off; state the choice in the summary.
 
-If the user has explicitly requested uninterrupted execution, or the skill runs as a delegated agent with nobody to ask, record unresolved choices under *Open questions* in the prototype index and proceed with the safest reversible assumption.
+Infer the tool without asking from a project design file, a planning-doc tool link, or a connected MCP. Free-form prompts: file names, links, screen names.
+
+Explicit uninterrupted execution, or delegated with nobody to ask: record unresolved choices under *Open questions* in the index and proceed with the safest reversible assumption. For *Planning root*, use recommended Local (`.agents/plans/`, not versioned) without asking; record it. For *Prototype storage*, use the recommended Repository layout under `<design-root>/<initiative>/` but leave it uncommitted and unpublished, report the untracked path in the summary, and record the question.
 
 ## Improving this skill
 
@@ -38,34 +58,38 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ## Inputs
 
-Read before drawing anything:
+Read before drawing:
 
-1. The planning artifacts for the initiative: intake, roadmap, epic, and stories under `planning/<initiative>/`. Collect the requirement, story, and business-rule IDs the screens must satisfy.
-2. The project's root `DESIGN.md` when it exists. It is the identity source (tokens, type scale, spacing, voice); `/design-workflow` owns it on the production side. Never create a second design contract inside the design file.
-3. Without a `DESIGN.md`, write a short brief (palette, type scale, spacing, tone) in the prototype index before the first screen. Keep it short and reuse it for every screen.
-4. Any existing design file for the initiative. Extend it rather than starting a parallel file unless the user chooses otherwise.
+1. Planning artifacts (intake, roadmap, epic, stories) under `<planning-root>/<initiative>/`; collect the requirement, story, and business-rule IDs the screens must satisfy.
+2. Root `DESIGN.md` if it exists — identity source (tokens, type scale, spacing, voice); `/design-workflow` owns it production-side. Never create a second design contract in the design file.
+3. Without `DESIGN.md`: short brief (palette, type scale, spacing, tone) in the index before the first screen; keep short, reuse for every screen.
+4. Any existing design file for the initiative — extend it, not start a parallel one, unless the user chooses otherwise.
 
 ## Scope the prototype
 
-Decide the screen and state list before opening the tool:
+Decide the screen/state list before opening the tool:
 
-- One **screen** per distinct view the user reaches.
-- One **state** frame for every alternate rendering that changes behavior or decision: loading, empty, error, validation, confirmation, permission denied, open menu or dialog, success.
-- One **flow** per user goal, as an ordered list of screen and state IDs.
+- One **screen** per distinct view reached.
+- One **state** frame per alternate rendering that changes behavior/decision: loading, empty, error, validation, confirmation, permission denied, open menu/dialog, success.
+- One **flow** per user goal: ordered list of screen/state IDs.
 
-Assign every screen and state a stable ID before drawing: `<initiative>-<screen>` and `<initiative>-<screen>-<state>` in kebab-case (for example `checkout-review`, `checkout-review-error`). IDs never change after they are referenced by a story.
+For every listing, panel and asynchronous action, check five states: initial (nothing chosen yet), loading, content, no results, error. Draw each one that changes what the user sees or can do, or record in the note why it does not apply. Long-running jobs get a progress-only state — no partial rows or counters that will still change, a progress bar instead of a spinner, and cancel right below the progress; cancelling a single row belongs on that row.
+
+A state the requirements do not describe still forces the drawing to assume a behavior (what leaving the screen does to a running job, what cancel keeps, whether a failure keeps partial results). Record each assumption as an open question in the paired note and under *Assumed behavior to confirm* in the index, never as a decision.
+
+Assign stable IDs before drawing: `<initiative>-<screen>`, `<initiative>-<screen>-<state>` (kebab-case, e.g. `checkout-review`, `checkout-review-error`). IDs never change once a story references them.
 
 ## Canvas organization
 
-Apply the same organization in any tool. Map it to the tool's own containers (pages, artboards, boards, frames, sections) as described in `references/tools.md`.
+Same organization in any tool; map to its containers (pages, artboards, boards, frames, sections) per `references/tools.md`:
 
-1. One **page or board per functional section** (for example `Onboarding`, `Checkout`, `Settings`). Small initiatives may use one page with sections.
-2. Inside a section, **screens in rows of at most three**; the states of a screen sit directly beneath or beside it, in trigger order.
-3. Every screen and state carries **one paired note** placed next to it and named after it.
-4. Reusable pieces (shell, navigation, repeated cards) live at the top of the section or on a dedicated `Components` page, using the tool's native component or symbol feature when available. Do not build or maintain a catalog that mirrors a code library.
-5. No overlapping frames. Keep a consistent gutter between screens, states, and notes.
+1. One **page/board per functional section** (e.g. `Onboarding`, `Checkout`, `Settings`). Small initiatives: one page with sections.
+2. **One row per flow** (the badge letter), under a **title band** spanning the row that names the flow and who uses it (e.g. `A · Access conditions and audit — profile manager`). Within a row, frames run in the order the user meets them: initial → loading → content → no results → variants and errors. What the affected end user sees (a refusal, a notice, a toast) gets a row of its own. An optional "Today" row of current-screen captures sits above the proposal, under its own band.
+3. **One paired note** per screen/state, directly below it, named after it.
+4. Reusable pieces (shell, navigation, repeated cards) at the top of the section or on a dedicated `Components` page, via the tool's native component/symbol feature when available. No catalog mirroring a code library.
+5. No overlapping frames; consistent gutter between screens, states, notes.
 
-Naming convention for frames and notes:
+Frame/note naming:
 
 ```text
 <Screen name> (<screen-id>)
@@ -73,64 +97,90 @@ State · <state name> (<state-id>)
 Note · <screen-id or state-id>
 ```
 
-Keep visible UI copy realistic and in the product locale. Internal commentary stays in notes and planning documents, never inside the product surface.
+Visible UI copy: realistic, product locale. Internal commentary: notes/planning only, never the product surface.
+
+## Screen conventions
+
+Defaults when root `DESIGN.md` or the brief says nothing else:
+
+- **No layout shift.** Persistent actions keep their place in every state of a screen; loading replaces only the region that changes, with a skeleton where the content will land.
+- **Row actions are icons with a tooltip.** An action that does not apply is disabled, never hidden, so the columns do not move.
+- **Information lives inside its container.** No loose title or subtitle repeating what the box below already says; keep gaps between tabs, selectors and boxes short and equal.
+- **Another audience, another section.** A tool for a different role (e.g. support looking up a refusal) gets its own section or segment, not a button repeated on every screen.
+- **Danger color only for destructive actions.** Cancelling a job is not destructive.
+- **Side panels close with an X icon**, not a button at the top.
+- **A preview of what the end user receives uses the colors the user actually sees.**
 
 ## Paired notes
 
-Every screen and state has exactly one note using `templates/screen-note.md`. The note records:
+Exactly one note per screen/state, from `templates/screen-note.md` (a flow note is this paired note; this skill says "paired note" throughout). Record:
 
-- the ID and the flow it belongs to;
-- the requirement, story, and business-rule IDs it satisfies;
-- the trigger that reaches this screen or state;
-- what the user can do here and where each action leads (destination IDs);
-- validation and edge rules visible in the frame;
+- ID and its flow;
+- requirement, story, business-rule IDs satisfied;
+- trigger reaching this screen/state;
+- what the user can do and where each action leads (destination IDs);
+- validation/edge rules visible in the frame;
 - open questions.
 
-Notes are the traceability contract. A story that cites `checkout-review-error` must find that ID in the design file and in the prototype index.
+Badge each on-screen action `<flow letter><n>` (A1, A2, B1…; one letter per flow), repeat the badge in the note, and — when the tool draws connectors — link action to destination frame without crossings. Record badges in the index's action-badge table.
+
+Notes are the traceability contract: a story citing `checkout-review-error` must find that ID in the design file and index.
 
 ## Prototype index
 
-Maintain `planning/<initiative>/design/README.md` from `templates/prototype-index.md`. It lists the tool, the file or link, the brief or `DESIGN.md` pointer, every flow with its ordered IDs, every screen and state with its note summary, and the open questions. The index is the artifact planning and implementation read; the design file is the visual source.
+Maintain `<design-root>/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file (no `design/` subfolder); if already at `<planning-root>/<initiative>/design/README.md`, keep it there. With `tracker` storage the same content becomes the tracker item's description when published. It lists: tool; storage and file/link; brief or `DESIGN.md` pointer; icon set; every flow (one canvas row each) with ordered IDs and badged actions; every screen/state with note summary; assumed behavior to confirm; open questions. The index is what planning/implementation read; the design file is the visual source.
 
-Do not store screenshots as the primary record. Export images only when a stakeholder review needs them, and name the exports by ID.
+No screenshots as primary record: export only for stakeholder review, named by ID.
 
 ## Validation
 
-Before calling the prototype ready:
+Before calling ready:
 
-- every screen and state has a stable ID, a matching name in the tool, and one paired note;
-- every action in a frame points to an existing destination ID or is marked as out of scope;
-- every flow can be walked from entry to exit using only IDs in the index;
-- every referenced requirement, story, and business-rule ID exists in planning;
-- states that change behavior have their own frame; purely decorative variants do not;
-- identity follows `DESIGN.md` or the recorded brief; no new tokens were invented silently;
-- frames do not overlap and section pages are ordered by flow;
-- visible copy contains no internal notes, IDs, or placeholder lorem ipsum.
+- Every screen/state: stable ID, matching tool name, one paired note.
+- Every action points to an existing destination ID or is marked out of scope.
+- Every flow walks entry→exit using only index IDs.
+- Every referenced requirement/story/business-rule ID exists under `<planning-root>/<initiative>/`.
+- Behavior-changing states have their own frame; purely decorative variants do not.
+- Every listing, panel and asynchronous action has its initial, loading, content, no-results and error states drawn, or a note saying why one does not apply.
+- One row per flow under a title band; frames ordered initial → loading → content → no results → variants and errors.
+- Persistent actions keep their place across a screen's states (no layout shift).
+- Every assumed behavior is listed as an open question, in the note and the index.
+- Identity follows `DESIGN.md`/brief; no silently invented tokens.
+- No overlapping frames; section pages ordered by flow.
+- Visible copy: no internal notes, IDs, or lorem ipsum.
+- Icons from one recorded library (in the index), never typed glyphs.
+- Connectors (when drawn): each badged action to its destination, no crossings.
+- Each paired note lists its screen's badged actions and destinations.
+- The tool's own lint (if any) is clean.
 
-Review changed screens visually in the tool (screenshot or preview) and compare them with the note before reporting completion. Gaps are reported as warnings and follow-up debt; they do not block downstream work unless the user enables a strict gate.
+Review changed screens visually in the tool (screenshot/preview) against the note before reporting completion. Gaps: warnings/follow-up debt; they block downstream work only if the user enables a strict gate.
+
+## Publishing
+
+Iterations stay local: the developer reviews the design file directly while the prototype changes. Publish only when the developer calls the round final, to avoid rework. With `tracker` storage, or when the review happens on a tracker item, prepare the attachments (visual file, one export per changed frame named by ID) and the index as the item's description, show them, and publish only after approval — skills never publish on their own. Old attachment links stay valid; replace the link in the description rather than deleting attachments.
 
 ## Handoff
 
 After validation:
 
-- Cite screen and state IDs in the epic and stories under **Prototype refs**. `/agile-epic` and `/agile-story` consume the index, not the design file.
-- Production implementation reads the paired notes and the story acceptance criteria. Component choice belongs to the project's component system and `/design-workflow`, never to a mapping stored in the design file.
-- Seed the usage catalog from the index with `/ux-flows discover`. Once the product runs, use `/ux-flows run <id>` to walk the journey as its persona.
-- A browser prototype from `/agile-proto` may coexist with a design-tool prototype. Keep the same IDs in both, and record in the index which one is the reference for each flow.
+- Cite screen/state IDs in epic/stories under **Prototype refs**. `/agile-epic` and `/agile-story` consume the index, not the design file.
+- Production reads paired notes + story criteria; component choice via project system + `/design-workflow`, never a design-file mapping.
+- Seed the usage catalog from the index with `/ux-flows discover`; once running, `/ux-flows run <id>` walks the journey as its persona.
+- An `/agile-proto` browser prototype may coexist: same IDs in both; index records which is reference per flow.
 
 ## Rules
 
-1. Any design tool is acceptable; the organization, IDs, and notes are the contract.
+1. Any design tool is acceptable; organization, IDs, notes are the contract. Versioning the prototype is the project's choice (`skills.config.json`).
 2. Never build a component catalog, capture pipeline, or design-to-code mapping in this skill.
-3. IDs are assigned before drawing and never change after a story references them.
-4. One paired note per screen and state, no exceptions.
+3. IDs assigned before drawing; never change after a story references them.
+4. One paired note per screen/state, no exceptions.
 5. Behavior-changing states get their own frame.
-6. `DESIGN.md` at the project root is the identity source when it exists; do not fork it.
-7. Internal commentary lives in notes and the index, not in the product UI.
-8. Report validation gaps as warnings and debt, not as blockers.
+6. Root `DESIGN.md` is the identity source when present; do not fork it.
+7. Internal commentary in notes/index, not product UI.
+8. Validation gaps are warnings/debt, not blockers.
 
 ## Chaining
 
-- Before: `/agile-intake` or `/agile-epic` supplies the requirement and story IDs.
-- After: `/agile-epic` or `/agile-story` with **Prototype refs**; `/design-workflow` for production UI; `/ux-flows` for the flow catalog.
+- Before: `/agile-intake` or `/agile-epic` (requirement/story IDs).
+- After: `/agile-epic` or `/agile-story` (**Prototype refs**); `/design-workflow` (production UI); `/ux-flows` (flow catalog).
 - Browser prototypes with real interactions: `/agile-proto`.

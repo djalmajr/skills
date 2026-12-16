@@ -5,10 +5,19 @@ import { delimiter, isAbsolute, join, relative, resolve } from "node:path"
 const defaults = {
   walkthrough: { tool: "session-browser", requirement: "required" },
   exploration: { tool: "e2e", requirement: "optional" },
-  regression: { tool: "playwright", requirement: "optional", root: "e2e" },
+  regression: { tool: "playwright", requirement: "optional", root: "e2e", heavyRuns: "ci" },
+  races: { tool: "tear", requirement: "optional", heavyRuns: "ci" },
 }
-const toolsByMode = { walkthrough: ["session-browser", "e2e"], exploration: ["e2e"], regression: ["playwright", "e2e"] }
+const heavyRunPlaces = ["ci", "local"]
+const toolsByMode = {
+  walkthrough: ["session-browser", "e2e"],
+  exploration: ["e2e"],
+  regression: ["playwright", "e2e"],
+  races: ["tear"],
+}
 const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
+const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear", "@anomaly/tear-browser"] }
+const tearBrowserHint = "; then install the headless Chromium for the playwright-core version that @anomaly/tear-browser pins in its package.json: npx playwright-core@<that version> install chromium-headless-shell (without the version, it installs the project's own Playwright build)"
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isDirectory = (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory()
@@ -41,6 +50,9 @@ function loadSettings(root) {
     if (!toolsByMode[mode].includes(setting.tool)) errors.push("unsupported tool in ux." + mode)
     if (!levels.includes(setting.requirement)) errors.push("ux." + mode + ".requirement must be required, optional, or disabled")
     if (mode === "regression" && !projectPath(setting.root)) errors.push("ux.regression.root must be a non-empty project-relative path")
+    if ("heavyRuns" in declared && !("heavyRuns" in preset)) errors.push("ux." + mode + ".heavyRuns is only valid for regression and races")
+    else if ("heavyRuns" in preset && !heavyRunPlaces.includes(setting.heavyRuns)) errors.push("ux." + mode + ".heavyRuns must be ci or local")
+    if ("heavyRuns" in preset) setting.heavyRunsDeclared = "heavyRuns" in declared
     settings[mode] = setting
   }
 
@@ -156,16 +168,21 @@ function doctor(root) {
       report("INFO", mode + ": session-browser selected; verify the live browser in the agent session")
       continue
     }
-    const packageName = tool === "playwright" ? "@playwright/test" : "e2e"
-    const packages = tool === "playwright" ? ["@playwright/test"] : e2ePackages
-    const available = tool === "e2e" ? hasE2E : roots.some((dir) => isFile(join(dir, "node_modules", packageName, "package.json")))
+    const packages = packagesByTool[tool]
+    const packageName = packages[0]
+    const installed = (name) => roots.some((dir) => isFile(join(dir, "node_modules", name, "package.json")))
+    const available = tool === "e2e" ? hasE2E : tool === "tear" ? packages.every(installed) : installed(packageName)
     const declaringDir = roots.find((dir) => {
       const manifest = packageInfo(dir)
       return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]
     })
     const configDir = roots.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
-    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
+    const extraHint = tool === "tear" ? tearBrowserHint : ""
+    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
+    const { heavyRuns, heavyRunsDeclared } = settings[mode]
+    if (heavyRuns === "local") report("INFO", mode + ": heavy runs stay local (ux." + mode + ".heavyRuns); keep the fast gate per change")
+    else if (heavyRuns === "ci") report("INFO", mode + ": heavy runs go to CI" + (heavyRunsDeclared ? " (ux." + mode + ".heavyRuns)" : " by default; set ux." + mode + ".heavyRuns to local if the developer prefers to run them locally"))
   }
   for (const [index, item] of settings.requirements.entries()) {
     const name = item.command ?? item.file

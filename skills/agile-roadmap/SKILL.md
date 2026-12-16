@@ -1,6 +1,6 @@
 ---
 name: agile-roadmap
-description: Maps multi-phase trajectories with dependencies into clear, sequenced roadmaps. Use when work has multiple phases that need sequencing, when decisions today affect future decisions, when stakeholders need to see the whole journey, or when external dependencies exist. Applicable regardless of total duration — a 4-week multi-phase initiative benefits as much as a quarterly roadmap.
+description: Maps multi-phase trajectories with dependencies into sequenced roadmaps. Use when work has multiple phases to sequence, today's decisions affect future ones, stakeholders need the whole journey, or external dependencies exist. Any duration — a 4-week, 5-phase initiative benefits as much as a quarterly roadmap.
 compatibility: opencode
 metadata:
   audience: engineering
@@ -9,40 +9,36 @@ metadata:
 
 # Roadmap Planning
 
-Use this skill to transform broad objectives into clear, prioritized roadmaps connected to the executable backlog.
+Turn broad objectives into clear, prioritized roadmaps tied to the executable backlog.
 
-Initial context received via slash: $ARGUMENTS
-
-If `$ARGUMENTS` is filled, use as starting point (e.g., intake, initiative list, period).
-If empty, ask for the roadmap objective.
+Initial context via slash: `$ARGUMENTS` — if filled, use as starting point (e.g., intake, initiative list, period); if empty, ask for the roadmap objective.
 
 ## Language
 
-Write the artifact in the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
+Write the artifact in the user's language. Use another language only when the user explicitly asks for it, or when the project documents a language rule (in `AGENTS.md`, `CLAUDE.md`, or its writing guide) for files committed to the repository or for documents addressed to its client or users: that project rule wins over the user's language. Apply correct grammar and any required diacritics or script-specific characters. If the user's language is unclear, ask before generating output. Templates are in English — translate headers and content to match.
 
 ## Project root
 
-This skill writes artifacts at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
+Artifacts are relative to the **project root** (where the work happens), not the agent's working directory.
 
-- If invoked from inside the project, use the relative paths shown in this skill.
-- If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
-- When the project root is ambiguous, confirm with the user via the harness question tool before writing.
+- Inside the project: use the relative paths shown.
+- From another directory: prepend `<project-root>/` to every artifact path.
+- Planning root, in order: (1) project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location win; (2) existing `planning/` (versioned) or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask (structured) versioned or not (see `## Prompting`). Paths use `<planning-root>/…` (concrete paths under *Where to save*). After an answer, suggest recording the choice in project instructions; write that file only with approval.
+- Ambiguous project root: confirm via the harness question tool before writing.
 
 ## Prompting
 
-Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below. Use free-form text only where a path/name/value cannot be enumerated.
+Per `CLAUDE.md`/`AGENTS.md` ("Skill Prompting Conventions"): structured-question tool (`AskUserQuestion` Claude Code · `ask_user_question` Codex · `question` OpenCode) for decisions below; free-form only where a path/name/value can't be enumerated.
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
+| Planning root | Decides where artifacts live; versioned adds files to the repo (only when instructions/existing folder don't settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Roadmap type | Affects template variant | Trajectory · Quarterly |
 | Next initiative to decompose | Branches the next skill | first initiative · pick from list |
 
-Free-form prompts (no structured tool):
+Free-form (no structured tool): period bounds (if quarterly), initiative descriptions.
 
-- Period bounds (if quarterly)
-- Initiative descriptions
-
-No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Open questions* (or equivalent), and proceed without blocking.
+No-pause mode (clarification disabled, or delegated/non-interactive run): apply the recommended option, record it under *Open questions* (or equivalent), proceed without blocking.
 
 ## Improving this skill
 
@@ -54,77 +50,53 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ## When to use
 
-Roadmap is defined by **trajectory complexity**, not by duration. Use this skill when 2+ apply:
-
-- Multiple initiatives/phases need sequencing (can't all run in parallel)
-- Decisions today affect future decisions (local optimization can become tech debt)
-- Stakeholders need to see the whole journey before approving individual steps
-- External dependencies (other teams, vendors, deadlines)
-- Total complexity exceeds what fits in a single epic
-
-A 4-week initiative with 5 sequenced phases **also benefits** from a roadmap — don't dismiss it as "too short".
+Defined by **trajectory complexity**, not duration — use when 2+ apply: phases need sequencing (can't all run in parallel); today's decisions affect future ones (local optimization → tech debt); stakeholders need the whole journey before approving steps; external dependencies (teams, vendors, deadlines); complexity exceeds one epic. Even a 4-week, 5-phase initiative benefits — not "too short".
 
 ## When NOT to use
 
-- Isolated, self-contained initiative (single epic covers it)
-- Single epic with no ramifications — go straight to `/agile-epic`
-- Team already has the trajectory clear in mind and no stakeholder needs the map
+- Isolated, self-contained initiative / single epic with no ramifications (one epic covers it) — go straight to `/agile-epic`
+- Team already has the trajectory clear; no stakeholder needs the map
 
 ## Scope (types of roadmap)
 
-- **Trajectory roadmap:** multi-phase initiative with dependencies between phases (any duration)
-- **Initiative roadmap:** phases, stories, unblocks, and delivery order for a named initiative
-- **Quarterly roadmap:** direction alignment, period objectives, and macro priorities (one specific type — not the only one)
+- **Trajectory:** multi-phase, inter-phase dependencies (any duration) · **Initiative:** phases/stories/unblocks/delivery order for a named initiative · **Quarterly:** direction, period objectives, macro priorities (one specific type, not the only one)
 
 ## Operating rules
 
-- Roadmap must focus on results and capabilities, not extensive technical lists.
-- Every roadmap item must indicate expected value, dependencies, and progress signal.
-- The roadmap must show what is a commitment, what is a risk, and what is outside the period.
-- Whenever possible, each initiative should point to a corresponding epic.
+- Focus on results and capabilities, not extensive technical lists.
+- Every item: expected value, dependencies, progress signal.
+- Show what is a commitment, a risk, and outside the period.
+- Point each initiative to a corresponding epic whenever possible.
 
 ## How to build a trajectory roadmap (default)
-1. Declare the overarching objective of the journey.
-2. List 2-5 phases or initiatives (sequenced or parallel).
-3. Order by dependency and value — make sequencing explicit.
-4. For each phase: expected outcome, dependencies, progress signal, risks.
-5. Register what is a commitment, what is a risk, and what is out of scope.
-6. Validate that the narrative is observable and stakeholder-ready.
 
-## How to build a quarterly roadmap (specific type)
-Same as above, with period objective (quarter) as the time boundary.
-Use when stakeholders expect a period-based view (common for product/exec audiences).
+1. Declare the overarching objective.
+2. List 2–5 phases/initiatives (sequenced or parallel).
+3. Order by dependency and value — sequencing explicit.
+4. Per phase: expected outcome, dependencies, progress signal, risks.
+5. Register commitments, risks, and out of scope (per Operating rules).
+6. Validate the narrative is observable and stakeholder-ready.
 
-## How to build a roadmap by epic
-1. Declare the epic objective.
-2. Define phases or delivery waves.
-3. Relate stories by phase.
-4. Make unblocks, risks, and intermediate validations explicit.
-5. Confirm that the roadmap guides execution without replacing plans.
+**Quarterly:** same steps, period (quarter) objective as boundary — for period-based views (common product/exec).
+
+**By epic:** declare epic objective; define phases/waves; relate stories by phase; explicit unblocks, risks, intermediate validations; roadmap guides execution without replacing plans.
 
 ## Where to save
 
-- Initiative/trajectory roadmap: `planning/<initiative>/roadmap.md`
-- Quarterly roadmap: `planning/roadmaps/Q<N>-YYYY.md`
+- Initiative/trajectory: `<planning-root>/<initiative>/roadmap.md`
+- Quarterly: `<planning-root>/roadmaps/Q<N>-YYYY.md`
 
 ## Collaborative work
 
-When the team has 2+ developers, the roadmap should:
-- Identify parallel tracks (e.g., Backend, Frontend, AI Engineering) so devs can work simultaneously
-- Define interface contracts between tracks to minimize blocking
-- Show which stories/phases can run in parallel in the timeline
-- Ask about team size and composition during roadmap creation
+With 2+ developers: parallel tracks (e.g., Backend, Frontend, AI Engineering); interface contracts between tracks (minimize blocking); parallelizable stories/phases shown in timeline; ask team size/composition during creation.
 
-### Solo dev
-
-For solo-dev work, parallelism does not apply at execution time. The parallel-track structure still helps for future-proofing — annotate tracks that *could* split if a second dev joins later, but pick a serial sequence for actual delivery. Mermaid `flowchart` (dependencies) fits solo work better than `gantt` (schedules).
+**Solo dev:** no execution parallelism — serial sequence. Track structure still future-proofs: annotate tracks that *could* split if a second dev joins. `flowchart` (dependencies) over `gantt` (schedules).
 
 ## Chaining
 
-At the end of the roadmap, offer **only** `/agile-epic`:
-- "Do you want me to run `/agile-epic` to decompose the first initiative into stories?"
+Offer **only** `/agile-epic` at the end: "Do you want me to run `/agile-epic` to decompose the first initiative into stories?"
 
-> **Important:** The roadmap identifies initiatives at a macro level. Each initiative should be decomposed via `/agile-epic` before execution.
+> The roadmap identifies initiatives at macro level; decompose each via `/agile-epic` before execution.
 
 ## Template
 
@@ -141,4 +113,4 @@ flowchart LR
     E --> F["/agile-status"]
 ```
 
-This skill connects strategy and execution. For decomposition, use `/agile-epic`. For execution planning, use `/agile-story`.
+Strategy → execution (decomposition `/agile-epic`, execution planning `/agile-story` — see *Chaining*).

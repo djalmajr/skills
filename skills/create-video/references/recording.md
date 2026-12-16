@@ -1,6 +1,6 @@
 # Recording the UI
 
-Playwright `recordVideo` on a **demo script**, not a test with asserts.
+Playwright `recordVideo` on a **demo script** (no asserts).
 
 ## Shape
 
@@ -15,20 +15,11 @@ Template: [templates/record.mjs](../templates/record.mjs).
 
 ## Why continuous
 
-BGM mixed onto concatenated clips clicks at every boundary. One take = one audio bed.
-
-Per-beat files are acceptable only for VO-only rough cuts with `NO_BGM=1`.
+BGM on concatenated clips clicks at every boundary; one take = one bed. Per-beat files only for VO-only rough cuts (`NO_BGM=1`).
 
 ## Cursor overlay
 
-Inject after every navigation (including `framenavigated`):
-
-- Hide the native cursor (`cursor: none` on `html` + descendants).
-- Fixed 40×40 SVG pointer, drop shadow, `pointer-events: none`, z-index max.
-- `window.__demoSetCursor(x, y)` driven from Playwright `mouse.move`.
-- Scale down slightly on `mousedown`.
-
-Do not draw extra rings. Native `:hover` / `:focus` / `:active` are the emphasis.
+After every navigation (incl. `framenavigated`): hide native cursor (`cursor: none` on `html` + descendants); fixed 40×40 SVG pointer, drop shadow, `pointer-events: none`, max z-index; `window.__demoSetCursor(x, y)` from Playwright `mouse.move`; slight scale-down on `mousedown`. No extra rings — native `:hover`/`:focus`/`:active` emphasis.
 
 ## Motion rules
 
@@ -43,7 +34,7 @@ Keep a `forbidden` regex for labels: notification, bell, account, profile, logou
 
 ## Hydration
 
-SPA/SSR apps click-before-hydrate. The template waits for `html[data-hydrated='true']` by default. Change `hydration` in `beats.json` to whatever the app exposes (`#root` ready, `data-app-ready`, etc.). Re-install the cursor after nav.
+SPA/SSR: clicks can precede hydration. Template waits `html[data-hydrated='true']` by default; set `hydration` in `beats.json` to app's signal (`#root` ready, `data-app-ready`, …). Re-install cursor after nav.
 
 ## Login
 
@@ -63,8 +54,8 @@ SPA/SSR apps click-before-hydrate. The template waits for `html[data-hydrated='t
 holdMs = ceil((wavDuration + breath + 0.9) * 1000)
 ```
 
-Play actions first; sleep the remainder. If actions overrun, the next beat starts late — shorten actions, do not speed the mux.
+Actions first, sleep remainder. Overrun → next beat late: shorten actions, never speed mux.
 
 ## Seed
 
-The VO will name objects. Those objects must exist. Run the project's demo seed (or a dedicated screencast fixture) before recording. Empty states are only valid if the VO is about emptiness.
+VO names objects → they must exist. Run demo seed/dedicated screencast fixture before recording. Empty states only if VO is about emptiness.

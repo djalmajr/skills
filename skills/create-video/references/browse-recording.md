@@ -1,15 +1,15 @@
 # Record acceptance evidence with browse
 
-Use [anomalyco/browse](https://github.com/anomalyco/browse) with its MCP connected and the Chromium extension paired to the test browser. Its MP4 recording uses FFmpeg on the relay host.
+Use [anomalyco/browse](https://github.com/anomalyco/browse), pinned release (tested v0.4.0), MCP connected, Chromium extension paired to test browser. Install MCP + extension from same tag, never default branch; review release notes before upgrading. MP4 recording uses FFmpeg on relay host.
 
-1. Plan the initial state, visible actions and result. Prepare test data and sign in before starting. Open one dedicated tab and confirm it reaches the test environment.
-2. Set the viewport with `page.setViewportSize` before recording. Follow the requested sizes and evidence policy. For a compact acceptance clip, start with 12 fps and source quality 55. When responsiveness matters, record each required viewport with equivalent test data. Example sizes are 1280×800 desktop and 390×780 mobile.
-3. Use the guide cursor below. It glides to the next control and pauses briefly before the click. The ring confirms the click and the field outline stays visible during typing. Reinstall the guide after a full page navigation.
-4. Start and stop `browse.recording` on the dedicated tab. Use a writable browse file root and a local `.mp4` path. Hold on the result long enough to read it. Inspect the exported video for legibility, size, dimensions, and sensitive data.
+1. Plan initial state, visible actions, result. Prepare test data, sign in first. One dedicated tab; confirm it reaches test environment.
+2. `page.setViewportSize` before recording; follow requested sizes/evidence policy. Compact acceptance clip: start 12 fps, source quality 55. Responsiveness: each required viewport, equivalent data (e.g. 1280×800 desktop, 390×780 mobile).
+3. Guide cursor below: glides to next control, pauses before click; ring confirms click, field outline stays during typing. Reinstall after full navigation.
+4. Start/stop `browse.recording` on dedicated tab; writable browse file root, local `.mp4` path. Hold result readable-long. Inspect export: legibility, size, dimensions, sensitive data.
 
 ## Guide cursor
 
-Define these in a browse MCP script. The overlay observes the position of clicks and the bounds of edited fields. It leaves actual input and navigation to the browser controls.
+In a browse MCP script. Overlay only observes click positions + edited-field bounds; browser controls do input/navigation.
 
 ```js
 const installGuide = () => {
@@ -93,7 +93,7 @@ const guidedClick = async (locator) => {
 };
 ```
 
-After login, install the guide and run the planned actions using visible controls from `snapshot()`. This example shows the recording lifecycle around one click. Substitute the task's control and verification.
+After login: install guide, run planned actions via visible `snapshot()` controls. Example: recording lifecycle around one click — substitute your control/verification.
 
 ```js
 await page.evaluate(installGuide);

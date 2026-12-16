@@ -10,6 +10,8 @@ bunx skills add djalmajr/htm-ui --skill htm-ui
 
 Docs and official examples: `https://djalmajr.github.io/htm-ui/`, [`apps/docs`](https://github.com/djalmajr/htm-ui/tree/main/apps/docs), [`apps/todo`](https://github.com/djalmajr/htm-ui/tree/main/apps/todo).
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## Use it when
 
 - validating a UI flow before production implementation;
@@ -17,7 +19,7 @@ Docs and official examples: `https://djalmajr.github.io/htm-ui/`, [`apps/docs`](
 - exploring responsive behavior and real interactions;
 - sending verified running screens to Figma.
 
-Do not use it for production code, backend integration, delivery tracking, or design-tool prototypes (use `/agile-design` for Paper, Figma, Pen.dev, Penpot).
+Do not use it for production code, backend integration, delivery tracking, or design-tool prototypes (use `/agile-design` for Paper, Figma, Pen.dev, Penpot, OpenPencil).
 
 ## Invoke
 
@@ -25,13 +27,13 @@ Do not use it for production code, backend integration, delivery tracking, or de
 /agile-proto onboarding wizard with account, team, and review steps
 ```
 
-The default target is `planning/<initiative>/proto/`; existing projects may use `{app}/client-proto/`.
+The target for an initiative is `<planning-root>/<initiative>/proto/`; existing projects may use `{app}/client-proto/`.
 
 ## Stack contract
 
 - no build or package install;
 - components imported per file from `htm-ui/<module>.js`;
-- public source: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@main/packages/ui/`;
+- public source: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/`, pinned by `bootstrap.sh` to the commit that is current when the prototype is created (never a branch name);
 - `theme.css` and `ui.css` linked from the same origin;
 - HTM tagged templates, never JSX;
 - one scene per route file;
@@ -43,7 +45,7 @@ The template bundled in this skill is only the proto glue (z-proto, routes, Figm
 
 ## Example flow
 
-1. Run `templates/scripts/bootstrap.sh` on the target (injects the `@theme` from `THEMING.md`).
+1. Run `templates/scripts/bootstrap.sh` on the target (pins HTM UI and z-proto to their current commits and injects the `@theme` from `THEMING.md` at that commit).
 2. Confirm the `htm-ui` skill is installed; if not, install it or follow the docs/CDN.
 3. Inspect HTM UI docs/source for the needed components.
 4. Compose the **product** scenes with per-file imports (`htm-ui/button.js`, `htm-ui/card.js`, …).

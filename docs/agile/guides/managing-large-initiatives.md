@@ -25,7 +25,9 @@ The intake structures:
 
 **Recommendation:** "This is a large, strategic problem -> `/agile-roadmap` to plan the quarters, then `/agile-epic` to decompose it."
 
-Save to: `planning/payment-migration/intake.md`
+Save to: `<planning-root>/payment-migration/intake.md`
+
+Paths here use `<planning-root>` for the resolved planning root — `planning/` (versioned) or `.agents/plans/` (local), per the planning root rule in `docs/conventions.md`.
 
 ### Step 2: Build the roadmap
 
@@ -53,7 +55,7 @@ The skill reads the intake and structures the initiative roadmap:
 
 **Risks:** PCI audit in Q2 may conflict with Phase 2; Stripe API rate limits during migration batch
 
-Save to: `planning/payment-system-overhaul/roadmap.md`
+Save to: `<planning-root>/payment-system-overhaul/roadmap.md`
 
 ### Step 3: Decompose into stories with epic
 
@@ -81,14 +83,14 @@ The skill reads the intake and roadmap, then decomposes by vertical value slice 
 
 **Implementation order:** Story 1 first (unblocks all), Stories 2+3 in parallel after Story 1, Story 4 after Story 1, Story 5 last.
 
-Save to: `planning/payment-migration/epics/01-payment-overhaul/`
+Save to: `<planning-root>/payment-migration/epics/01-payment-overhaul/`
 
 ### Step 4: Execute stories
 
 For each story in the epic, create execution plans with `/agile-story`:
 
 ```
-/task planning/payment-migration/epics/01-payment-overhaul/02-webhook-handler.md
+/task <planning-root>/payment-migration/epics/01-payment-overhaul/02-webhook-handler.md
 ```
 
 The task reads the story file and adds detailed execution tasks, file mappings, and verification steps.
@@ -110,7 +112,7 @@ The report consolidates from checkpoints, plans, and the epic:
 - **Decisions needed:** Customer migration in Phase 2 or Phase 3?
 - **Next steps:** Complete webhook retry logic (Friday), unblock bank API docs (Monday)
 
-Save to: `planning/payment-system-overhaul/status/report-2026-04-25.md`
+Save to: `<planning-root>/payment-system-overhaul/status/report-2026-04-25.md`
 
 ---
 

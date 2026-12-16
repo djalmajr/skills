@@ -14,6 +14,8 @@ import { join } from "node:path"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { web } from "@e2e-dev/web"
 import { defineConfig } from "e2e"
+// Copy planner-envelope.mjs beside this config; see references/e2e-exploration.md.
+import { withPlannerEnvelope } from "./planner-envelope.mjs"
 
 // The operator of the project writes this policy for the environment the run
 // touches: what the agent may do here and what it must not do. The runner's
@@ -117,7 +119,7 @@ export default defineConfig({
   cache: "off",
   agents: {
     default: {
-      model: model.chatModel(MODEL_ID),
+      model: withPlannerEnvelope(model.chatModel(MODEL_ID)),
       maxInputTokens: MAX_INPUT_TOKENS,
       // Keep both prompts when merging this file into an existing config:
       // they carry the operator's policy and the evidence rule, not decoration.

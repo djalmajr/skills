@@ -2,116 +2,94 @@
 
 ## The stamp
 
-`docs/.verified-at` holds one line: the SHA of the commit at which the lint
-last passed — and nothing else. There is no policy hash to keep in sync: the
-conf is versioned with the repository, so changing the checker configuration
-is a code change that shows up in the diff like any other, and the stamp
-certifies one thing only — "the citations matched the code at this commit",
-not "under this gate". The `--require-mermaid` and `--require-render` flags
-(and the `REQUIRE_*` conf keys) decide what a run accepts and never touch the
-stamp's content. Adding, renaming or removing a chapter is normal flow, never
-invalidates the stamp and never hides the drift report.
-`sh docs/tools/verificar.sh --stamp` writes it after a green run, and
-`check-drift.py` always answers against the SHA the stamp holds, whatever the
-current configuration is: flipping a policy never refuses the stamp, never
-hides or erases a pending report, and never sends you to restamp over
-unreviewed drift — and a committed change to the conf itself is reported for
-review, not treated as a silent re-reading of the tree (see `config changed`
-below). It is a baseline, not a lock: the
-later green run legitimately overwrites the earlier one, and nothing outside
-the file depends on it. A repository with no stamp runs the lint normally; the
-first `--stamp` after a green lint starts the update cycle. If the stamp names
-a commit the branch history no longer contains (a rewritten branch),
-`check-drift.py` exits 2: re-run the lint and re-stamp by hand.
+`docs/.verified-at`: one line, the SHA of the commit at which lint last
+passed — nothing else. No policy hash to sync: the conf is versioned, so
+checker-config changes are code changes in the diff, and the stamp certifies
+only "citations matched the code at this commit", not "under this gate".
+`--require-mermaid`/`--require-render` (and `REQUIRE_*` keys) decide what a
+run accepts, never the stamp's content. Adding/renaming/removing a chapter
+never invalidates it nor hides drift. `sh docs/tools/verificar.sh --stamp`
+writes it after a green run; `check-drift.py` always answers against the
+stamped SHA whatever the current conf — flipping policy never refuses the
+stamp, never hides or erases a pending report, and never sends you to restamp over unreviewed drift
+(a committed conf change is reported for review: `config changed`, below).
+Baseline, not lock: a later green run overwrites it; nothing outside depends
+on it. No stamp → lint normally; first green `--stamp` starts the cycle.
+Stamp naming a commit rewritten out of branch history → `check-drift.py`
+exit 2: re-run lint, re-stamp by hand.
 
 ## What the detector reports
 
-`check-drift.py` compares the stamp with `HEAD` and classifies each citation.
-It only reports — it never edits a document, because the number written in
-the text may already be the right number for HEAD (a citation added or already
-renumbered in the very change that moved the code), and only the reviewer can
-tell. Every entry is grouped by the citing chapter, and `changed`, `moved?`
-and `renamed` entries quote the cited lines **as they read at the stamp**, the
-lines at HEAD under the number **written** in the document (`at head
-written`) and, for `moved?`, the lines at HEAD under the mapped candidate
-numbers (`at head candidate`) — each up to 120 characters.
+`check-drift.py` (stamp vs `HEAD`) classifies each citation. Report-only —
+never edits, because the written number may already suit HEAD (citation
+added/already renumbered in the moving change); only the reviewer can tell.
+Grouped by citing chapter. `changed`/`moved?`/`renamed` quote cited lines
+**as at the stamp**, lines at HEAD under the **written** number (`at head written`), and for `moved?` lines at mapped candidate
+numbers (`at head candidate`) — each ≤120 chars.
 
-- **changed** — the cited file was modified and the citation's own lines were
-  touched: the cited range overlaps a changed hunk of `git diff -U0`, or new
-  lines were inserted inside it. The text must be read against the new code:
-  the two quoted texts show what the sentence was verified against and what
-  stands at the written place now.
-- **removed / renamed** — the cited file was deleted, or `git -M` pairs it to
-  a new path (the report shows the new path and the lines there now).
-- **moved?** — the cited content survived intact at different line numbers:
-  the mapping to the probable new numbers is a **hypothesis from the diff,
-  not a verdict**. Before touching anything, read the claim and the code at
-  HEAD at the written number: the stamp and candidate texts reading the same
-  only shows the content shifted — it does NOT prove the written number is
-  wrong (the author may have fixed the number in the same PR; the `at head
-  written` text is what that number holds now). Renumber only the citations
-  whose written line no longer holds the claim. The block still blocks the
-  stamp: the report says `possible stale numbers` and exits 1, never `no
-  drift`, because restamping over an unreviewed moved citation may leave the
-  text pointing at other content.
-- **broken** — the citation resolves to no file at all, in the stamp tree or
-  at HEAD: the lint would already have failed it; it is listed so the drift
-  report is a complete work list.
-- **config changed** — the configuration file itself (`docs/tools/`
-  `docs-workflow.conf`) changed between the stamp and HEAD. The conf resolves
-  what file every citation names (`ATTRS`, `EXT`, `ROOT_FILES`), so it counts
-  as cited by every citation: when the diff touches it, every citation is
-  listed once more under this kind, with the cited lines as they read at HEAD
-  under the current configuration. Reviewing all of them is mandatory before
-  the stamp moves: a redirected citation (`ATTRS src=a` -> `src=b` between two
-  existing trees) shows no code diff at all, and without this kind the report
-  would say `no drift` while the sentence now describes a different file.
-  A `skipped` citation (its sibling repository is absent, so the checker
-  could not open it) is listed under this kind too, with the skip reason
-  stated: the conf is exactly what decides whether that citation is checked
-  and against which file, so a conf change must not let it hide behind
-  `no drift`. Skipped citations are also listed with their reason on every
-  run (`skipped: N citations not checked`); they alone do not fail the
-  report, because the file they name is simply not in this checkout.
+- **changed** — file modified and the citation's own lines touched: range
+  overlaps a `git diff -U0` hunk, or new lines inserted inside it. Read text
+  against new code: the two quotes show what was verified and what stands at
+  the written place now.
+- **removed / renamed** — file deleted, or `git -M` pairs it to a new path
+  (report shows new path + lines there).
+- **moved?** — content intact at different numbers: the mapping is a
+  **hypothesis from the diff, not a verdict**. Before touching anything, read
+  claim + code at HEAD at the written number: identical stamp/candidate texts
+  only show a shift — they do NOT prove the written number wrong (author may
+  have fixed it in the same PR; `at head written` shows what it holds now).
+  Renumber only citations whose written line no longer holds the claim. The
+  block still blocks the stamp: report says `possible stale numbers`, exit 1,
+  never `no drift` — restamping over unreviewed `moved?` may point text at
+  other content.
+- **broken** — resolves to no file at stamp or HEAD: lint already failed it;
+  listed so the report is a complete work list.
+- **config changed** — `docs/tools/docs-workflow.conf` changed stamp→HEAD.
+  The conf resolves what file every citation names (`ATTRS`, `EXT`,
+  `ROOT_FILES`), so it counts as cited by every citation: a touching diff
+  lists each citation once more under this kind, lines as at HEAD under the
+  current conf. Reviewing all is mandatory before the stamp moves: a
+  redirected citation (`ATTRS src=a` → `src=b`, both trees exist) shows no
+  code diff, and without this kind the report would say `no drift` while the
+  sentence describes another file. `skipped` citations (sibling absent,
+  checker could not open them) are listed here too, with the skip reason: the
+  conf decides whether/how they are checked, so a conf change must not hide
+  them behind `no drift`. Skipped citations also appear every run (`skipped:
+  N citations not checked`); alone they do not fail the report — the file is
+  simply not in this checkout.
 
-A file modified outside every cited range produces nothing for its citations;
-a file added after the stamp produces nothing (the docs are already newer
-there). Exit codes: 0 no drift, 1 drift listed (moved counts), 2 setup error
-(no stamp, no git, stamp not a commit).
+File modified outside every cited range, or added after the stamp: nothing
+(docs already newer there). Exits: 0 no drift, 1 drift listed (`moved?`
+counts), 2 setup error (no stamp, no git, stamp not a commit).
 
 ## The loop
 
-1. `python3 docs/tools/check-drift.py` — read the report; it groups by
-   chapter, so the work unit is one chapter, not one file.
-2. For each listed chapter: open the code behind the drifted citation — the
-   claim, the code at HEAD, and the text at the written number — before
-   editing. Fix the sentence to what the code does now (this is the review
-   discipline, at miniature: the line sustains the sentence, or the claim is
-   cut); for the `moved?` entries, renumber the ones whose written line no
-   longer holds the claim — by hand, in the editor, like any other text fix.
-   When the report ends in `possible stale numbers` only, the whole list is
-   judgment against the written texts, not blind renumbering.
-3. `sh docs/tools/verificar.sh --stamp` — the lint must be green; the stamp
-   moves to the commit you just verified against. Do **not** rerun the
-   detector between step 2 and this step: the report is relative to the stamp,
-   and your edits were written against it; it is the stamp that must move.
-4. The update is one change, one commit: doc edits and stamp together, so
-   "the stamp is old" always means "drift exists", never "drift is unknown".
+1. `python3 docs/tools/check-drift.py` — grouped by chapter: the work unit
+   is one chapter, not one file.
+2. Per listed chapter: open the code behind each drifted citation — claim,
+   code at HEAD, text at the written number — before editing. Fix the sentence
+   to current code (miniature review discipline: line sustains sentence, or
+   cut the claim). `moved?`: renumber only claims the written line no longer
+   holds, by hand in the editor. Report ending only in `possible stale
+   numbers`: the whole list is judgment against written texts, not blind
+   renumbering.
+3. `sh docs/tools/verificar.sh --stamp` — lint green; stamp moves to the
+   verified commit. Do **not** rerun the detector between steps 2–3: the
+   report is relative to the stamp (your edits were written against it); the
+   stamp moves, not the report.
+4. One change, one commit: doc edits + stamp together, so "stamp is old"
+   always means "drift exists", never "drift unknown".
 
-When the drift is months wide (a stalled stamp), each touched chapter is
-really a mini write-slice: run it with the chapter model and a review pass,
-not as a citation fix; past some point, re-running `--mode=adopt` is the
-honest answer.
+Months of drift (stalled stamp): each touched chapter is a mini write-slice
+— chapter model + review pass, not a citation fix; past some point,
+`--mode=adopt` again is the honest answer.
 
 ## Frequency
 
-- `lint`: every PR that touches the docs or cited code, in CI
-  (`templates/ci/`). It needs no stamp and writes nothing.
-- `update`: at least once per release, and on a period the team sets for
-  low-release-pace systems. A nonempty drift report is the ticket: it lists
-  chapters, not a vague "docs are stale".
-- Scheduling: the drift step of the CI example runs on a schedule (weekly
-  suits most teams); the same call fits the harness's own scheduler ("run
-  docs-workflow --mode=update"), which additionally lets the agent fix the
-  listed chapters and propose the commit in the same session where CI only
-  reports.
+- `lint`: every PR touching docs/cited code, CI (`templates/ci/`). No stamp
+  needed; writes nothing.
+- `update`: ≥ once per release; team-set period for low-release-pace systems.
+  Nonempty drift report = the ticket (chapters listed, not vague "stale").
+- Scheduling: CI example's drift step weekly suits most teams; the harness
+  scheduler ("run docs-workflow --mode=update") additionally fixes listed
+  chapters and proposes the commit in-session, where CI only reports.

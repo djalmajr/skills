@@ -2,6 +2,8 @@
 
 Creates a clear, proportionally-sized execution plan for small and localized changes. It maps exact files, defines verifiable tasks, and produces a checklist-ready artifact that can be implemented immediately. It's the last step before writing code. Also used for individual story execution from an epic.
 
+> In paths, `<planning-root>` stands for `planning/` or `.agents/plans/`, per the planning root rule in [`docs/conventions.md`](../conventions.md).
+
 ## When to use
 
 - Small and localized work -- a bug fix, a config change, a single feature
@@ -33,7 +35,7 @@ A bug report shows password reset tokens never expire:
 1. Start by invoking: `/agile-story password reset tokens not expiring`
 2. The skill explores the code and identifies the relevant files.
 3. It builds the plan with context, files, tasks, and verification.
-4. Save to: `.agents/plans/password-reset-expiry.md`
+4. Save to: `<planning-root>/password-reset-expiry.md`
 5. After confirmation, implement following the checklist.
 6. When done, the skill suggests: `/agile-status` (closure mode) to close the delivery.
 
@@ -41,15 +43,15 @@ A bug report shows password reset tokens never expire:
 
 A story from the payments epic needs an execution plan:
 
-1. Start by invoking: `/agile-story planning/payment-migration/epics/01-payment-overhaul/02-webhook-handler.md`
+1. Start by invoking: `/agile-story <planning-root>/payment-migration/epics/01-payment-overhaul/02-webhook-handler.md`
 2. The skill reads the story file and adds detailed execution tasks and file mappings.
 3. The tasks and verification sections are added to the existing story file.
 4. Implement following the checklist.
 
 ## File locations
 
-- **Standalone:** `.agents/plans/<name>.md`
-- **Part of an initiative:** `planning/<initiative>/epics/NN-<epic>/NN-story-name.md` (tasks added to story file)
+- **Standalone:** `<planning-root>/<name>.md`
+- **Part of an initiative:** `<planning-root>/<initiative>/epics/NN-<epic>/NN-story-name.md` (tasks added to story file)
 
 ## Workflow integration
 

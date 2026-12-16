@@ -1,9 +1,6 @@
 # `x-parity` — parity-gate configuration
 
-Optional block in the project's root `DESIGN.md` front matter (extended key;
-consumers of the Google DESIGN.md format ignore unknown keys). It is the ONLY
-configuration source for the scripts — nothing project-specific lives in the
-skill.
+Optional root `DESIGN.md` front-matter block (extended key; Google DESIGN.md consumers ignore unknown keys). ONLY scripts' config source — nothing project-specific in skill.
 
 ```yaml
 x-parity:
@@ -32,64 +29,13 @@ x-parity:
 
 Rules:
 
-- Every `include` entry must be an existing directory relative to the root;
-  a missing path or a file is a configuration error (exit 2), never a green gate.
-- Fixed scanner hygiene (not configurable): `node_modules`, dot-directories,
-  and `*.test.*` / `*.spec.*` files are not scanned.
-- `forbidden`/`allowed` encode the project's closed vocabulary; every
-  `allowed` entry corresponds to an owner-indicated exception in the
-  `DESIGN.md` prose (exceptions / Do's & Don'ts). Candidates are the contents
-  of string literals (single, double and template quotes, template `${…}`
-  expressions scanned recursively), split on whitespace; that reaches JSX
-  `className`, `cn()`/`clsx()` arrays, object keys, templates and ternaries.
-  A leading bracket group is an arbitrary variant only when followed by `:`
-  (`[&_p]:text-sm`); a bare `[` from JS syntax is never one. Other variants
-  are stripped by bracket-aware `:` splitting outside brackets; text inside
-  arbitrary-variant brackets (`[&_[data-value='text-[13px]']]`) is a selector.
-  `forbidden` regexes are anchored at the BASE utility start and `allowed`
-  compares it whole, so a utility-like suffix in a URL, test ID or CSS text is
-  not a class. Tailwind's important marker (`!` after variants or at the end,
-  as in `dark:!text-[13px]` / `text-[13px]!`) is removed from the base before
-  both checks; the marker never turns another utility into an allowlist match.
-- `cssVars` compares the EXACT value (normalized for whitespace/case) of the
-  LAST declaration of the var across ALL TOP-LEVEL blocks whose selector
-  normalizes to the indicated selector (CSS last-wins) — never "anywhere in
-  the file": an alternate theme with the same value does not mask a broken
-  `:root`. A later block with a different spelling of the same selector
-  list (quoted/unquoted attribute values, line wraps) still wins.
-- Selector lists use a conservative tokenizer: whitespace/newlines collapse
-  to ONE descendant combinator (never deleted), `> + ~` and attribute
-  operator/value/modifier are kept, comma-separated item order is significant,
-  and quoted/unquoted attribute values are equivalent ONLY when the decoded
-  value is a valid CSS identifier (`[data-theme=dark]` ≡ `[data-theme="dark"]`
-  ≡ `[data-theme='dark']`, but `[data-theme=dark i]` ≠ `[data-theme="dark i"]`
-  and `[data-theme=dark]` ≠ `[data-theme="dark "]`). Anything that cannot be
-  parsed confidently is compared literally. Distinct lists (`.dark` vs
-  `.dark, [data-theme=dark]`) are NOT merged.
-- A mapping selector may name a top-level at-rule block EXACTLY as written:
-  `@theme` or `@theme inline` (whitespace normalized), with the same last-wins
-  and exact-value rules. Other at-rules (`@layer`, `@media`, …) and a target
-  selector nested inside them are REJECTED with an explicit error: this
-  scanner does not resolve at-rule context. Move the mapped vars to the top
-  level or swap the gate for a real CSS parser. For a mapping to `@theme` or
-  `@theme inline`, the var is read across ALL top-level `@theme`, `@theme inline`
-  and `@theme <modifiers>` blocks: two distinct normalized headers declaring it
-  are rejected with `competing @theme declarations` naming both headers (the
-  scanner does not resolve Tailwind precedence); repeated declarations under
-  the same header keep CSS last-wins.
-- Comments and strings are masked only for STRUCTURAL scanning and declaration
-  lookup; the VALUE is extracted from the original CSS with quote-aware
-  reading (values with `;`/`{` inside quotes do not cut early). Comparison is
-  lexically EXACT after trim/case/whitespace: `serif` (generic family) ≠
-  `"serif"` (literal name). If CSS declares quotes, the token value includes
-  them — in YAML: `fontFamily: '"Inter"'` (YAML delimiters do not count;
-  inner quotes do).
-- The var name is anchored at a declaration boundary (block start or
-  `;`/`{`/`}`): `--alias--primary:` NEVER satisfies a `--primary` mapping.
-  Only relative depth 0 counts: `--primary` inside a nested rule
-  (`:root { .child { … } }`) is not a declaration of the target scope.
-- On mismatch → either the CSS or the token is wrong; decide with the owner
-  and align them.
-- Runtime requirement: **Bun >= 1.2.21** (native `Bun.YAML`). In the consumer,
-  scripts are VENDORED into `scripts/design/` by bootstrap; CI uses those
-  copies (the runner has no access to the private skills checkout).
+- Every `include` must be an existing directory relative to root; missing path or file = config error (exit 2), never a green gate.
+- Fixed scanner hygiene (not configurable): `node_modules`, dot-directories, `*.test.*`/`*.spec.*` not scanned.
+- `forbidden`/`allowed` = project's closed vocabulary; every `allowed` entry corresponds to an owner-indicated `DESIGN.md` prose exception (exceptions / Do's & Don'ts). Candidates = string-literal contents (single/double/template quotes; template `${…}` expressions scanned recursively), split on whitespace — reaches JSX `className`, `cn()`/`clsx()` arrays, object keys, templates, ternaries. Leading bracket group = arbitrary variant only when followed by `:` (`[&_p]:text-sm`); bare JS `[` never one. Other variants stripped by bracket-aware `:` splitting outside brackets, so `dark:text-[13px]` is checked as `text-[13px]`; text inside arbitrary-variant brackets (`[&_[data-value='text-[13px]']]`) is a selector. `forbidden` regexes anchored at BASE start, `allowed` compares whole base — utility-like suffix in URL/test ID/CSS text is not a class. Tailwind important marker (`!` after variants or at end: `dark:!text-[13px]`, `text-[13px]!`) removed from base before both checks; never turns another utility into an allowlist match.
+- `cssVars`: EXACT value (whitespace/case-normalized) of LAST declaration across ALL TOP-LEVEL blocks normalizing to indicated selector (last-wins) — never "anywhere": alternate theme same value can't mask broken `:root`. Later differently-spelled same list (quoted/unquoted, wraps) still wins.
+- Selector lists: conservative tokenizer — whitespace/newlines collapse to ONE descendant combinator (never deleted); `> + ~`, attribute operator/value/modifier kept; comma-item order significant; quoted/unquoted attribute values equivalent ONLY when decoded value is a valid CSS identifier (`[data-theme=dark]` ≡ `[data-theme="dark"]` ≡ `[data-theme='dark']`, but `[data-theme=dark i]` ≠ `[data-theme="dark i"]`, `[data-theme=dark]` ≠ `[data-theme="dark "]`). Anything that cannot be parsed confidently is compared literally; multi-line selector heads are supported. Distinct lists (`.dark` vs `.dark, [data-theme=dark]`) NOT merged.
+- Mapping selector may name a top-level at-rule block EXACTLY as written: `@theme` or `@theme inline` (whitespace normalized), same last-wins/exact-value rules. Other at-rules (`@layer`, `@media`, …) and targets nested inside them REJECTED with explicit error — scanner does not resolve at-rule context. Move mapped vars to top level or swap in a real CSS parser. For `@theme`/`@theme inline` mappings: var read across ALL top-level `@theme`, `@theme inline`, `@theme <modifiers>` blocks; two distinct normalized headers declaring it rejected with `competing @theme declarations` naming both headers (scanner does not resolve Tailwind precedence); repeats under same header keep CSS last-wins.
+- Comments/strings masked only for STRUCTURAL scanning/declaration lookup; VALUE and selector heads read from original CSS quote-aware (quoted `;`/`{` do not cut early). Comparison lexically EXACT after trim/case/whitespace: `serif` ≠ `"serif"`. CSS quotes → token value includes them — YAML: `fontFamily: '"Inter"'` (YAML delimiters don't count; inner quotes do).
+- Var name anchored at declaration boundary (block start or `;`/`{`/`}`): `--alias--primary:` never satisfies `--primary`. Only relative depth 0 counts: nested `--primary` (`:root { .child { … } }`) is not a declaration of the target scope.
+- Mismatch → CSS or token wrong; owner decides, align them.
+- Runtime: **Bun >= 1.2.21** (native `Bun.YAML`). Consumer scripts VENDORED into `scripts/design/` by bootstrap; CI uses those copies (runner has no access to private skills checkout).

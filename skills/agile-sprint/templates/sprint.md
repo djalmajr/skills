@@ -41,4 +41,4 @@
 ## Recommended next step
 - `/agile-story` for the first item of the sprint
 
-<!-- Save to: planning/sprints/sprint-YYYY-MM-DD.md -->
+<!-- Save to: <planning-root>/sprints/sprint-YYYY-MM-DD.md -->
