@@ -24,17 +24,14 @@ Z_PROTO_REF="${Z_PROTO_REF:-$(resolve_ref djalmajr/z-proto Z_PROTO_REF)}"
 for ref in "$HTM_UI_REF" "$Z_PROTO_REF"; do
   [[ "$ref" =~ ^[0-9a-f]{7,40}$ ]] || { echo "error: not a commit SHA: $ref" >&2; exit 1; }
 done
-HTM_UI_ORIGIN="${HTM_UI_ORIGIN:-https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@$HTM_UI_REF}"
-THEMING_URL="${HTM_UI_THEMING:-$HTM_UI_ORIGIN/THEMING.md}"
+# The theme comes from the same pinned commit as the components.
+THEMING_URL="https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@$HTM_UI_REF/THEMING.md"
 
 mkdir -p "$DEST/routes"
 cp "$SKILL_DIR/index.html" "$SKILL_DIR/index.css" "$SKILL_DIR/index.js" "$DEST/"
 cp "$SKILL_DIR/routes/home.js" "$DEST/routes/"
-HTM_UI_REF="$HTM_UI_REF" Z_PROTO_REF="$Z_PROTO_REF" perl -pi -e \
-  's/\{\{HTM_UI_REF\}\}/$ENV{HTM_UI_REF}/g; s/\{\{Z_PROTO_REF\}\}/$ENV{Z_PROTO_REF}/g' "$DEST/index.html"
-echo "Pinned HTM UI at $HTM_UI_REF and z-proto at $Z_PROTO_REF"
 
-export DEST THEMING_URL
+export DEST THEMING_URL HTM_UI_REF Z_PROTO_REF
 python3 - <<'PY'
 import os, pathlib, re, sys, urllib.request
 
@@ -42,6 +39,12 @@ dest = pathlib.Path(os.environ["DEST"])
 url = os.environ["THEMING_URL"]
 html_path = dest / "index.html"
 html = html_path.read_text(encoding="utf-8")
+# Write the pins before anything that can stop early, so index.html never keeps
+# a {{...}} placeholder.
+html = html.replace("{{HTM_UI_REF}}", os.environ["HTM_UI_REF"])
+html = html.replace("{{Z_PROTO_REF}}", os.environ["Z_PROTO_REF"])
+html_path.write_text(html, encoding="utf-8")
+print(f"Pinned HTM UI at {os.environ['HTM_UI_REF']} and z-proto at {os.environ['Z_PROTO_REF']}")
 
 try:
     with urllib.request.urlopen(url, timeout=20) as response:
