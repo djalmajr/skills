@@ -49,6 +49,8 @@ The copyable starter is [templates/skills.config.json](templates/skills.config.j
 
 When the project uses the e2e CLI, guide installing and checking the official `e2e` skill and the `e2e mcp` server for the harness in use (per project or per user), and configure each applicable target — web, API HTTP, mobile, desktop macOS, Electron — recording a target that does not apply with its reason. The commands per harness, the Node version trap for the MCP command, and the target list are in [the e2e reference](references/e2e-exploration.md#install-the-e2e-skill-and-mcp-and-configure-targets).
 
+When the project uses Tear (`races`), also guide installing Tear's own agent skill (per project or per user). That skill follows the Tear repository's default branch, so for the API the guide of the installed package wins: see [the Tear reference](references/tear-races.md#install-tears-agent-skill).
+
 ## Walkthrough
 
 For `run` and `all`, read [the walkthrough procedure and report format](references/walkthrough.md). Check that the configured session browser or e2e MCP tools are actually available and that the app and test data are ready. Use the project's known run command when authorized to start the app. The flow's entry point is the first page. Reach every subsequent screen through visible UI actions. Record a blocked route and a screenshot when users cannot find it.

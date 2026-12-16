@@ -18,6 +18,34 @@ Add `@anomaly/tear` and `@anomaly/tear-browser` as development dependencies; gen
 
 **Install the right Chromium.** The browser adapter pins its own `playwright-core`, which can differ from the project's Playwright. Running `npx playwright-core install chromium-headless-shell` without a version installs the project's build, and the test then fails to launch. Read the version `@anomaly/tear-browser` pins in its `package.json` and install with it, `npx playwright-core@<that version> install chromium-headless-shell`, and keep that as a script (for example `test:tear:install`).
 
+### Install Tear's agent skill
+
+The guide above also ships as an agent skill in the `anomalyco/tear` repository. Install it so the coding agent finds Tear when a task asks for a property, model or race test:
+
+- Per project: `npx skills add anomalyco/tear -s tear -y` writes `.agents/skills/tear/`, with a link at `.claude/skills/tear/`, and records the source in `skills-lock.json`.
+- Per user: `npx skills add anomalyco/tear -s tear -g -a claude-code codex opencode pi -y` writes the `.agents/skills/tear` directory in the home directory, read by Codex, OpenCode and Pi, with a link for Claude Code. Update with `npx skills update`.
+
+The `skills` CLI installs the repository's default branch, not the package version the project pins, and the two can differ: the branch can name generators, replay-token prefixes and host languages that the installed package does not have yet. Use the agent skill to choose the layer and the shape. For the API, the guide of the installed package (`npx tear skill`) wins.
+
+### Upstream examples by shape
+
+Read the example closest to the race **at the tag of the installed version** (`https://github.com/anomalyco/tear/tree/v<version>/examples/<name>`), instead of copying code into the project from memory or from this reference:
+
+| Shape | Example |
+|---|---|
+| Browser component, stand-in services | `component-app` |
+| Page with a JS backend as a system | `browser-chat` |
+| Local host, first model test | `rare-path-ts`, `query-cache-ts` |
+| Concurrent rounds (double claim, lost update) | `ledger`, `replica-push-ts` |
+| Processes racing over HTTP or WebSocket | `two-host-race`, `node-http-race` (real Node.js), `ws-race` |
+| Cloudflare Worker with a Durable Object, D1 and a queue | `seat-booking` |
+| Retries and backoff | `retry-backoff` |
+| Statements against MySQL | `db-gates-ts` (gates on the app's pool), `mysql-host-ts` (Tear's own MySQL server) |
+| External LLM service | `llm-chat` |
+| Host written in Rust | `counter`, `stream-race` |
+
+Example names change between versions: list the tag's `examples/` folder first.
+
 ## Pick the shape
 
 | The race lives in | Write |
@@ -44,6 +72,15 @@ These came up when adopting Tear in real projects (React, and Angular served as 
 - **Browser hosts do not take `concurrency`;** the search explores orders between steps.
 - **`reply()` does not run before the `check` of an `env/advance` step:** read counts from the page (the snapshot) rather than from state that `reply()` updates.
 
+### Invariants that pass for the wrong reason
+
+A reviewer found each of these in a browser model test that was already green; each one hid the race the test existed for:
+
+- **Count only what the action caused.** An invariant such as "a write triggers a refetch" must count only the requests that were not already open when the write was confirmed. A poll already in flight predates the write, answers with the old data, and satisfies a loose check.
+- **An unreachable action passes vacuously.** If the run never reaches the action under test (the menu never opens, the delete is never offered), every invariant about it holds trivially. Assert reachability: in the settle after each action of the chain, the next control or request is present (the menu after opening it, the dialog after the click, the request after the confirmation).
+- **Reachability, not step deadlines.** "X happens within N steps" raises false alarms on some seeds, because the search spends steps on other choices. Check reachability in the same settle, assert the whole chain once at `maxSteps`, and while a reply the chain needs is pending, stop offering choices that make no progress, so the backlog stays finite.
+- **Exit animations under the virtual clock.** A component library's exit overlay (an inert layer kept during a transition) may never leave the hit test under Tear's clock and intercept coordinate clicks. Dispatching the click on the element (`el.click()`) still runs the real handler; record the deviation in the test's README, since it skips the hit test.
+
 ## Back-end races
 
 A back-end race test pays off when the defect needs a particular interleaving of concurrent work, and a sequential test cannot reach it:
@@ -66,6 +103,15 @@ What each host puts under test:
 - **`pbt`** (`@anomaly/tear/pbt`): no host and no interleaving — properties over generated inputs, for the parts of a back-end rule that hold per input. A failing property saves its counterexample and replays with `PBT_REPLAY=tpbt1_…`; pin the minimal input with `.example([...])` once fixed.
 
 Keep model state only where it is the oracle — idempotency keys already applied, the number of effects expected — never a shadow copy of the store. Assert in `check` the invariant the whole round must preserve, not which concurrent request won.
+
+### A back end in another language
+
+Tear ships host helpers for TypeScript, Rust and Swift, and property tests for the same languages (`@anomaly/tear/pbt`, `tear-pbt`, `TearPBT`); check the installed guide, since later versions add languages. A service in another language (Go, Python, Java, …) has two paths:
+
+- **A process host** (`tear test --host '<cmd>'`), a process that speaks Tear's JSON-lines host protocol (`reference/host-protocol.mdx` in the book). An adapter process can start the service and turn each action into a request. This gives sequences of actions, concurrent rounds, shrinking and a replay token. Time is Tear's: every request carries Tear's clock (`nowNs`), but only code that reads that clock runs on it. A server binary keeps its own timers and wall clock unless the service takes an injected clock, and `--twice` reports the divergence. Use this path for races between processes: several instances, failover, admission under concurrent clients.
+- **The language's own deterministic tools** for what lives inside one process: a virtual clock (in Go, `testing/synctest`), property tests (in Go, `testing/quick` or a property library) and native fuzzing for parsers. These are not Tear, but they follow the same rules here: a planted defect that the test catches, and a recorded seed or counterexample pinned as a regression.
+
+Pick by where the race lives. Queue deadlines and timers inside one service go to the virtual clock. Sequences across processes go to the process host, with timing kept out of the invariants unless the service reads Tear's clock.
 
 ## CI on Linux: the sandbox needs `unshare()`
 
