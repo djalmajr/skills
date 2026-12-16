@@ -17,7 +17,14 @@ Write every artifact and reply in the user's language, with correct grammar and 
 
 Resolve design files and index from the initiative's repository, not the skills repository. From a sibling repo, prepend the explicit project root. Ask only if genuinely ambiguous.
 
-Prototypes live flat in `designs/<initiative>/` at the project root — visual file (e.g. `.fig`) and `README.md` index side by side, no `design/` subfolder, versioned for team review. If the project already keeps them at `planning/<initiative>/design/`, keep that layout.
+Versioning the prototype is optional. The **design root** is the folder that holds the visual file (e.g. `.fig`) and the `README.md` index flat, side by side, in `<design-root>/<initiative>/` (no `design/` subfolder). Resolve where it lives, in order:
+
+1. `skills.config.json` at the project root, section `design` (starter: `templates/skills.config.json`). `root` names the design root (default `designs`). `storage` says what happens to it: `repository` versions it for team review; `tracker` keeps it out of version control (git-ignored or excluded) as the working copy, and the reviewed version lives in the initiative's tracker item — the visual file and the exported frames as attachments, the index as the item's description. Read only the `design` section and leave other skills' settings intact.
+2. Project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location.
+3. An existing `designs/<initiative>/` or `planning/<initiative>/design/`: keep that layout, versioned.
+4. Otherwise ask (*Prototype storage* in `## Prompting`). Then suggest recording the answer in `skills.config.json`: show the change and write it only with approval.
+
+Whatever the storage, design files are saved in a visible folder (some tools refuse hidden ones).
 
 Resolve the planning root in order: (1) project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location win; (2) existing versioned `planning/` at root, or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask (structured, see *Planning root* in `## Prompting`) whether planning is versioned, then suggest recording the answer in project instructions — never write that file without approval. Project instructions win for either location.
 
@@ -28,6 +35,7 @@ Use the harness's structured-question tool when a choice materially branches the
 | Decision | Suggested choices |
 |---|---|
 | Planning root | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
+| Prototype storage | Repository (`designs/<initiative>/`, versioned) · Tracker item (attached to the initiative's card, working copy not versioned) |
 | Prototype format | Design file (`.fig` and similar, in OpenPencil, Figma, Penpot…) · Navigable HTML prototype (`agile-proto`) |
 | Design tool | Detected tool from project or session · OpenPencil · Paper · Figma · Pen.dev · Penpot · Other canvas |
 | Fidelity | Wireframe · Mid-fi · Hi-fi |
@@ -38,7 +46,7 @@ Ask *Prototype format* before *Design tool*, only when unsettled. Settled as **d
 
 Infer the tool without asking from a project design file, a planning-doc tool link, or a connected MCP. Free-form prompts: file names, links, screen names.
 
-Explicit uninterrupted execution, or delegated with nobody to ask: record unresolved choices under *Open questions* in the index and proceed with the safest reversible assumption. For *Planning root*, use recommended Local (`.agents/plans/`, not versioned) without asking; record it.
+Explicit uninterrupted execution, or delegated with nobody to ask: record unresolved choices under *Open questions* in the index and proceed with the safest reversible assumption. For *Planning root*, use recommended Local (`.agents/plans/`, not versioned) without asking; record it. For *Prototype storage*, save under `designs/<initiative>/` without committing or publishing it, and record the question.
 
 ## Improving this skill
 
@@ -65,6 +73,10 @@ Decide the screen/state list before opening the tool:
 - One **state** frame per alternate rendering that changes behavior/decision: loading, empty, error, validation, confirmation, permission denied, open menu/dialog, success.
 - One **flow** per user goal: ordered list of screen/state IDs.
 
+For every listing, panel and asynchronous action, check five states: initial (nothing chosen yet), loading, content, no results, error. Draw each one that changes what the user sees or can do, or record in the note why it does not apply. Long-running jobs get a progress-only state — no partial rows or counters that will still change, a progress bar instead of a spinner, and cancel right below the progress; cancelling a single row belongs on that row.
+
+A state the requirements do not describe still forces the drawing to assume a behavior (what leaving the screen does to a running job, what cancel keeps, whether a failure keeps partial results). Record each assumption as an open question in the paired note and under *Assumed behavior to confirm* in the index, never as a decision.
+
 Assign stable IDs before drawing: `<initiative>-<screen>`, `<initiative>-<screen>-<state>` (kebab-case, e.g. `checkout-review`, `checkout-review-error`). IDs never change once a story references them.
 
 ## Canvas organization
@@ -72,8 +84,8 @@ Assign stable IDs before drawing: `<initiative>-<screen>`, `<initiative>-<screen
 Same organization in any tool; map to its containers (pages, artboards, boards, frames, sections) per `references/tools.md`:
 
 1. One **page/board per functional section** (e.g. `Onboarding`, `Checkout`, `Settings`). Small initiatives: one page with sections.
-2. **Screens in rows of ≤3** within a section; a screen's states directly beneath/beside it, in trigger order.
-3. **One paired note** per screen/state, placed next to it, named after it.
+2. **One row per flow** (the badge letter), under a **title band** spanning the row that names the flow and who uses it (e.g. `A · Access conditions and audit — profile manager`). Within a row, frames run in the order the user meets them: empty → loading → content → variants and errors. What the affected end user sees (a refusal, a notice, a toast) gets a row of its own. An optional "Today" row of current-screen captures sits above the proposal, under its own band.
+3. **One paired note** per screen/state, directly below it, named after it.
 4. Reusable pieces (shell, navigation, repeated cards) at the top of the section or on a dedicated `Components` page, via the tool's native component/symbol feature when available. No catalog mirroring a code library.
 5. No overlapping frames; consistent gutter between screens, states, notes.
 
@@ -86,6 +98,18 @@ Note · <screen-id or state-id>
 ```
 
 Visible UI copy: realistic, product locale. Internal commentary: notes/planning only, never the product surface.
+
+## Screen conventions
+
+Defaults when root `DESIGN.md` or the brief says nothing else:
+
+- **No layout shift.** Persistent actions keep their place in every state of a screen; loading replaces only the region that changes, with a skeleton where the content will land.
+- **Row actions are icons with a tooltip.** An action that does not apply is disabled, never hidden, so the columns do not move.
+- **Information lives inside its container.** No loose title or subtitle repeating what the box below already says; keep gaps between tabs, selectors and boxes short and equal.
+- **Another audience, another section.** A tool for a different role (e.g. support looking up a refusal) gets its own section or segment, not a button repeated on every screen.
+- **Danger color only for destructive actions.** Cancelling a job is not destructive.
+- **Side panels close with an X icon**, not a button at the top.
+- **A preview of what the end user receives uses the colors the user actually sees.**
 
 ## Paired notes
 
@@ -104,7 +128,7 @@ Notes are the traceability contract: a story citing `checkout-review-error` must
 
 ## Prototype index
 
-Maintain `designs/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file (no `design/` subfolder); if already at `<planning-root>/<initiative>/design/README.md`, keep it there. It lists: tool; file/link; brief or `DESIGN.md` pointer; icon set; every flow with ordered IDs and badged actions; every screen/state with note summary; open questions. The index is what planning/implementation read; the design file is the visual source.
+Maintain `<design-root>/<initiative>/README.md` from `templates/prototype-index.md`, flat beside the visual file (no `design/` subfolder); if already at `<planning-root>/<initiative>/design/README.md`, keep it there. With `tracker` storage the same content becomes the tracker item's description when published. It lists: tool; storage and file/link; brief or `DESIGN.md` pointer; icon set; every flow (one canvas row each) with ordered IDs and badged actions; every screen/state with note summary; assumed behavior to confirm; open questions. The index is what planning/implementation read; the design file is the visual source.
 
 No screenshots as primary record: export only for stakeholder review, named by ID.
 
@@ -117,6 +141,10 @@ Before calling ready:
 - Every flow walks entry→exit using only index IDs.
 - Every referenced requirement/story/business-rule ID exists under `<planning-root>/<initiative>/`.
 - Behavior-changing states have their own frame; purely decorative variants do not.
+- Every listing, panel and asynchronous action has its initial, loading, content, no-results and error states drawn, or a note saying why one does not apply.
+- One row per flow under a title band; frames ordered empty → loading → content → variants and errors.
+- Persistent actions keep their place across a screen's states (no layout shift).
+- Every assumed behavior is listed as an open question, in the note and the index.
 - Identity follows `DESIGN.md`/brief; no silently invented tokens.
 - No overlapping frames; section pages ordered by flow.
 - Visible copy: no internal notes, IDs, or lorem ipsum.
@@ -126,6 +154,10 @@ Before calling ready:
 - The tool's own lint (if any) is clean.
 
 Review changed screens visually in the tool (screenshot/preview) against the note before reporting completion. Gaps: warnings/follow-up debt; they block downstream work only if the user enables a strict gate.
+
+## Publishing
+
+Iterations stay local: the developer reviews the design file directly while the prototype changes. Publish only when the developer calls the round final, to avoid rework. With `tracker` storage, or when the review happens on a tracker item, prepare the attachments (visual file, one export per changed frame named by ID) and the index as the item's description, show them, and publish only after approval — skills never publish on their own. Old attachment links stay valid; replace the link in the description rather than deleting attachments.
 
 ## Handoff
 
@@ -138,7 +170,7 @@ After validation:
 
 ## Rules
 
-1. Any design tool is acceptable; organization, IDs, notes are the contract.
+1. Any design tool is acceptable; organization, IDs, notes are the contract. Versioning the prototype is the project's choice (`skills.config.json`).
 2. Never build a component catalog, capture pipeline, or design-to-code mapping in this skill.
 3. IDs assigned before drawing; never change after a story references them.
 4. One paired note per screen/state, no exceptions.

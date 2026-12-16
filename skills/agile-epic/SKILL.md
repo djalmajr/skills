@@ -63,7 +63,7 @@ Decompose into proportional, separately executable stories (dependencies, order)
 Read intake/roadmap/material. Identify: macro problem/objective, impacted areas, constraints/premises, estimated scope/complexity. Locate, when relevant:
 
 - Prototypes under `<planning-root>/<initiative>/proto/`, when UI/product flows matter
-- Design index: `designs/<initiative>/README.md` first, then `<planning-root>/<initiative>/design/README.md`, when a design-tool prototype exists
+- Design index: `<design-root>/<initiative>/README.md` (design root from `design.root` in `skills.config.json`, default `designs/`; with `design.storage` `tracker`, the tracker item's description) first, then `<planning-root>/<initiative>/design/README.md`, when a design-tool prototype exists
 - Business rules under `<planning-root>/<initiative>/business/*.md`, when domain behavior matters
 
 UI-heavy + prototypes as agreed gate: don't finalize until relevant routes/screens exist or user waives it.

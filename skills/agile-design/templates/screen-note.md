@@ -13,5 +13,8 @@ Actions (Badge is `<flow letter><n>`, e.g. A1, repeated on the screen):
 Rules visible here:
 - <validation or business rule, with its BR id>
 
+Assumed behavior (not in the requirements; confirm before implementation):
+- <assumption>
+
 Open questions:
 - <question>

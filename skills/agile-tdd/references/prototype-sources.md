@@ -14,7 +14,7 @@ Use observable behavior/route flow as interaction evidence. Confirm production e
 
 ## Agile-Design source
 
-Read `designs/<initiative>/README.md` (prototype index) first, then `<planning-root>/<initiative>/design/README.md` if kept there, plus the paired notes it summarizes. Screen/state IDs, triggers, destinations, visible rules = behavior evidence. The design file is visual reference only: no design-to-code component mapping — component choice comes from the target app's installed system and `/design-workflow`.
+Read `<design-root>/<initiative>/README.md` (design root from `design.root` in `skills.config.json`, default `designs/`; with `design.storage` `tracker`, the tracker item's description) (prototype index) first, then `<planning-root>/<initiative>/design/README.md` if kept there, plus the paired notes it summarizes. Screen/state IDs, triggers, destinations, visible rules = behavior evidence. The design file is visual reference only: no design-to-code component mapping — component choice comes from the target app's installed system and `/design-workflow`.
 
 ## When both exist
 
