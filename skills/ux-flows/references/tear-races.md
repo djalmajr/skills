@@ -36,7 +36,8 @@ Read the example closest to the race **at the tag of the installed version** (`h
 | Browser component, stand-in services | `component-app` |
 | Page with a JS backend as a system | `browser-chat` |
 | Local host, first model test | `rare-path-ts`, `query-cache-ts` |
-| Concurrent rounds (double claim, lost update) | `ledger`, `replica-push-ts` |
+| Concurrent rounds (double claim, lost update) | `ledger` |
+| Delayed or reordered delivery between a store and its replica | `replica-push-ts` |
 | Processes racing over HTTP or WebSocket | `two-host-race`, `node-http-race` (real Node.js), `ws-race` |
 | Cloudflare Worker with a Durable Object, D1 and a queue | `seat-booking` |
 | Retries and backoff | `retry-backoff` |
@@ -74,7 +75,7 @@ These came up when adopting Tear in real projects (React, and Angular served as 
 
 ### Invariants that pass for the wrong reason
 
-A reviewer found each of these in a browser model test that was already green; each one hid the race the test existed for:
+Each of these hid the race the test existed for, in a browser model test that was already green:
 
 - **Count only what the action caused.** An invariant such as "a write triggers a refetch" must count only the requests that were not already open when the write was confirmed. A poll already in flight predates the write, answers with the old data, and satisfies a loose check.
 - **An unreachable action passes vacuously.** If the run never reaches the action under test (the menu never opens, the delete is never offered), every invariant about it holds trivially. Assert reachability: in the settle after each action of the chain, the next control or request is present (the menu after opening it, the dialog after the click, the request after the confirmation).
@@ -108,7 +109,7 @@ Keep model state only where it is the oracle — idempotency keys already applie
 
 Tear ships host helpers for TypeScript, Rust and Swift, and property tests for the same languages (`@anomaly/tear/pbt`, `tear-pbt`, `TearPBT`); check the installed guide, since later versions add languages. A service in another language (Go, Python, Java, …) has two paths:
 
-- **A process host** (`tear test --host '<cmd>'`), a process that speaks Tear's JSON-lines host protocol (`reference/host-protocol.mdx` in the book). An adapter process can start the service and turn each action into a request. This gives sequences of actions, concurrent rounds, shrinking and a replay token. Time is Tear's: every request carries Tear's clock (`nowNs`), but only code that reads that clock runs on it. A server binary keeps its own timers and wall clock unless the service takes an injected clock, and `--twice` reports the divergence. Use this path for races between processes: several instances, failover, admission under concurrent clients.
+- **A process host** (`tear test --host '<cmd>'`), a process that speaks Tear's JSON-lines host protocol (`reference/host-protocol.mdx` in the book). An adapter process can start the service and turn each action into a request. This gives sequences of actions, concurrent rounds, shrinking and a replay token. Time is Tear's: every step request (`open`, `act`, `choices`, `check`, …) carries Tear's clock (`nowNs`), but only code that reads that clock runs on it. A server binary keeps its own timers and wall clock unless the service takes an injected clock, and `--twice` reports the divergence. Use this path for races between processes: several instances, failover, admission under concurrent clients.
 - **The language's own deterministic tools** for what lives inside one process: a virtual clock (in Go, `testing/synctest`), property tests (in Go, `testing/quick` or a property library) and native fuzzing for parsers. These are not Tear, but they follow the same rules here: a planted defect that the test catches, and a recorded seed or counterexample pinned as a regression.
 
 Pick by where the race lives. Queue deadlines and timers inside one service go to the virtual clock. Sequences across processes go to the process host, with timing kept out of the invariants unless the service reads Tear's clock.
