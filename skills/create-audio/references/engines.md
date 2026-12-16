@@ -2,7 +2,7 @@
 
 Ask which row to use — never default in silence.
 
-**VoxCPM2: recommended local engine.** Apache-2.0; clones an approved reference (zero-shot), same person across the set. For narrated video: **single take of the whole script** (one call), split at real pauses. Hosted single-take alternative: Gemini TTS — see [gemini-tts.md](gemini-tts.md).
+**VoxCPM2 is the recommended local engine.** Apache-2.0; clones an approved reference (zero-shot), same person across the set. For narrated video: **single take of the whole script** (one call), split at real pauses. Hosted single-take alternative: Gemini TTS — see [gemini-tts.md](gemini-tts.md).
 
 Kokoro: fast, permissive, **no clone**. Piper: fast, **engine GPL-3.0**. Neither replaces an approved reference voice.
 
