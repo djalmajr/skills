@@ -1,32 +1,31 @@
 # Retroactive ADR format
 
-Architecture decision records written from the code, after the fact. The format
-is MADR-light: fewer sections than full MADR, no interview, no options matrix.
+ADRs written from the code, after the fact. MADR-light: fewer sections than
+full MADR, no interview, no options matrix.
 
-## What they are and what they are not
+## What they are and are not
 
-An ADR records a decision that is visible in the code, the configuration, or the
-CI, and that a newcomer would otherwise have to reverse-engineer. Because nobody
-was interviewed, the record states that it is a photograph of the code at a
-commit, and that the absence of a written motivation is the absence of local
-evidence — not a claim about what the team discussed. Where the code does not
-show the reason, the document says the motivation is unknown. That sentence is
-what keeps a retroactive ADR honest.
+An ADR records a decision visible in code, configuration, or CI that a
+newcomer would otherwise reverse-engineer. Nobody was interviewed, so the
+record states it is a photograph of the code at a commit, and missing written
+motivation is missing local evidence — not a claim about team discussions.
+Where the code does not show the reason, say the motivation is unknown. That
+sentence keeps a retroactive ADR honest.
 
-Citations sit inline in an ADR (in the prose and in the points-of-application
-list), not in footnotes. A decision record is read with its evidence beside the
-claim. The project's writing guide registers this as its one exception.
+Citations sit inline (prose and points-of-application list), not in
+footnotes: the record is read with evidence beside the claim. The writing
+guide registers this as its one exception.
 
 ## Dates
 
-Take the date from the commit that introduced the main file the ADR names:
+From the commit that introduced the main named file:
 
 ```sh
 git log --diff-filter=A --format=%ad --date=short -- path/to/MainFile.java | tail -1
 ```
 
-Say in the document that the date is the commit date of that file, not the date
-the decision was taken or the date each cited line was written.
+State that the date is that file's commit date — not when the decision was
+taken or each cited line written.
 
 ## Template
 
@@ -38,54 +37,53 @@ the decision was taken or the date each cited line was written.
 
 ## Context
 
-The problem and the forces in play, with inline `file:line` citations for the
-current state. What breaks if the choice is not made.
+Problem and forces, inline `file:line` citations for the current state.
+What breaks if the choice is not made.
 
 ## Decision
 
-The choice, in one affirmative sentence, and what it implies in code. Inline
+The choice, one affirmative sentence, and its code implications. Inline
 citations for the mechanism.
 
 ## Consequences
 
-What now holds, what got harder, the risks. A *Risk* item for anything the code
-makes fragile, with its citation.
+What now holds, what got harder, the risks. A *Risk* item, cited, for
+anything the code makes fragile.
 
 ## Points of application
 
-The files where the decision lives. Each line is a `file:line` citation with
-what it shows. This section closes the document.
+Files where the decision lives; each line a `file:line` citation + what it
+shows. Closes the document.
 ```
 
-Numbering is chronological by the date above. One decision per record: a
-mechanism with two independent switches gets two records, or one record that
-says the switches are coupled and why that is a consequence.
+Numbering chronological by that date. One decision per record: two
+independent switches → two records, or one stating they are coupled and why
+(that coupling is a consequence).
 
 ## Status values
 
-Retroactive records use `Accepted (inferred from the code)`. Add `Deprecated`
-when the code shows the decision being retired (a second mechanism alongside the
-first, with the old one still wired), and name both in the consequences. Do not
-invent `Proposed`: a retroactive record is never a proposal.
+`Accepted (inferred from the code)`. Add `Deprecated` when the code shows
+retirement (second mechanism alongside the first, old one still wired),
+naming both in Consequences. Never invent `Proposed`: a retroactive record
+is never a proposal.
 
 ## What earns a record
 
-Look for a choice that is expensive to undo and invisible from the surface:
+Expensive-to-undo, surface-invisible choices:
 
-- A pattern the whole codebase follows (a naming convention for integrations, a
-  way batches call themselves back, a way configuration is injected).
-- A switch, a flag, or a boundary that decides behavior per environment.
-- A persistence or audit choice, and any schema-management choice at boot.
-- A publish or deployment pipeline shape, especially two-system or
+- A codebase-wide pattern (integration naming, batch self-callbacks,
+  configuration injection).
+- A switch, flag, or boundary deciding behavior per environment.
+- A persistence/audit choice; any schema management at boot.
+- A publish/deployment pipeline shape, esp. two-system or
   config-injected-at-publish.
-- Anything a reviewer would call odd and a maintainer would explain in one
-  sentence.
+- Anything a reviewer calls odd and a maintainer explains in one sentence.
 
-What does not: a plain framework default, a library choice with no local
-mechanism, a detail a chapter already explains with citations.
+Not: a plain framework default, a library choice with no local mechanism, a
+detail a chapter already explains with citations.
 
 ## Cross-links
 
-An ADR that a chapter describes links to the chapter anchor, and the chapter's
-warning or rules section links to the ADR. The ADR index carries the title, the
-date, and the main file, so a reader can see coverage at a glance.
+ADR described by a chapter links to the chapter anchor; the chapter's
+warning/rules section links back to the ADR. The ADR index carries title,
+date, and main file, showing coverage at a glance.
