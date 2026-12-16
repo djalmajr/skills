@@ -31,17 +31,17 @@ The skill lives in the `e2e-inc/e2e` repository, which also carries `create-veri
 - Per project: `npx skills add e2e-inc/e2e -s e2e` writes `.agents/skills/e2e/`, with a link at `.claude/skills/e2e/`.
 - Per user: add `-g` (`npx skills add e2e-inc/e2e -s e2e -g`) to write the `.agents/skills/e2e` directory in the home directory, read by Codex, OpenCode and Pi, with a link for Claude Code. To choose harnesses, pass `-a claude-code codex opencode pi`.
 
-`npx e2e init` also installs the skill and the MCP server, but it writes `e2e.config.ts` and an example; do not run it in a project that already has a config. Update with `npx skills update` or `e2e upgrade`; `npx e2e guide [topic]` prints the skill.
+`npx e2e init` also installs the skill and the MCP server, and it is the recommended path even in a project that already has a config: an existing config and test files stay as they are, no example test is written beside an existing config, and an existing project gets only what is missing — the skill, the MCP registration, the missing dependencies and scripts, the missing `.gitignore` entries, and the missing `AGENTS.md`/`CLAUDE.md` line. In a configured project, run it with `--yes` or choose the MCP registration files with `--mcp <files>`. Update with `npx skills update` or `e2e upgrade`; `npx e2e guide [topic]` prints the skill.
 
 ### The `e2e` MCP server
 
-The server command is `npx -y e2e@latest mcp`. It serves the current directory and needs no model. Its tools are `open_session`, `tools`, `call` and `close_session`. Register it for the harness in use:
+The server command is `npx e2e mcp` in a project. It serves the current directory and needs no model. Its tools are `open_session`, `tools`, `call` and `close_session`. For a user (global) registration, which must also work outside a project with e2e installed, use `npx -y e2e mcp` instead: `npx` uses the project's local `e2e` when one exists and downloads the current version when none does. Use the pinned `npx -y e2e@<version> mcp` form only to lock a specific version. Register it for the harness in use:
 
-- **Claude Code, global:** `claude mcp add -s user e2e -- npx -y e2e@latest mcp`.
-- **Claude Code, per project:** a `.mcp.json` in the project root whose `mcpServers` holds `"e2e": { "command": "npx", "args": ["-y", "e2e@latest", "mcp"] }`.
-- **Codex:** a `[mcp_servers.e2e]` table in the `.codex/config.toml` file in the home directory, with `command = "npx"` and `args = ["-y", "e2e@latest", "mcp"]`.
-- **OpenCode:** an entry with `type: "local"` and `command: ["npx", "-y", "e2e@latest", "mcp"]` in `opencode.json`.
-- **Pi:** `mcpServers.e2e` in the `.pi/agent/mcp.json` file in the home directory, with `command: "npx"` and `args: ["-y", "e2e@latest", "mcp"]`.
+- **Claude Code, global:** `claude mcp add -s user e2e -- npx -y e2e mcp`.
+- **Claude Code, per project:** a `.mcp.json` in the project root whose `mcpServers` holds `"e2e": { "command": "npx", "args": ["e2e", "mcp"] }`.
+- **Codex:** a `[mcp_servers.e2e]` table in the `.codex/config.toml` file in the home directory, with `command = "npx"` and `args = ["-y", "e2e", "mcp"]`.
+- **OpenCode:** an entry under the `mcp` key in the project's `opencode.json`: `{"mcp": {"e2e": {"type": "local", "command": ["npx", "e2e", "mcp"]}}}`.
+- **Pi:** `mcpServers.e2e` in the `.pi/agent/mcp.json` file in the home directory, with `command: "npx"` and `args: ["-y", "e2e", "mcp"]`.
 
 Check the registration with the harness's own listing — `claude mcp get e2e`, `codex mcp list` or `opencode mcp list` — and confirm the `e2e` server shows as connected; for Pi, confirm the `mcpServers.e2e` entry is present in that `.pi/agent/mcp.json` file.
 
