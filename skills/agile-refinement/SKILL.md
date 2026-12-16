@@ -20,7 +20,7 @@ Write any report output in the user's language. Use another language only when t
 ## Project root
 Paths are relative to the **project root** (the repo of the work), not the agent's cwd: inside the project use them as shown; from elsewhere prepend `<project-root>/` to every artifact path.
 
-Planning root, in order: (1) location named by project instructions (`AGENTS.md`/`CLAUDE.md`); (2) existing `planning/` (versioned), or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) otherwise ask via structured prompt if planning will be versioned (see *Planning root* in `## Prompting`), then suggest recording the answer in project instructions (never write that file unapproved). Below: `<planning-root>/…`. Ambiguous root: confirm via the harness question tool before writing.
+Planning root, in order: (1) location named by project instructions (`AGENTS.md`/`CLAUDE.md`); (2) existing `planning/` (versioned), or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) otherwise ask via structured prompt whether planning will be versioned (see *Planning root* in `## Prompting`), then suggest recording the answer in project instructions (never write that file unapproved). Below: `<planning-root>/…`. Ambiguous root: confirm via the harness question tool before writing.
 
 ## Prompting
 Follow `CLAUDE.md`/`AGENTS.md` "Skill Prompting Conventions". Structured-question tool (`AskUserQuestion` Claude Code / `ask_user_question` Codex / `question` OpenCode) for decisions below; free-form only for unenumerable path/name/value.
