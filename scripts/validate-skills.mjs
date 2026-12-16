@@ -228,6 +228,22 @@ function firstDifferentLine(expected, actual) {
   return null
 }
 
+// Strict YAML parsers (the skills CLI's included) reject a plain scalar that
+// contains ": ", and the installer then skips the whole skill.
+export function plainScalarColons(text) {
+  const match = text.match(/^---\n([\s\S]*?)\n---/)
+  if (!match) return []
+  const keys = []
+  for (const line of match[1].split("\n")) {
+    const m = line.match(/^([A-Za-z_][\w-]*):[ \t]+(.+)$/)
+    if (!m) continue
+    const value = m[2].trim()
+    if (/^["'>|[{]/.test(value)) continue
+    if (value.includes(": ") || value.endsWith(":")) keys.push(m[1])
+  }
+  return keys
+}
+
 export function validate(root) {
   const errors = []
   const err = (where, msg) => errors.push(`${where}: ${msg}`)
@@ -249,6 +265,8 @@ export function validate(root) {
       err(where, "missing YAML frontmatter")
       continue
     }
+    for (const key of plainScalarColons(text))
+      err(where, `frontmatter ${key} has an unquoted ": " that strict YAML parsers reject; quote the value or fold it with >`)
     if (fm.name !== name) err(where, `frontmatter name "${fm.name}" differs from directory`)
     if (!fm.description) err(where, "empty description")
     else if (fm.description.length > MAX_DESCRIPTION)

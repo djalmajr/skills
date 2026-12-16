@@ -74,6 +74,20 @@ test("frontmatter name must match the directory", () => {
   assert.deepEqual(validate(root), ['skills/plan-goal/SKILL.md: frontmatter name "plan" differs from directory'])
 })
 
+test("unquoted colon in a frontmatter value is reported", () => {
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: Plans a goal: writes it down.\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
+  assert.deepEqual(validate(root), [
+    'skills/plan-goal/SKILL.md: frontmatter description has an unquoted ": " that strict YAML parsers reject; quote the value or fold it with >',
+  ])
+})
+
+test("quoted or folded colons in a frontmatter value pass", () => {
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: "Plans a goal: writes it down."\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
+  assert.deepEqual(validate(root), [])
+  write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: >\n  Plans a goal: writes it down.\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
+  assert.deepEqual(validate(root), [])
+})
+
 test("folded multi-line descriptions are read", () => {
   write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: >\n  Line one\n  line two.\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
   assert.deepEqual(validate(root), [])
