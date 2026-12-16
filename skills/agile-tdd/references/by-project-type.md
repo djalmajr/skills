@@ -51,6 +51,7 @@ Signals: mostly Markdown/templates/config; thin scripts driving an external tool
 
 - Pin every property-test counterexample as a permanent regression
 - Fast pre-commit gate (typecheck, unit, lint). Heavy gates (full suite, mutation, E2E, soak, simulation searches with hundreds of runs): CI/nightly/release by default — a recommendation, not a rule; if the developer prefers running them locally, record that in the contract. A pinned replay of a fixed race is fast, stays per-change, token pinned in the test
-- Tear changes fast: before writing a Tear test, read the installed version's guide (`npx tear skill`), not remembered API
+- Tear changes fast: before writing a Tear test, read the installed version's guide (`npx tear skill`), not remembered API. Tear's agent skill (`npx skills add anomalyco/tear -s tear`) follows the repository's default branch; where it differs from the installed guide, the installed guide wins
+- A back end in a language without a Tear host (Go, Python, Java): the language's own virtual clock, property tests and fuzzing inside one process, and a Tear process host (`tear test --host`) only for races between processes; see `ux-flows` `references/tear-races.md`
 - Confirm a test hook fires by feeding it a real payload
 - Avoid platform-only shell tooling (`sed -i`, `readlink -f`, `grep -P`)
