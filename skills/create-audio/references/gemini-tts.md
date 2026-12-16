@@ -1,6 +1,6 @@
 # Gemini TTS gotchas
 
-The hosted path for a narrated take. One call, one voice, one read.
+Hosted narrated-take path: one call, one voice, one read.
 
 ## Model and voice
 
@@ -11,26 +11,17 @@ The hosted path for a narrated take. One call, one voice, one read.
 | Style | none — no style prompt, no `systemInstruction` |
 | Output | WAV (RIFF) or raw s16le PCM, per `mimeType` |
 
-Gemini 4 has no TTS model. A style sentence in `systemInstruction` fails with
-HTTP 400; a style sentence in the user text is **read aloud**. Send only the
-script.
+Gemini 4 has no TTS model. A style sentence in `systemInstruction` fails with HTTP 400; in the user text it's **read aloud**. Send only the script.
 
-## One call for the whole script
+## One call, whole script
 
-Per-line calls change tone, energy and loudness between sentences; the owner
-rejects that. Put the whole script in one request with a blank line between
-sentences, then split. Retry HTTP 429 with a 30 s backoff (up to 8 attempts);
-other statuses surface with their body, never the key.
+Per-line calls drift tone, energy, loudness between sentences — rejected. One request with the whole script (blank line between sentences), then split. HTTP 429: retry, 30 s backoff, up to 8 attempts; other statuses surface with their body, never the key.
 
 ## WAV or raw PCM
 
-Gemini 3.8 returns a WAV container (`RIFF`) with a C2PA block at the end. If the
-first four bytes are `RIFF`, write the bytes as-is: the block belongs to the
-container. Wrapping the container as `-f s16le` plays the header and the C2PA
-block as samples and shifts every word.
+Gemini 3.8 returns WAV (`RIFF`) with a C2PA block at the end. First four bytes `RIFF` → write as-is (block belongs to the container). Wrapping it as `-f s16le` plays header + C2PA as samples, shifting every word.
 
-Only a payload that does not start with `RIFF` is raw PCM. Wrap it with the
-sample rate in `mimeType` (`rate=24000` by default):
+Only a non-`RIFF` payload is raw PCM. Wrap with the `mimeType` rate (`rate=24000` default):
 
 ```bash
 ffmpeg -f s16le -ar 24000 -ac 1 -i pipe:0 out.wav
@@ -38,49 +29,24 @@ ffmpeg -f s16le -ar 24000 -ac 1 -i pipe:0 out.wav
 
 ## Sentence start times
 
-One transcription request returns `[{"n":1,"start":0.0}, ...]`. Use the start of
-each sentence after the first as the boundary target. Never cut at "the N−1
-longest pauses": inter-sentence pauses and comma pauses are mixed in that list.
-Find real pauses (≥150 ms below −45 dBFS at 10 ms frames) and pick, for each
-target, the pause nearest it, assigned in increasing order (a monotonic DP).
-A sentence can never take a pause that belongs to the previous boundary.
+One transcription request → `[{"n":1,"start":0.0}, ...]`. Boundary target = start of each sentence after the first. Never cut at "the N−1 longest pauses" (inter-sentence and comma pauses mix there). Find real pauses (≥150 ms below −45 dBFS, 10 ms frames); per target pick the nearest pause, assigned in increasing order (monotonic DP) — a sentence never takes the previous boundary's pause.
 
-Trim with a 10 ms fade in and a 50 ms fade out. Compare each segment with the
-durations of a previous approved take (0.6–1.6×); a segment outside that range
-is a split error to listen to, not to ship.
+Trim: 10 ms fade-in, 50 ms fade-out. Compare each segment's duration to a previous approved take (0.6–1.6×); outside that range = split error to listen to, not ship.
 
 ## Replacing one line
 
-Context keeps the voice in the same read. Regenerate with the previous sentence
-plus a blank line plus the new line in one call.
+Context keeps the same read: previous sentence + blank line + new line, one call. Locate by **position**, not "last pause": both sentences to one transcription (`request_starts`), snap the second sentence's start to the nearest real pause via the splitter's monotonic DP (`assign_boundaries`), cut with `segment_spans` (20 ms before onset, 40 ms after tail). A comma-sized internal pause keeps the line whole.
 
-Locate the new line by **position**, not by "the last pause": send both sentences
-to one transcription request (`request_starts`), snap the returned start of the
-second sentence to the nearest real pause with the same monotonic DP the splitter
-uses (`assign_boundaries`), and cut with `segment_spans` (20 ms before the onset,
-40 ms after the tail). A line with a comma-sized pause inside stays whole.
-
-Measure the reference LUFS **before** writing `--out`, so an in-place repair
-(`--ref` and `--out` on the same file) still gets a real gain. Warn when the kept
-duration is outside 0.6–1.6× of the reference. A bare single-line call usually
-lands hotter or flatter.
+Measure reference LUFS **before** writing `--out` (in-place repair, `--ref`=`--out`, still gets a real gain). Warn if kept duration is outside 0.6–1.6× of the reference. A bare single-line call usually lands hotter or flatter.
 
 ## Pronunciation
 
-Do not respell product names phonetically: it made every name worse. For a
-domain, spell the TLD the way it should sound (`app ponto example` style in the
-target language; `.ly` reads "li"). The caption keeps the written form.
+Don't respell product names phonetically (made every name worse). For a domain, spell the TLD as it should sound (`app ponto example` style, target language; `.ly` reads "li"). Captions keep the written form.
 
 ## Music beds
 
-Use `lyria-3.5` with an instrumental prompt (Rhodes, soft beat, ~90 BPM, no
-vocals, no builds). Keep the returned container by magic bytes: `RIFF` → WAV,
-`ID3`/`0xFF 0xFB` → MP3, anything else → `.bin`. A bed at −18 dB lands about
-−32 dB, roughly 15 dB under the voice. Ambient pads were rejected as "a tuning
-problem".
+`lyria-3.5`, instrumental prompt (Rhodes, soft beat, ~90 BPM, no vocals, no builds). Keep returned container by magic bytes: `RIFF` → WAV, `ID3`/`0xFF 0xFB` → MP3, else `.bin`. Bed at −18 dB lands ≈−32 dB, ~15 dB under the voice. Ambient pads rejected as "a tuning problem".
 
 ## API key
 
-Read it from an env var whose **name** is configurable (`--key-env`, default
-`GEMINI_API_KEY`). Never print, log, write it to a file, or put it in a
-subprocess argv.
+From an env var whose **name** is configurable (`--key-env`, default `GEMINI_API_KEY`). Never print, log, write to a file, or put in subprocess argv.
