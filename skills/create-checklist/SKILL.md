@@ -5,12 +5,9 @@ description: Check or manage the session hooks that keep pending work in an agen
 
 # Create checklist
 
-Claude Code, Codex, Grok and OpenCode use their native checklists through
-`TaskCreate`, `update_plan`, `todo_write` and `todowrite`, respectively. The
-stop guards ask for untracked pending work to be recorded. The pi and agy
-guards ask for a closing Markdown table with `Issue` or `Card` and `Situação`
-columns. Worker edit guards require an initial checklist where supported.
-The OpenCode edit guard requires `CHECKLIST_GUARD_OPENCODE_GATE=1`.
+- Claude Code/Codex/Grok/OpenCode: native checklists (`TaskCreate`/`update_plan`/`todo_write`/`todowrite`); stop guards require recording untracked pending work.
+- pi/agy: stop guards require closing Markdown table (`Issue`|`Card`, `Situação`).
+- Worker edit guards: initial checklist where supported. OpenCode edit guard: `CHECKLIST_GUARD_OPENCODE_GATE=1`.
 
 ## Language
 
@@ -18,42 +15,23 @@ Write every artifact and reply in the user's language, with correct grammar and 
 
 ## Project root
 
-Hook settings and backups live under the current user's home directory,
-shared by sessions across projects. Resolve the script relative to this skill's
-directory. The current project and working directory do not select a target.
-Ask before installing or removing the hooks, and keep the backup the script
-writes.
+Settings/backups: user's home, shared across projects/sessions. Scripts relative to this skill's directory; project/cwd select no target. Ask before install/remove; keep script's backup.
 
 ## Session start
 
-In a main session, when `SOHO_AGENT` is absent, run
-`python3 <skill dir>/scripts/install.py status` at startup. Claude Code
-can run the same read-only check through its installed SessionStart hook.
-Skip the startup check when `SOHO_AGENT` is present, including an empty value,
-or when checklist hooks are opted out. Workers still use their checklist guards.
+Main session, `SOHO_AGENT` absent: startup-run `python3 <skill dir>/scripts/install.py status` (Claude Code: installed SessionStart hook, read-only). Skip if `SOHO_AGENT` present (even empty)/opted out. Workers: checklist guards still apply.
 
-If status reports `missing` or `modified`, tell the owner which targets need
-attention. A `modified` result lists each affected script path and its reason
-(`edited`, `outdated`, `missing script`, or `not executable`). Known earlier releases are
-`outdated`.
-Wait for the owner's explicit approval before running
-`python3 <skill dir>/scripts/install.py install <targets>`. Only one session
-per machine may edit the shared settings at a time. Use
-`python3 <skill dir>/scripts/install.py uninstall <targets>` when the owner
-requests removal.
+- `missing`/`modified`: name targets needing attention; `modified` lists script path + reason (`edited`, `outdated`, `missing script`, `not executable`); known earlier releases = `outdated`.
+- Explicit owner approval before `python3 <skill dir>/scripts/install.py install <targets>`; one session/machine edits shared settings at a time.
+- Owner-requested removal: `python3 <skill dir>/scripts/install.py uninstall <targets>`.
 
 ## Opt out
 
-Start the session with `SOHO_HOOKS_OFF=checklist` or `SOHO_HOOKS_OFF=all`.
-In a supported terminal, use `soho-hooks off checklist`,
-`soho-hooks status` and `soho-hooks on checklist`.
+Session start: `SOHO_HOOKS_OFF=checklist` or `SOHO_HOOKS_OFF=all`. Supported terminal: `soho-hooks off checklist`, `soho-hooks status`, `soho-hooks on checklist`.
 
 ## Prompting
 
-Use the harness's structured question tool to ask the owner whether to
-install the missing hooks now or defer. Mention the target names and that
-installation edits shared settings. In a noninteractive session, report
-what is missing and defer installation.
+Structured-question tool: install missing hooks now or defer? Name targets; note install edits shared settings. Noninteractive: report missing, defer.
 
 ## Improving this skill
 

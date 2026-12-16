@@ -1,12 +1,6 @@
 # Presets
 
-A preset is a reproducible recipe for one **category** of video. It fixes the
-tone, pacing, structure, parameters and owner preferences that a generic
-template leaves open, so the next video of that category is not a new
-experiment.
-
-Presets live under `templates/presets/<id>/` and are described here. The skill
-stays generic; a preset adds files, not rules that contradict the skill.
+A preset: reproducible recipe for one video **category** — fixes tone, pacing, structure, parameters, owner preferences a generic template leaves open, so next video isn't a new experiment. Lives in `templates/presets/<id>/`; skill stays generic (adds files, never contradicting rules).
 
 | Preset | Type | Shape |
 |---|---|---|
@@ -16,46 +10,29 @@ stays generic; a preset adds files, not rules that contradict the skill.
 
 ## What a preset defines
 
-1. **Tone and style** — the voice, the narrative person, and what is banned
-   (ambient pads, sped-up footage, fake product UI).
-2. **Pacing rules** — how much of the runtime carries voice (60–70% for preset
-   1), where the voice keeps talking while the UI works, and how long a cue may
-   run past its action.
-3. **Structure** — cards, clips, the long cut, cue order.
-4. **Parameters** — viewport, device scale, captions geometry, encoding, mix.
-5. **Owner preferences** — decisions already rejected in earlier rounds, kept
-   so they are not reopened.
-6. **Verification** — the smoke that proves the preset still renders, and the
-   invariants it checks.
+1. **Tone/style** — voice, narrative person, banned items (ambient pads, sped-up footage, fake product UI).
+2. **Pacing** — voice share of runtime (60–70% preset 1), talking while UI works, cue overrun past action.
+3. **Structure** — cards, clips, long cut, cue order.
+4. **Parameters** — viewport, device scale, caption geometry, encoding, mix.
+5. **Owner preferences** — earlier-round rejections, kept closed.
+6. **Verification** — smoke proving render + invariants checked.
 
 ## Adding a new preset
 
-1. Create `templates/presets/<id>/` with the files the type needs. For a
-   narrated screencast, start from preset 1 and replace the example scenario and
-   plan.
-2. Keep every product-specific value (host, storage state, preparation, steps,
-   predicates) in the scenario module; the recorder must stay generic. A
-   preset that hardcodes a product cannot be reused.
-3. Fix the parameters at the top of each script (or in env/CLI) and comment why
-   they are not configurable per run.
-4. Add the preset to the table above and describe its tone, pacing, structure,
-   parameters, owner preferences and verification in its own section.
-5. Extend `scripts/smoke.mjs` with a synthetic end-to-end run of the new files
-   (no network, no secrets) and the invariants that must not regress.
-6. Add a row to the `## Prompting` table in `SKILL.md` so the preset is offered
-   at the decision point.
+1. Create `templates/presets/<id>/` with type's files. Narrated screencast: start from preset 1, replace example scenario+plan.
+2. All product-specific values (host, storage state, preparation, steps, predicates) in scenario module; recorder generic (hardcoded product = unreusable).
+3. Fix parameters atop each script (or env/CLI); comment why not per-run configurable.
+4. Table row above + own section: tone, pacing, structure, parameters, owner preferences, verification.
+5. Extend `scripts/smoke.mjs`: synthetic end-to-end of new files (no network/secrets) + must-not-regress invariants.
+6. Row in `SKILL.md` `## Prompting` table (offered at decision point).
 
-Do not fork the skill per preset. If two presets differ only in text, merge
-them and make the difference a parameter.
+Never fork skill per preset; text-only difference → merge, difference becomes parameter.
 
 ---
 
 ## Preset 1 — `narrated-demo-9x16`
 
-A 9:16 narrated product demo recorded from the real UI: one continuous take,
-a continuous guide in the second person, captions equal to the spoken text, and
-an instrumental bed. Built from the pipeline that produced the approved sales
-videos on 04/12/2026, then made product-neutral.
+9:16 narrated demo from real UI: one continuous take, continuous second-person guide, captions = spoken text, instrumental bed. Built from pipeline behind approved sales videos (04/12/2026), made product-neutral.
 
 ### Files
 
@@ -69,23 +46,17 @@ videos on 04/12/2026, then made product-neutral.
 ### Tone and style
 
 - Continuous guide in the **second person** ("you open…", "you confirm…").
-- Calm, concrete, no adjectives about the product's quality.
-- Voice carries **60–70%** of the runtime. Talk while typing, while the server
-  works (say what happens behind the scenes), on the answer, and after the
-  action. Silence is allowed only for a beat of emphasis.
+- Calm, concrete; no adjectives about product quality.
+- Voice **60–70%** of runtime: talk while typing, server works (say what happens behind scenes), on answer, after action. Silence only for emphasis beat.
 - Captions are the spoken text, with digits (`30 days`, `10h`), not a summary.
 - One voice, one read; never per-line calls (tone drifts).
 
 ### Pacing and structure
 
-1. Intro card with the one-line promise; intro line over it.
-2. Clip: start on a fresh, prepared screen; type the request (75 ms/char);
-   send; narrate the wait; answer; hold 3.5 s; confirm when the assistant
-   proposes a change; hold 3.5 s after it applies.
-3. Outro card with the call to action.
-4. Long cut: intro card, the most persuasive clip from its second action,
-   the remaining clips in `plan.long` order, outro card. Voice lines are pushed
-   later (`+0.25 s`) instead of overlapping.
+1. Intro card (one-line promise) + intro line over it.
+2. Clip: fresh prepared screen; type request (75 ms/char); send; narrate wait; answer; hold 3.5 s; confirm assistant's proposed change; hold 3.5 s after applies.
+3. Outro card + CTA.
+4. Long cut: intro, most persuasive clip from its second action, rest in `plan.long` order, outro. Voice pushed `+0.25 s`, no overlap.
 
 ### Fixed parameters
 
@@ -122,9 +93,7 @@ videos on 04/12/2026, then made product-neutral.
 | `applied(ctx)` | After a confirm: true when the change was applied |
 | `transcript(ctx)` | Optional text dump for review |
 
-The event log written to `raw/<id>.json` is `start`, `type`, `sent`, `answered`,
-`confirmed`, `applied`, `end`, plus `firstFrameOffset` and `span`. The plan
-addresses events by `name#nth`; `off` is seconds after that event.
+Event log `raw/<id>.json`: `start`, `type`, `sent`, `answered`, `confirmed`, `applied`, `end`, + `firstFrameOffset`, `span`. Plan addresses `name#nth`; `off` = seconds after event.
 
 ### Renderer config
 
@@ -136,12 +105,7 @@ The same values are read from `PLAN`, `RAW_DIR`, `VO_DIR`, `OUT_DIR`, `BGM`,
 `OUTRO_SUB`, `CHROME_BIN`. Caption replacements and the long-cut order come from
 the plan (`captionReplacements`, `long`).
 
-The music bed is optional: with no `--bgm`/`BGM` the render skips the bed;
-`--no-bgm` does the same explicitly. A `--bgm` path that does not exist throws
-instead of silently rendering without music.
-
-Cards and caption PNGs are rasterized by Chrome headless; ffmpeg composes and
-mixes. Nothing in the renderer reaches the network.
+Bed optional: no `--bgm`/`BGM` (or `--no-bgm`) skips it; nonexistent `--bgm` path throws (never silent no-music render). Chrome headless rasterizes cards/caption PNGs; ffmpeg composes/mixes; renderer never reaches network.
 
 ### Owner preferences (settled)
 
@@ -160,17 +124,13 @@ mixes. Nothing in the renderer reaches the network.
 node skills/create-video/scripts/smoke.mjs
 ```
 
-The smoke checks the preset files, the scenario loads, no `-vsync`, and renders
-a synthetic clip (generated frames, sine voice, sine bed) through `render.mjs`,
-then probes the short and long MP4s for video and audio streams.
+Smoke: preset files, scenario loads, no `-vsync`; renders synthetic clip (generated frames, sine voice/bed) via `render.mjs`; probes short+long MP4s (video+audio streams).
 
 ---
 
 ## Preset 2 — `promo-teaser-9x16`
 
-A 15–20 s promo cut assembled from a real screencast: hook card, three short
-cuts with big captions, end card, one voice and an upbeat bed. Built from the
-approved teaser of 04/12/2026, then made product-neutral.
+15–20 s promo from real screencast: hook card, 3 short big-caption cuts, end card, one voice, upbeat bed. From approved teaser (04/12/2026), product-neutral.
 
 ### Files
 
@@ -179,9 +139,7 @@ approved teaser of 04/12/2026, then made product-neutral.
 | `render.mjs` | Hook/end cards, captions, the three cuts, concat and mix |
 | `plan.example.json` | Hook, cuts (clip + in/out + VO + caption), end card, bed |
 
-The cuts read the raw recordings produced by preset 1's recorder
-(`raw/<clip>.ffconcat` + `raw/<clip>.json`), so record first, then cut. The
-renderer never captures the UI itself.
+Cuts read preset-1 raw recordings (`raw/<clip>.ffconcat` + `raw/<clip>.json`): record first, then cut. Renderer never captures UI.
 
 ### Tone and style
 
@@ -228,9 +186,7 @@ renderer never captures the UI itself.
 | `bgm` | Optional bed path, relative to the plan file (`--bgm` / `BGM` overrides) |
 | `bed` | Optional volume expression, default `-8dB` (`--bed` / `BED_DB` overrides) |
 
-The same values are read from `PLAN`, `RAW_DIR`, `VO_DIR`, `OUT_DIR`, `BGM`,
-`BED_DB`, `BRAND_COLOR`, `LOGO`, `CHROME_BIN`. A `--bgm`/`BGM` path that does
-not exist throws instead of silently rendering without music.
+Same values from `PLAN`, `RAW_DIR`, `VO_DIR`, `OUT_DIR`, `BGM`, `BED_DB`, `BRAND_COLOR`, `LOGO`, `CHROME_BIN`. Nonexistent `--bgm`/`BGM` throws (never silent).
 
 ### Owner preferences (settled)
 
@@ -247,20 +203,13 @@ not exist throws instead of silently rendering without music.
 node skills/create-video/scripts/smoke.mjs
 ```
 
-The smoke checks the plan shape and the renderer invariants, proves a missing
-BGM throws, and renders a synthetic teaser (generated app frames, sine voice,
-sine bed) with a 1080×1920 H.264 + AAC probe.
+Smoke: plan shape, renderer invariants, missing-BGM throws; renders synthetic teaser (generated frames, sine voice/bed), 1080×1920 H.264+AAC probe.
 
 ---
 
 ## Preset 4 — `screen-life-story-9x16`
 
-A 40–60 s story that happens entirely on a phone screen: a small business owner
-is having a chaotic day, the owner sends the public booking link, the product
-does the work, and the day ends calmer. The humor comes from the outside world
-(three customers writing while the owner's hands are busy), never from the
-product. Built from the approved screen-life pilot of 05/12/2026, then made
-product-neutral.
+40–60 s story entirely on a phone screen: small owner, chaotic day, sends public booking link, product does work, day ends calmer. Humor from outside world (3 customers writing while owner's hands busy), never product. From approved pilot (05/12/2026), product-neutral.
 
 ### Files
 
@@ -271,24 +220,14 @@ product-neutral.
 | `plan.example.json` | The story: opening, beats (staged or real), stage script, closing card, SFX |
 | `render.mjs` | Opening/closing stings, captions, synthesized SFX, ducked bed, H.264/AAC |
 
-The real UI clips named by the plan live next to the stage page, under
-`stage/clips/`, already cut to the beat. The stage plays them inside the phone
-screen, in real time; the renderer never captures the product itself. The
-recorder checks every `show: "clip"` file before launching the browser and
-fails the take on a missing, empty or unreadable clip; during the take, a clip
-load or play failure stops it with a non-zero exit naming the clip. It also
-records `firstFrameOffset` in the take's `.json`: the capture pre-roll before
-the plan's time zero. `render.mjs` trims that offset, so the picture, voice,
-captions and SFX share the plan's clock and the tail is not cut early.
+Real UI clips: named by plan, under `stage/clips/` beside stage page, cut to beat; stage plays them in phone screen, real time; renderer never captures product. Recorder pre-checks every `show: "clip"` file before browser launch — missing/empty/unreadable fails take; load/play failure mid-take stops it, non-zero exit naming clip. Take `.json` records `firstFrameOffset` (pre-roll before plan t=0); `render.mjs` trims it so picture/voice/captions/SFX share plan clock, tail not cut early.
 
 ### Tone and style
 
 - Light, warm humor in the **second person**, continuous guide. The owner is
   "you"; the product is "the assistant" or "the panel" until the closing card
   names it.
-- 8 beats of 6–9 s, 40–60 s total. Voice carries **60–70%** of the runtime;
-  long lines that run together blow past the target (a 47 s first read was
-  rewritten shorter for a 52 s cut).
+- 8 beats × 6–9 s, 40–60 s total. Voice **60–70%** runtime; long run-together lines blow target (47 s read rewritten shorter for 52 s cut).
 - Captions are the spoken text, digits in figures.
 - One voice, one read; the take is split into lines. Never one TTS call per line.
 - The whole story stays inside the phone. The reaction bubble in the top corner
@@ -316,22 +255,16 @@ captions and SFX share the plan's clock and the tail is not cut early.
 
 ### What may be staged, what must be real
 
-- **Staged: the outside world only.** Phone frame, messenger thread, customers,
-  notifications, the owner typing, the reaction bubble, the closing card.
-- **Real: every product capability.** The panel, the schedule, the assistant's
-  answer, the confirmation, the applied booking. Record them from the real UI,
-  inside the phone screen, one cut per beat.
+- **Staged: outside world only** — phone frame, messenger, customers, notifications, owner typing, reaction bubble, closing card.
+- **Real: every product capability** — panel, schedule, assistant answer, confirmation, applied booking: real UI, inside phone screen, one cut per beat.
 - **Never stage a product capability.** A fake answer or a fake schedule is the
   one thing this preset cannot do.
 - **The product never answers the end customer in the messenger.** The owner
   sends the public link and the customer books. A script where the assistant
   replies to customers is false.
-- **Queries that need a service ask for it first.** The real assistant asks
-  which service before listing slots, so the line includes it ("for a haircut").
-- **Pick a story day the business is open.** "Tomorrow" can be a closed day; keep
-  the story on a day with hours.
-- **Record the schedule before undoing a test booking.** A "Cancelled" card in
-  the middle of the list breaks the story.
+- **Service queries ask first**: real assistant asks which service before listing slots — line includes it ("for a haircut").
+- **Story day business open**: "Tomorrow" may be closed; keep a day with hours.
+- **Schedule before undoing test booking**: mid-list "Cancelled" card breaks story.
 - Synthetic data only. Show the approved cut before publishing.
 
 ### Fixed parameters
@@ -355,8 +288,7 @@ captions and SFX share the plan's clock and the tail is not cut early.
 
 ### Plan interface
 
-`plan.example.json` is the whole story. Copy it and replace the copy, the
-stage script, the beat lines and the clips.
+`plan.example.json` = whole story: copy, replace copy/stage script/beat lines/clips.
 
 | Field | Meaning |
 |---|---|
@@ -391,12 +323,7 @@ node render.mjs --plan=plan.json --stage=raw/stage-take.ffconcat \
   --vo=vo --out=out --bgm=music/bed.mp3
 `~
 
-`render.mjs` takes `--plan`, `--stage`, `--vo`, `--out`, `--bgm`,
-`--bed` (default `-18dB`), `--brand`, `--logo`, `--chrome` and
-`--no-bgm`, with the same values in `PLAN`, `STAGE`, `VO_DIR`,
-`OUT_DIR`, `BGM`, `BED_DB`, `BRAND_COLOR`, `LOGO` and `CHROME_BIN`.
-A `--bgm` path that does not exist throws instead of rendering without music.
-The bed is optional: no `--bgm` or `--no-bgm` renders without it.
+`render.mjs`: `--plan`, `--stage`, `--vo`, `--out`, `--bgm`, `--bed` (default `-18dB`), `--brand`, `--logo`, `--chrome`, `--no-bgm`; env `PLAN`, `STAGE`, `VO_DIR`, `OUT_DIR`, `BGM`, `BED_DB`, `BRAND_COLOR`, `LOGO`, `CHROME_BIN`. Nonexistent `--bgm` throws; bed optional (none/`--no-bgm` → no bed).
 
 ### Owner preferences (settled)
 
@@ -417,17 +344,5 @@ The bed is optional: no `--bgm` or `--no-bgm` renders without it.
 node skills/create-video/scripts/smoke.mjs
 `~
 
-The smoke checks the plan and stage invariants, the staged/real consistency,
-renders two stage stills (different times, 1080×1920), and renders a synthetic
-story (generated stage frames, sine voice, sine bed) with per-stream video and
-audio durations within one frame, the 1080×1920 canvas, 30 fps, a caption PNG,
-`--no-bgm` and a missing-bed failure. It also rejects a missing or empty real
-clip before the browser starts, checks in Chrome that the stage page reports a
-clip that cannot load and that a readable clip still plays, and trims a
-synthetic take with 0.5 s of capture pre-roll so its 1.0 s beat lands within
-one frame. These run without Playwright. The end-to-end recorder check (a take
-whose clip cannot load must exit non-zero) needs Playwright: set
-`PLAYWRIGHT_REQUIRE=/path/to/package.json`; without it the smoke prints
-`skip  screen-life: recorder take failure` and that path is not verified. The
-real stage capture itself is not part of the smoke: it needs the product UI.
+Smoke: plan/stage invariants, staged/real consistency; 2 stage stills (different times, 1080×1920); synthetic story (generated frames, sine voice/bed) — per-stream durations within one frame, 1080×1920, 30 fps, caption PNG, `--no-bgm`, missing-bed failure. Also: rejects missing/empty real clip pre-browser; Chrome-checks stage page reports unloadable clip + readable clip plays; trims synthetic take with 0.5 s pre-roll so 1.0 s beat lands within one frame. No Playwright needed for these. End-to-end recorder check (unloadable clip → non-zero exit) needs Playwright: `PLAYWRIGHT_REQUIRE=/path/to/package.json`; without it smoke prints `skip  screen-life: recorder take failure`, path unverified. Real stage capture itself excluded: needs product UI.
 
