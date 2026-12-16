@@ -1,6 +1,6 @@
 ---
 name: agile-sprint
-description: Plans sprint by selecting items from backlog, defining objective, capacity, and execution order. Use at the beginning of a work cycle to align what will be done.
+description: Plans a sprint: selects backlog items, defines objective, capacity, and execution order. Use at the start of a work cycle to align what will be done.
 compatibility: opencode
 metadata:
   audience: engineering
@@ -9,12 +9,9 @@ metadata:
 
 # Sprint Planning
 
-Use this skill to plan a work cycle (sprint) with clear objective, selected items, and execution order.
+Plan a work cycle (sprint) with a clear objective, selected items, and execution order.
 
-Initial context received via slash: $ARGUMENTS
-
-If `$ARGUMENTS` is filled, use as reference (e.g., epic, backlog, period).
-If empty, ask which backlog or initiative will be planned.
+Initial context via slash: `$ARGUMENTS` — if filled, use as reference (e.g., epic, backlog, period); if empty, ask which backlog/initiative to plan.
 
 ## Language
 
@@ -22,29 +19,26 @@ Write the artifact in the user's language. Use another language only when the us
 
 ## Project root
 
-This skill writes artifacts at paths relative to the **project root** (the repo where the work happens), not the agent's current working directory.
+Artifacts are relative to the **project root** (where the work happens), not the agent's working directory.
 
-- If invoked from inside the project, use the relative paths shown in this skill.
-- If invoked from another directory (e.g., a sibling repo, or when the project lives elsewhere), prepend `<project-root>/` to every artifact path.
-- Planning root: resolve it in order — (1) project instructions (`AGENTS.md` or `CLAUDE.md`) naming a location win; (2) an existing `planning/` at the project root (versioned), or only `.agents/plans/` existing (local, git-ignored — suggest adding `/.agents/` to `.gitignore` if missing); (3) otherwise ask, as a structured prompt, whether planning will be versioned (see *Planning root* in `## Prompting`). After an answer, suggest recording the choice in the project instructions; do not write that file without the user's approval. Paths below use `<planning-root>/…` for the resolved root (e.g. `<planning-root>/<initiative>/sprints/…`, or `<planning-root>/sprints/…` when the sprint spans initiatives).
-- When the project root is ambiguous, confirm with the user via the harness question tool before writing.
+- Inside the project: use the relative paths shown.
+- From another directory: prepend `<project-root>/` to every artifact path.
+- Planning root, in order: (1) project instructions (`AGENTS.md`/`CLAUDE.md`) naming a location win; (2) existing `planning/` (versioned) or only `.agents/plans/` (local, git-ignored — suggest `/.agents/` in `.gitignore` if missing); (3) else ask (structured) versioned or not (see `## Prompting`). Paths use `<planning-root>/…` (concrete paths under *Where to save*). After an answer, suggest recording the choice in project instructions; write that file only with approval.
+- Ambiguous project root: confirm via the harness question tool before writing.
 
 ## Prompting
 
-Follow the project-wide convention in `CLAUDE.md` / `AGENTS.md` ("Skill Prompting Conventions"). Use the harness's structured-question tool — `AskUserQuestion` (Claude Code), `ask_user_question` (Codex), or `question` (OpenCode) — for the decision points below. Use free-form text only where a path/name/value cannot be enumerated.
+Per `CLAUDE.md`/`AGENTS.md` ("Skill Prompting Conventions"): structured-question tool (`AskUserQuestion` Claude Code · `ask_user_question` Codex · `question` OpenCode) for decisions below; free-form only where a path/name/value can't be enumerated.
 
 | Decision point | Why structured | Suggested options |
 |---|---|---|
-| Planning root | Decides where planning artifacts live; versioned adds files to the repository (only when instructions or an existing folder do not settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
+| Planning root | Decides where artifacts live; versioned adds files to the repo (only when instructions/existing folder don't settle it) | Versioned (`planning/`) · Local (`.agents/plans/`, not versioned) (recommended) |
 | Backlog items to include (multi-select) | Affects sprint scope | select from backlog list |
 | Sprint duration | Affects capacity math | 1 week · 2 weeks · custom |
 
-Free-form prompts (no structured tool):
+Free-form (no structured tool): sprint goal text, capacity overrides.
 
-- Sprint goal text
-- Capacity overrides
-
-No-pause mode: if the user has explicitly disabled mid-skill clarification, or the skill runs as a delegated, non-interactive agent with nobody to ask, apply the recommended option for every structured prompt, record it under *Open questions* (or equivalent), and proceed without blocking.
+No-pause mode (clarification disabled, or delegated/non-interactive run): apply the recommended option, record it under *Open questions* (or equivalent), proceed without blocking.
 
 ## Improving this skill
 
@@ -56,90 +50,54 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 
 ## Objective
 
-- Declare the sprint objective
-- Select backlog items based on value, risk, and dependency
-- Record capacity and constraints
-- Define execution order and highlight blockers
-- Validate that each item has Definition of Ready
+One pass: observable objective; items selected by value/risk/dependency, within capacity; capacity+constraints recorded; execution order defined, blockers highlighted; every item DoR-validated. Planning must generate clarity, or execution suffers.
 
 ## Process
 
 ### 1. Declare objective
 
-- What should the sprint deliver as an observable result?
-- One phrase that guides trade-off decisions during the sprint
+- Observable result the sprint delivers — one phrase guiding trade-off decisions during the sprint (not vague).
 
 ### 2. Review backlog
 
-Consult:
-- Epic with pending stories
-- Retro with pending improvement actions
-- Backlog items that have been validated via `/agile-refinement`
+Consult epic (pending stories), retro (pending improvements), items validated via `/agile-refinement`.
 
 ### 3. Select items
 
-For each selected item, register:
-- Name and objective
-- Estimated size
-- Value (why now?)
-- Dependencies and blockers
+Per item register: name/objective; estimated size; value (why now?); dependencies/blockers (explicit — don't assume "it will fit"). Cap selection at capacity: over-commitment breeds frustration/inconsistency.
 
 ### 4. Validate DoR
 
-Each item must have:
-- Clear problem and objective
-- Scope and out of scope recorded
-- Files/areas mapped
-- Verifiable acceptance criteria, each with its proof (command, test name, or checkable result)
-- Test-first path for product behavior, especially validation, API contracts, permissions, offline/sync behavior, and critical flows
+Each item must have: clear problem and objective; scope and out of scope recorded; files/areas mapped; verifiable acceptance criteria, each with its proof (command, test name, or checkable result); test-first path for product behavior, especially validation, API contracts, permissions, offline/sync behavior, and critical flows.
 
-If an item doesn't have DoR, it doesn't enter the sprint — needs decomposition via `/agile-epic` or validation via `/agile-refinement`.
+No DoR → item doesn't enter. Needs decomposition via `/agile-epic` or validation via `/agile-refinement`.
 
-**Definition of Done (DoD):** every applicable per-change item of the project's validation contract (`VALIDATION.md` or equivalent) is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run, as defined in the validation contract), on the final code (planning-only commits don't count), and the independent review verdict is `ok`. Release-gate layers are reported at release and do not hold a sprint item. An item closed with anything less counts as partial in `/agile-review`, not as delivered. If the project has no contract, agree on the DoD in the sprint plan and suggest `/agile-tdd` to write one.
+**Definition of Done (DoD):** every applicable per-change item of the project's validation contract (`VALIDATION.md` or equivalent) is PASS, N/A with reason, or BLOCKED with the owner's recorded acceptance (a layer only the owner can run, per the contract), on the final code (planning-only commits don't count), and the independent review verdict is `ok`. Release-gate layers are reported at release and don't hold a sprint item. Closed with anything less = partial in `/agile-review`, not delivered. No contract → agree the DoD in the sprint plan and suggest `/agile-tdd` to write one.
 
 ### 5. Order execution
 
-- What must be done first (unblocks the rest)?
-- What can run in parallel?
-- What is the critical path?
+Unblockers first; parallelizable work; critical path.
 
 ### 6. Distribute across team
 
-When 2+ developers are available:
-- Assign items to developers or tracks (e.g., Backend, Frontend)
-- Identify items that can be worked on simultaneously
-- Define interface contracts or mocks to avoid blocking between tracks
-- Use Mermaid diagrams to visualize parallel assignments
+With 2+ developers: assign to developers/tracks (e.g., Backend, Frontend); simultaneous items; interface contracts/mocks between tracks; Mermaid for parallel assignments.
 
 ### 7. Register commitments
 
-- Available capacity (days, constraints, number of developers)
-- Sprint commitment (selected items, assigned to whom)
-- What is left out (postponed items)
+Capacity (days, constraints, headcount); commitment (items + assignees); left out (postponed).
 
 ## Where to save
 
 - `<planning-root>/<initiative>/sprints/sprint-YYYY-MM-DD.md` (co-located with the initiative)
-- `<planning-root>/sprints/sprint-YYYY-MM-DD.md` (if the sprint spans multiple initiatives)
+- `<planning-root>/sprints/sprint-YYYY-MM-DD.md` (sprint spans multiple initiatives)
 
 ## Chaining
 
-- To detail the first item: suggest `/agile-story` for the first story in the backlog
-- For items that need decomposition: suggest `/agile-epic`
-- For items that need validation: suggest `/agile-refinement`
-- For process or skill friction discovered while planning: record it for the retro and human review
+- First item → suggest `/agile-story`. Decomposition → `/agile-epic`; validation → `/agile-refinement`. Process/skill friction → record for retro + human review.
 
 ## Reference template
 
 Use `templates/sprint.md` from this skill as base.
-
-## Rules
-
-- Don't select more items than capacity allows. Over-commitment generates frustration and inconsistency.
-- Each item must have DoR. Without DoR, it doesn't enter the sprint.
-- The sprint objective must be observable, not vague.
-- Dependencies must be explicit — don't assume "it will fit".
-- Sprint planning feeds execution. If planning doesn't generate clarity, execution will suffer.
 
 ## Relationship with the flow
 
@@ -153,4 +111,4 @@ flowchart LR
     F --> G["/agile-retro"]
 ```
 
-This skill starts the sprint cycle. For decomposing work, use `/agile-epic`. For execution plans, use `/agile-story`. For tracking during the sprint, use `/agile-status`.
+`/agile-epic` decomposes · `/agile-story` plans execution · `/agile-status` tracks (see *Chaining*).
