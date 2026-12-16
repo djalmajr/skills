@@ -233,13 +233,50 @@ function firstDifferentLine(expected, actual) {
 export function plainScalarColons(text) {
   const match = text.match(/^---\n([\s\S]*?)\n---/)
   if (!match) return []
+  // A colon followed by a space or a tab, or a colon ending the value, is a
+  // mapping indicator in a plain scalar. A "#" after whitespace starts a comment.
+  const indicator = (value) => /:[ \t]/.test(value) || value.endsWith(":")
+  const stripComment = (value) => value.replace(/[ \t]#.*$/, "").trim()
   const keys = []
+  let block = null // indent of the key that opened a > or | block scalar
+  let quote = null // open quote of a quoted scalar that spans lines
+  let plain = null // { indent, key } of the plain scalar that may continue
   for (const line of match[1].split("\n")) {
-    const m = line.match(/^([A-Za-z_][\w-]*):[ \t]+(.+)$/)
+    const trimmed = line.trim()
+    if (trimmed === "" || trimmed.startsWith("#")) continue
+    const indent = line.length - line.trimStart().length
+    if (block !== null) {
+      if (indent > block) continue
+      block = null
+    }
+    if (quote !== null) {
+      if (trimmed.includes(quote)) quote = null
+      continue
+    }
+    if (plain !== null && indent > plain.indent) {
+      if (indicator(stripComment(trimmed)) && !keys.includes(plain.key)) keys.push(plain.key)
+      continue
+    }
+    plain = null
+    const m = line.match(/^\s*(?:-\s+)?([A-Za-z_][\w.-]*):(?:[ \t]+(.*))?$/)
     if (!m) continue
-    const value = m[2].trim()
-    if (/^["'>|[{]/.test(value)) continue
-    if (value.includes(": ") || value.endsWith(":")) keys.push(m[1])
+    const key = m[1]
+    const value = stripComment(m[2] ?? "")
+    if (value === "") continue
+    if (/^[>|]/.test(value)) {
+      block = indent
+      continue
+    }
+    if (/^["']/.test(value)) {
+      if (value.length === 1 || !value.endsWith(value[0])) quote = value[0]
+      continue
+    }
+    if (/^[[{&*!]/.test(value)) continue
+    if (indicator(value)) {
+      if (!keys.includes(key)) keys.push(key)
+      continue
+    }
+    plain = { indent, key }
   }
   return keys
 }
