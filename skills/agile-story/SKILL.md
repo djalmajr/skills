@@ -61,7 +61,7 @@ Small/localized (few files, low risk, single cycle); epic story needing an opera
 
 ### 1. Understand what will be done
 
-From an epic story file, read it and extract: objective; impacted files; acceptance criteria; prototype routes/screens involved (HTML prototypes under `<planning-root>/<initiative>/proto/`; design-tool index at `designs/<initiative>/README.md` first, then `<planning-root>/<initiative>/design/README.md`); business rule IDs/files involved.
+From an epic story file, read it and extract: objective; impacted files; acceptance criteria; prototype routes/screens involved (HTML prototypes under `<planning-root>/<initiative>/proto/`; design-tool index at `<design-root>/<initiative>/README.md` (design root from `design.root` in `skills.config.json`, default `designs/`; with `design.storage` `tracker`, the description of the tracker item the index's **Tracker item** line and the epic's **Prototype refs** name; the local working copy counts only while nothing is published) first, then `<planning-root>/<initiative>/design/README.md`); business rule IDs/files involved.
 
 Standalone: ask the user and explore the code for context.
 
