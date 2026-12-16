@@ -1,6 +1,6 @@
 # Record acceptance evidence with browse
 
-Use [anomalyco/browse](https://github.com/anomalyco/browse) with its MCP connected and the Chromium extension paired to the test browser. Its MP4 recording uses FFmpeg on the relay host.
+Use [anomalyco/browse](https://github.com/anomalyco/browse) at a pinned release (tested with v0.4.0), with its MCP connected and the Chromium extension paired to the test browser. Install the MCP and the extension from the same release tag, never from the default branch, and review the release notes before moving to a newer tag. Its MP4 recording uses FFmpeg on the relay host.
 
 1. Plan the initial state, visible actions and result. Prepare test data and sign in before starting. Open one dedicated tab and confirm it reaches the test environment.
 2. Set the viewport with `page.setViewportSize` before recording. Follow the requested sizes and evidence policy. For a compact acceptance clip, start with 12 fps and source quality 55. When responsiveness matters, record each required viewport with equivalent test data. Example sizes are 1280×800 desktop and 390×780 mobile.

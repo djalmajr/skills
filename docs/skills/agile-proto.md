@@ -33,7 +33,7 @@ The target for an initiative is `<planning-root>/<initiative>/proto/`; existing 
 
 - no build or package install;
 - components imported per file from `htm-ui/<module>.js`;
-- public source: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@main/packages/ui/`;
+- public source: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/`, pinned by `bootstrap.sh` to the commit that is current when the prototype is created (never a branch name);
 - `theme.css` and `ui.css` linked from the same origin;
 - HTM tagged templates, never JSX;
 - one scene per route file;
@@ -45,7 +45,7 @@ The template bundled in this skill is only the proto glue (z-proto, routes, Figm
 
 ## Example flow
 
-1. Run `templates/scripts/bootstrap.sh` on the target (injects the `@theme` from `THEMING.md`).
+1. Run `templates/scripts/bootstrap.sh` on the target (pins HTM UI and z-proto to their current commits and injects the `@theme` from `THEMING.md` at that commit).
 2. Confirm the `htm-ui` skill is installed; if not, install it or follow the docs/CDN.
 3. Inspect HTM UI docs/source for the needed components.
 4. Compose the **product** scenes with per-file imports (`htm-ui/button.js`, `htm-ui/card.js`, …).

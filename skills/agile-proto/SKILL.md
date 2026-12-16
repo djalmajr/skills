@@ -19,7 +19,7 @@ Before implementing scenes:
 
 1. Look for `htm-ui/SKILL.md` in the harness skill roots (`.agents/skills/`, `.claude/skills/`, `.opencode/skills/`, and their `~/` equivalents).
 2. If it exists, read it and follow it for component choice, theme, and API validation.
-3. If it does **not** exist, say the complement is missing. Do not pretend this skill replaces `htm-ui`. Ask to install it:
+3. If it does **not** exist, say the complement is missing. Do not pretend this skill replaces `htm-ui`. Ask the user before installing it, since it changes the agent's skills:
 
 ```bash
 bunx skills add djalmajr/htm-ui --skill htm-ui
@@ -72,8 +72,10 @@ This skill is maintained at https://github.com/djalmajr/skills, in `skills/agile
 Consumer importmap:
 
 ```text
-https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@main/packages/ui/
+https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/
 ```
+
+The bootstrap pins HTM UI and z-proto to the commit that is current when the prototype is created (`HTM_UI_REF`, `Z_PROTO_REF`). Never point a prototype at a branch name: a later push would change the code it runs.
 
 Do not point at `esm.sh/htm-ui` until an npm release is verified. Do not copy HTM UI source modules into `components/ui/`.
 
@@ -122,7 +124,7 @@ cd my-app/client-proto
 bunx serve -s .
 ```
 
-The script copies the glue and injects the `@theme` block from HTM UI `THEMING.md`. Use SPA mode so direct reloads of preact-iso routes resolve to `index.html`.
+The script copies the glue, pins HTM UI and z-proto to their current commits, and injects the `@theme` block from HTM UI `THEMING.md` at that commit. Use SPA mode so direct reloads of preact-iso routes resolve to `index.html`.
 
 ## Scene implementation
 
@@ -141,7 +143,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "htm-ui/card.js";
 5. Keep every component opening/closing expression on its own line in multi-line templates.
 6. Make each promised interaction observable and reversible where appropriate.
 
-Docs: `https://djalmajr.github.io/htm-ui/components/<slug>`. Runtime: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@main/packages/ui/<module>.js`. Never infer the API from React shadcn.
+Docs: `https://djalmajr.github.io/htm-ui/components/<slug>`. Runtime: `https://cdn.jsdelivr.net/gh/djalmajr/htm-ui@<commit>/packages/ui/<module>.js`, with the commit the prototype's importmap pins. Never infer the API from React shadcn.
 
 ## Implementation handoff
 
@@ -214,7 +216,7 @@ Build and validate the HTML prototype first, then capture the running surface. D
 5. Place captures on a dedicated source-captures page, name them by route, and arrange them for review.
 6. Label any earlier hand-built approximation as outdated.
 
-For manual Figma desktop paste, set `figma-key` on `<z-proto>` and use its capture action.
+For manual Figma desktop paste, set `figma-key` on `<z-proto>` and use its capture action. The key is the user's personal credential: the user pastes it into the local copy used for the capture; never write it into a committed file or print it, and remove it after the capture.
 
 ## Rules
 

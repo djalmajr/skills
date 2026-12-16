@@ -21,6 +21,8 @@ Write every artifact and reply in the user's language, with correct grammar and 
 Hook settings and backups live under the current user's home directory,
 shared by sessions across projects. Resolve the script relative to this skill's
 directory. The current project and working directory do not select a target.
+Ask before installing or removing the hooks, and keep the backup the script
+writes.
 
 ## Session start
 
