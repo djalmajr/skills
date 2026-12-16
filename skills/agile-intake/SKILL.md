@@ -85,7 +85,7 @@ Fill the template with collected information:
 
 - Context (problem, objective, value signal, constraints); initial scope in/out (even provisional); inputs/references (stakeholders, documents, technical context); open questions (all unanswered).
 
-**Value signal — exploratory/sample:** mark *Expected value signal* **N/A — exploratory**; never invent numbers. Real metrics = real product work; samples need no KPIs.
+**Value signal — exploratory/sample/learning-exercise projects:** mark *Expected value signal* **N/A — exploratory**; never invent aspirational numbers. Real metrics = real product work; samples need no KPIs.
 
 **Assumption vs. open question:** *assumption* = decision logged for review (agent took it, user can override later); *open question* = pending decision that would block the next artifact if unresolved. Use slots accordingly.
 

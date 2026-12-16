@@ -191,7 +191,7 @@ Validate HTML first, then capture running surface — never hand-redraw an appro
 5. Place captures on a dedicated source-captures page; name by route; arrange for review.
 6. Label any earlier hand-built approximation outdated.
 
-Manual paste: set `figma-key` on `<z-proto>`, use capture action. Personal credential: user pastes into local capture copy; never commit/print it; remove after.
+Manual Figma desktop paste: set `figma-key` on `<z-proto>`, use capture action. Personal credential: user pastes into local capture copy; never commit/print it; remove after.
 
 ## Checklist
 
@@ -216,5 +216,5 @@ Manual paste: set `figma-key` on `<z-proto>`, use capture action. Personal crede
 After validation:
 
 - UI-heavy → `/agile-epic` (`/agile-story` if localized); scene IDs under **Prototype refs**.
-- Optional: `/ux-flows new`/`discover` (proto routes = first catalog), then `/ux-flows run <id>` on served prototype or running product.
+- Optional: `/ux-flows new`/`discover` (proto routes = first catalog), then `/ux-flows run <id>` to walk the served prototype or running product as its persona.
 - No production jump from unvalidated prototype unless user waives gate.

@@ -27,7 +27,7 @@ Write every artifact and reply in the user's language, with correct grammar and 
 
 ## Project root
 
-Paths relative to the project worked on, not the agent's CWD. Governing `DESIGN.md` = that project's root one; never treat a secondary file (`.stitch/DESIGN.md`, subfolder copies) as canonical. With `--project <path>`, prepend it.
+Paths relative to the project worked on, not the agent's CWD. Governing `DESIGN.md` = that project's root one; never create or treat a secondary design file (`.stitch/DESIGN.md`, subfolder copies) as canonical. With `--project <path>`, prepend it.
 
 ## Install, adopt, update
 
