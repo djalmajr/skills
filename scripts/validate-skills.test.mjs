@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, beforeEach, test } from "node:test"
-import { MAX_SKILL_LINES, sectionText, validate } from "./validate-skills.mjs"
+import { MAX_SKILL_LINES, plainScalarColons, sectionText, validate } from "./validate-skills.mjs"
 
 let root
 
@@ -86,6 +86,17 @@ test("quoted or folded colons in a frontmatter value pass", () => {
   assert.deepEqual(validate(root), [])
   write("skills/plan-goal/SKILL.md", `---\nname: plan-goal\ndescription: >\n  Plans a goal: writes it down.\n---\n## Project root\n## Prompting\n\n${improving("plan-goal")}\n`)
   assert.deepEqual(validate(root), [])
+})
+
+test("colon edge cases in frontmatter values", () => {
+  const fm = (body) => `---\n${body}\n---\n`
+  assert.deepEqual(plainScalarColons(fm("name: x\ndescription: a:\tb")), ["description"])
+  assert.deepEqual(plainScalarColons(fm("name: x\nmetadata:\n  audience: a: b")), ["audience"])
+  assert.deepEqual(plainScalarColons(fm("name: x\ndescription: first line\n  cont: bad")), ["description"])
+  assert.deepEqual(plainScalarColons(fm("name: x\ndescription: a # c: d")), [])
+  assert.deepEqual(plainScalarColons(fm("name: x\ndescription: >\n  a: b\n  c: d\nother: fine")), [])
+  assert.deepEqual(plainScalarColons(fm("name: x\ndescription: \"a: b\n  c: d\"\nother: e: f")), ["other"])
+  assert.deepEqual(plainScalarColons(fm("name: x\nurl: http://x.y\nratio: a:b")), [])
 })
 
 test("folded multi-line descriptions are read", () => {
