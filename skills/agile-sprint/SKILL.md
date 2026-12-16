@@ -1,6 +1,6 @@
 ---
 name: agile-sprint
-description: Plans a sprint: selects backlog items, defines objective, capacity, and execution order. Use at the start of a work cycle to align what will be done.
+description: Plans a sprint by selecting backlog items and defining the objective, capacity, and execution order. Use at the start of a work cycle to align what will be done.
 compatibility: opencode
 metadata:
   audience: engineering
