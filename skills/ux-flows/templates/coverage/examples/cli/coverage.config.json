@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "roots": { "app": { "path": "." } },
+  "platforms": {
+    "program": { "title": "program", "format": "lcov", "files": ["bin/**/*.mjs", "src/**/*.mjs"] }
+  },
+  "surfaces": {
+    "command": {
+      "title": "commands",
+      "outcomes": ["0", "2"],
+      "list": {
+        "items": [
+          { "id": "add", "files": ["bin/notes.mjs", "src/store.mjs"] },
+          { "id": "list", "outcomes": ["0"], "files": ["bin/notes.mjs", "src/store.mjs"] },
+          { "id": "update", "outcomes": ["0"], "files": ["bin/notes.mjs", "src/update.mjs"] }
+        ]
+      }
+    }
+  },
+  "notMeasured": [
+    { "platform": "program", "files": ["src/update.mjs"], "reason": "it replaces the installed program" },
+    { "surface": "command", "ids": ["update"], "reason": "it replaces the installed program" }
+  ],
+  "sources": {
+    "tests": {
+      "command": ["node", "--test", "--experimental-test-coverage", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=lcov", "--test-reporter-destination={dir}/tests.lcov", "test/notes.test.mjs"],
+      "inputs": [{ "platform": "program", "files": "*.lcov" }],
+      "surfaces": ["command"]
+    },
+    "release": {
+      "command": ["release-checks/run"],
+      "requires": ["release-checks/run"],
+      "optional": true,
+      "machine": "the release machine",
+      "surfaces": ["command"]
+    },
+    "explore": {
+      "manual": "run --only explore --journey <id> -- node test/walk.mjs <commands>",
+      "surfaces": ["command"]
+    }
+  },
+  "journeys": { "path": "journeys" }
+}

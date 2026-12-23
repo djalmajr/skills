@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "roots": { "app": { "path": "." } },
+  "platforms": {
+    "page": { "title": "page", "format": "istanbul", "files": ["web/*.js"], "ignore": ["web/page.counted.js"] },
+    "server": { "title": "server", "format": "lcov", "files": ["server/*.mjs"], "ignore": ["server/screens.mjs"] }
+  },
+  "surfaces": {
+    "screen": { "title": "screens", "list": { "command": ["node", "server/screens.mjs"] } },
+    "operation": {
+      "title": "operations",
+      "match": "path",
+      "outcomes": { "ok": "2\\d\\d", "refused": "4\\d\\d" },
+      "list": { "files": ["server/server.mjs"], "pattern": "^  \"(?<id>[A-Z]+ /[^\"]+)\"" },
+      "report": { "files": "access.log", "pattern": "^(?<id>[A-Z]+ \\S+) (?<outcome>\\d+)$" }
+    },
+    "deployment": { "title": "deployments", "list": { "items": ["container image"] } }
+  },
+  "notMeasured": [{ "surface": "deployment", "reason": "the image is built and started only by the release job" }],
+  "sources": {
+    "browser": {
+      "command": ["node", "--test", "--experimental-test-coverage", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=lcov", "--test-reporter-destination={dir}/server.lcov", "test/notes.test.mjs"],
+      "inputs": [
+        { "platform": "page", "files": "page-*.json" },
+        { "platform": "server", "files": "server.lcov" }
+      ],
+      "surfaces": ["screen", "operation"]
+    },
+    "explore": {
+      "manual": "run --only explore --journey <id> --persona <id> -- node test/walk.mjs <role>",
+      "inputs": [{ "platform": "page", "files": "page-*.json" }],
+      "surfaces": ["screen", "operation"]
+    }
+  },
+  "journeys": { "path": "journeys", "personas": "personas", "roles": ["admin", "reader", "auditor"] }
+}
