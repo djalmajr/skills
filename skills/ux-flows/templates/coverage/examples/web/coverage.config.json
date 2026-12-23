@@ -2,7 +2,7 @@
   "version": 1,
   "roots": { "app": { "path": "." } },
   "platforms": {
-    "page": { "title": "page", "format": "istanbul", "files": ["web/*.js"], "ignore": ["web/page.counted.js"] },
+    "page": { "title": "page", "format": "istanbul", "files": ["web/*.js"], "ignore": ["web/page.counted.js", "web/built/**"] },
     "server": { "title": "server", "format": "lcov", "files": ["server/*.mjs"], "ignore": ["server/screens.mjs"] }
   },
   "surfaces": {
@@ -24,12 +24,14 @@
         { "platform": "page", "files": "page-*.json" },
         { "platform": "server", "files": "server.lcov" }
       ],
-      "surfaces": ["screen", "operation"]
+      "surfaces": ["screen", "operation"],
+      "built": { "page": ["web/built/*.js"] }
     },
     "explore": {
       "manual": "run --only explore --journey <id> --persona <id> -- node test/walk.mjs <role>",
       "inputs": [{ "platform": "page", "files": "page-*.json" }],
-      "surfaces": ["screen", "operation"]
+      "surfaces": ["screen", "operation"],
+      "built": { "page": ["web/built/*.js"] }
     }
   },
   "journeys": { "path": "journeys", "personas": "personas", "roles": ["admin", "reader", "auditor"] }

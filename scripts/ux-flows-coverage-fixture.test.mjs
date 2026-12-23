@@ -3,7 +3,7 @@
 // scripts copied into it as a consumer does, and every check goes through the
 // command line of the copy.
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -19,13 +19,13 @@ export function cleanUp() {
 
 /** A process of the consumer: not a child of this test run, and with a home of its own. */
 function envOf(root, extra = {}) {
-  const env = { ...process.env, HOME: join(root, "..", "home"), GIT_CONFIG_NOSYSTEM: "1", ...extra }
+  const env = { ...process.env, HOME: join(tmpdir(), "ux-flows-coverage-no-home"), GIT_CONFIG_NOSYSTEM: "1", ...extra }
   for (const name of ["NODE_TEST_CONTEXT", "NODE_V8_COVERAGE", "NODE_OPTIONS", "COVERAGE_DIR", "XDG_CONFIG_HOME"]) if (extra[name] === undefined) delete env[name]
   return env
 }
 
 export function git(root, ...args) {
-  const result = spawnSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", env: envOf(root) })
+  const result = spawnSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args], { encoding: "utf8", env: envOf(root) })
   assert.equal(result.status, 0, result.stderr)
   return result.stdout.trim()
 }
@@ -41,19 +41,29 @@ export function commit(root) {
 }
 
 /** A project with the given files. The folder has a space and an accent on purpose. */
-export function project(files, { example } = {}) {
+export function project(files, { example, within } = {}) {
   const base = mkdtempSync(join(tmpdir(), "ux-flows-coverage-"))
   roots.push(base)
-  const root = join(base, "projeção one")
-  mkdirSync(join(base, "home"))
-  mkdirSync(root)
+  // `within` puts the project in a folder of a larger repository.
+  const root = join(base, "projeção one", within ?? ".")
+  mkdirSync(root, { recursive: true })
   if (example) cpSync(join(SKILL, "templates/coverage/examples", example), root, { recursive: true })
   cpSync(join(SKILL, "scripts/coverage"), join(root, "tools/coverage"), { recursive: true })
   for (const name of readdirSync(join(SKILL, "templates/coverage"))) if (name.endsWith(".mjs")) cpSync(join(SKILL, "templates/coverage", name), join(root, "tools/coverage", name))
   for (const [path, contents] of Object.entries(files)) write(root, path, contents)
-  git(root, "init", "-q")
+  git(join(base, "projeção one"), "init", "-q")
   commit(root)
   return root
+}
+
+/** The same, without waiting: two commands can run together. */
+export function start(root, args) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [COVERAGE, ...args], { cwd: root, env: envOf(root) })
+    let all = ""
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { all += data })
+    child.on("close", (status) => done({ status, all }))
+  })
 }
 
 export function coverage(root, args, { env } = {}) {
@@ -70,7 +80,7 @@ export function report(root, ...args) {
 
 /** Collects data already on disk, as a CI job does with the artifact of another one. */
 export function collect(root, source, files, ...args) {
-  const from = mkdtempSync(join(root, "..", "data-"))
+  const from = mkdtempSync(join(roots.at(-1), "data-"))
   for (const [path, contents] of Object.entries(files)) write(from, path, contents)
   const result = coverage(root, ["run", "--only", source, "--from", from, "--json", ...args])
   return { ...JSON.parse(result.stdout).sources[0], status: result.status }

@@ -44,7 +44,7 @@ for (const [format, cases] of Object.entries(broken)) {
     const after = report(root)
     assert.equal(after.status, 3)
     assert.equal(after.total["platform:code"].sum.functions.hit, null)
-    assert.equal(after.warnings.filter((warning) => warning.includes("a.data cannot be read")).length, Object.keys(cases).length)
+    assert.equal(after.warnings.filter((warning) => warning.endsWith("a file of **/*.data cannot be read, and is left out")).length, Object.keys(cases).length)
   })
 }
 

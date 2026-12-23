@@ -13,6 +13,25 @@ const unquote = (text) => {
   return quoted ? quoted[2] : text.replace(/\s+#.*$/, "").trim()
 }
 
+/** Splits at the commas outside quotes and braces: "src/{a,b}.js" is one item. */
+function splitList(text) {
+  const out = [""]
+  let quote = null
+  let depth = 0
+  for (const c of text) {
+    if (c === "," && quote === null && depth === 0) {
+      out.push("")
+      continue
+    }
+    if (quote !== null) quote = c === quote ? null : quote
+    else if ((c === '"' || c === "'") && out.at(-1).trim() === "") quote = c // inside a word it is an apostrophe
+    else if (c === "{") depth += 1
+    else if (c === "}" && depth > 0) depth -= 1
+    out[out.length - 1] += c
+  }
+  return out
+}
+
 /** The texts and lists of a header; a nested map is not read. */
 export function readHeader(text) {
   const header = text.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1]
@@ -24,7 +43,7 @@ export function readHeader(text) {
     if (field) {
       const value = (field[2] ?? "").trim()
       const inline = value.match(/^\[(.*)\](?:\s+#.*)?$/)
-      if (inline) out[field[1]] = inline[1].split(",").map((part) => unquote(part.trim())).filter((part) => part !== "")
+      if (inline) out[field[1]] = splitList(inline[1]).map((part) => unquote(part.trim())).filter((part) => part !== "")
       else if (value === "" || value.startsWith("#")) out[field[1]] = []
       else out[field[1]] = unquote(value)
       list = Array.isArray(out[field[1]]) && !inline ? out[field[1]] : null
@@ -218,23 +237,35 @@ export function mergeMeasurements(old, now, { hashes, catalog, product }) {
   return { files, surfaces }
 }
 
-const runEntry = (run, ended) => ({ id: run.id, date: run.measuredAt, os: run.os, status: run.status, commits: Object.fromEntries(Object.entries(run.commits).map(([root, { commit }]) => [root, commit])), ...(ended ? { ended } : {}), ...(run.problems.length + run.warnings.length > 0 ? { notWhole: [...run.problems, ...run.warnings] } : {}) })
+/** What another machine must know of a run: only texts of this tool, with nothing of the data. */
+export const notesOf = (run) => [...(run.status ? [`its command exited with ${run.status}: what ran counts, but the run is not whole`] : []), ...run.problems, ...run.warnings, ...(run.losses?.length > 0 ? [`its collectors said ${run.losses.length} loss(es): see run.json where it ran`] : [])]
+const withoutNotes = ({ notWhole, ...run }) => run
+/** Runs recorded together answer for each other; a later record where every run is whole clears what was said before. */
+const addRuns = (old, fresh) => [...(fresh.some((run) => run.notWhole) ? old : old.map(withoutNotes)), ...fresh].sort((a, b) => byText(a.date, b.date))
+
+const runEntry = (run, ended) => ({ id: run.id, date: run.measuredAt, os: run.os, status: run.status, commits: Object.fromEntries(Object.entries(run.commits).map(([root, { commit }]) => [root, commit])), ...(ended ? { ended } : {}), build: run.build, ...(notesOf(run).length > 0 ? { notWhole: notesOf(run) } : {}) })
 const sameBasis = (a, b) => a.size === b.size && [...a].every(([key, hash]) => b.get(key) === hash)
 
 /** Writes the exploration of one pair. Other pairs of the journey stay as they are. */
 export function recordJourney(config, run, ended, context) {
+  const { personas } = context
   const pairs = readJourneyRecord(config, run.journey) ?? new Map()
   const old = pairs.get(run.persona) ?? null
   if (old?.runs.some((other) => other.id === run.id)) throw new DataError([{ file: recordPath(config, "journeys", run.journey), field: "runs", message: `run ${run.id} is already recorded`, fix: "record another run" }])
   const basis = new Map(Object.entries(run.basis))
   const same = old !== null && sameBasis(old.basis, basis)
+  if (old !== null && !same && run.measuredAt < old.runs.at(-1).date) throw new DataError([{ file: recordPath(config, "journeys", run.journey), field: "runs", message: `run ${run.id} is older than the last one recorded, and of other content`, fix: "record a newer run" }])
+  // What was done under another text of the persona, or by another source, is
+  // not what this entry says now.
+  const persona = run.persona === null ? null : personas.get(run.persona).key
+  const joins = old !== null && old.source === run.source && (persona === null || old.basis.get(persona) === basis.get(persona))
   pairs.set(run.persona, {
     persona: run.persona,
     source: run.source,
-    ended: same && old.ended === "finished" ? "finished" : ended,
+    ended: same && joins && old.ended === "finished" ? "finished" : ended,
     basis,
-    runs: [...(old?.runs ?? []), runEntry(run, ended)],
-    ...mergeMeasurements(old, run, context),
+    runs: addRuns(old?.runs ?? [], [runEntry(run, ended)]),
+    ...mergeMeasurements(joins ? old : null, run, context),
   })
   // A file nothing ran in says nothing about an exploration.
   const used = (files) => new Map([...files].filter(([, file]) => ranAnything(file)))
@@ -252,7 +283,7 @@ export function recordSource(config, name, runs, context) {
   if (fresh.length === 0) throw new DataError([{ file: recordPath(config, "sources", name), field: "runs", message: "every run here is already recorded", fix: `measure again: run --only ${name}` }])
   let merged = old
   for (const run of fresh) merged = mergeMeasurements(merged, run, context)
-  return writeRecord(config, "sources", name, { version: 1, source: name, machine: config.sources.get(name).machine, runs: [...(old?.runs ?? []), ...fresh.map((run) => runEntry(run))].sort((a, b) => byText(a.date, b.date)), ...serialize(merged, { names: false }) })
+  return writeRecord(config, "sources", name, { version: 1, source: name, machine: config.sources.get(name).machine, runs: addRuns(old?.runs ?? [], fresh.map((run) => runEntry(run))), ...serialize(merged, { names: false }) })
 }
 
 /** never, current, partial or expired, and the files that changed. */

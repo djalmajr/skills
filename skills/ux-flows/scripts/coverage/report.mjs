@@ -1,8 +1,8 @@
 // The numbers: what each source ran, what only one of them ran, what all of
 // them ran together, and what is not measured, with the reason. The same data
 // always gives the same text.
-import { FORMATS, addCounts, copyCounts, ranAnything, sameItems } from "./formats.mjs"
-import { journeyFiles, orphanRecords, pairKeys, pairStatus, readJourneyRecord, readJourneys, readSourceRecord } from "./journeys.mjs"
+import { FORMATS, addCounts, copyCounts, lineOf, ranAnything, sameItems, within } from "./formats.mjs"
+import { journeyFiles, orphanRecords, pairKeys, notesOf, pairStatus, readJourneyRecord, readJourneys, readSourceRecord } from "./journeys.mjs"
 import { byText, digest, hasNothingToRun, platformFiles, readDisk, readSurfaces, showKey } from "./measure.mjs"
 import { DataError } from "./config.mjs"
 import { readRuns } from "./run.mjs"
@@ -48,6 +48,13 @@ function loadMeasurements(project) {
   const say = (source, id, when, notes) => {
     for (const note of notes) warnings.push(`${source}: run ${id}, of ${minute(when)}: ${note}`)
   }
+  // A run that is here says its own notes.
+  const locals = new Map([...config.sources.keys()].map((name) => [name, readRuns(config, name)]))
+  const isHere = (id) => [...locals.values()].some(({ runs }) => runs.some((run) => run.id === id))
+  const sayRecorded = (source, runs) => {
+    for (const run of runs) if (!isHere(run.id)) say(source, run.id, run.date, run.notWhole ?? [])
+  }
+  const buildOf = (runs) => (runs.every((run) => ["none", "checked"].includes(run.build)) ? "known" : "unknown")
   const recordedRuns = new Set()
   for (const id of journeys.keys()) {
     const record = guard(() => readJourneyRecord(config, id))
@@ -56,25 +63,27 @@ function loadMeasurements(project) {
     for (const entry of record.values()) {
       for (const run of entry.runs) recordedRuns.add(run.id)
       if (!config.sources.has(entry.source)) warnings.push(`${id}: its record is of the source ${entry.source}, which is no longer declared`)
-      else all.push({ ...entry, journey: id, when: entry.runs.at(-1).date, recorded: true })
+      else {
+        all.push({ ...entry, journey: id, when: entry.runs.at(-1).date, build: buildOf(entry.runs), recorded: true })
+        sayRecorded(entry.source, entry.runs)
+      }
     }
   }
   const unrecorded = new Set()
   for (const source of config.sources.values()) {
     const record = guard(() => readSourceRecord(config, source.name))
-    const local = readRuns(config, source.name)
+    const local = locals.get(source.name)
     if (record !== null) {
       for (const run of record.runs) recordedRuns.add(run.id)
-      const last = record.runs.at(-1)
-      all.push({ ...record, journey: null, persona: null, basis: new Map(), when: last.date, recorded: true })
-      if (!local.runs.some((run) => run.id === last.id)) say(source.name, last.id, last.date, last.notWhole ?? [])
+      all.push({ ...record, journey: null, persona: null, basis: new Map(), when: record.runs.at(-1).date, build: buildOf(record.runs), recorded: true })
+      sayRecorded(source.name, record.runs)
     }
     invalid.push(...local.invalid)
     for (const id of local.open) warnings.push(`${source.name}: the run ${id} was interrupted or is still going, and is not counted; remove its folder if it is not running`)
     for (const run of local.runs) {
-      all.push({ source: source.name, when: run.measuredAt, persona: run.persona, journey: run.journey, basis: new Map(Object.entries(run.basis)), files: run.files, surfaces: run.surfaces, recorded: false })
+      all.push({ source: source.name, when: run.measuredAt, persona: run.persona, journey: run.journey, basis: new Map(Object.entries(run.basis)), files: run.files, surfaces: run.surfaces, build: buildOf([run]), recorded: false })
       if (run.journey !== null && !recordedRuns.has(run.id)) unrecorded.add(`${run.journey} ${run.persona}`)
-      say(source.name, run.id, run.measuredAt, [...(run.status ? [`its command exited with ${run.status}: what ran counts, but the run is not whole`] : []), ...run.problems, ...run.warnings])
+      say(source.name, run.id, run.measuredAt, [...notesOf({ ...run, losses: [] }), ...run.losses])
     }
   }
   for (const path of orphanRecords(config, journeys)) warnings.push(`${path} is the record of something that no longer exists: remove it`)
@@ -105,11 +114,14 @@ function gather(measurements, project, maps) {
       if (!surfaces.has(kind)) surfaces.set(kind, new Map())
       for (const [id, use] of uses) {
         const item = catalog.get(kind)?.items.get(id)
-        if (!item || digest(hashes, item.files) !== use.basis) expiredUses.add(JSON.stringify([kind, id]))
+        if (!item) continue // it left the list: there is nothing to measure again
+        if (digest(hashes, item.files) !== use.basis) expiredUses.add(JSON.stringify([kind, id]))
         else surfaces.get(kind).set(id, new Set([...(surfaces.get(kind).get(id) ?? []), ...use.outcomes]))
       }
     }
   }
+  // Only what the pieces of every source agree on has a place in the totals.
+  for (const [key, file] of files) files.set(key, within(file, maps.get(key)))
   return {
     files,
     surfaces,
@@ -292,7 +304,7 @@ export function buildReport(config, { journey: onlyJourney = null, persona: only
   const sources = names.map((name) => {
     const source = config.sources.get(name)
     const parts = counted.filter((part) => part.source === name)
-    return { name, title: source.title, measuredAt: data[name].when, here: parts.some((part) => !part.recorded), recorded: parts.some((part) => part.recorded), optional: source.optional, machine: source.machine, measureWith: source.manual ?? `run --only ${name}` }
+    return { name, title: source.title, measuredAt: data[name].when, here: parts.some((part) => !part.recorded), recorded: parts.some((part) => part.recorded), optional: source.optional, machine: source.machine, buildKnown: parts.every((part) => part.build === "known"), measureWith: source.manual ?? `run --only ${name}` }
   })
   const reasons = new Map()
   const add = (what, reason, item) => {
@@ -343,7 +355,7 @@ function missingOf(scope, { data, maps, config, project, journeyRows, sections }
       const outcomes = item.outcomes.filter((outcome) => !found.some((set) => set.has(outcome)))
       return found.length > 0 && outcomes.length === 0 ? [] : [{ surface: kind, id: item.id, used: found.length > 0, outcomes, at: item.at }]
     })),
-    functions: scope.files.filter((key) => maps.has(key)).flatMap((key) => [...maps.get(key).all.functions].filter((item) => !parts.some((d) => d.files.get(key)?.ran.functions.has(item))).map((item) => ({ file: showKey(config, key), line: Number(item.split(".")[0]), name: nameOf(key, item) })).sort((a, b) => a.line - b.line)),
+    functions: scope.files.filter((key) => maps.has(key)).flatMap((key) => [...maps.get(key).all.functions].filter((item) => !parts.some((d) => d.files.get(key)?.ran.functions.has(item))).map((item) => ({ file: showKey(config, key), line: lineOf(item), name: nameOf(key, item) })).sort((a, b) => a.line - b.line)),
     filesNotMeasured: scope.files.filter((key) => !maps.has(key) && product.has(key) && disk.hashes.has(key)).map((key) => showKey(config, key)),
     explorations: journeyRows.flatMap((j) => j.explorations.filter((e) => e.status !== "current").map((e) => ({ journey: j.id, persona: e.persona, status: e.status }))),
   }
@@ -397,6 +409,8 @@ export function render(result, config) {
     out.push("", "sources without a run here:")
     for (const s of notHere) out.push(`  ${s.name}${s.optional ? " (optional)" : ""}${s.machine ? `, only on ${s.machine}` : ""}: ${s.measuredAt ? `last measured ${minute(s.measuredAt)}, from its record in Git` : `never measured; ${s.measureWith}`}`)
   }
+  const blind = result.sources.filter((source) => source.measuredAt && !source.buildKnown).map((source) => source.name)
+  if (blind.length > 0) out.push("", `cannot know whether what ran was built from the present source: ${blind.join(", ")} (see "built" in the configuration)`)
   for (const [name, { files, surfaces }] of Object.entries(result.expired)) if (files.length + surfaces.length > 0) out.push("", `expired (${name}), left out because the files changed:`, ...files.map((file) => `  ${file}`), ...surfaces.map((s) => `  ${s.surface} ${s.id}`))
   if (result.journeys.length > 0) {
     const columns = Object.entries(result.total).flatMap(([key, section]) => section.kinds.map((kind) => [key, kind, `${section.title} ${kind}`]))

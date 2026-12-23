@@ -71,7 +71,7 @@ test("a new exploration of the same content adds up; one of new content replaces
   exploreAs(root, "use", "boss", data([3]), "partial")
   const file = "coverage-records/journeys/use.json"
   let entry = readJson(root, file).explorations[0]
-  assert.deepEqual([entry.ended, entry.runs.length, entry.files["app:src/a.x"].ran], ["finished", 2, { functions: "1,3", lines: "1-3", branches: "" }])
+  assert.deepEqual([entry.ended, entry.runs.length, entry.files["app:src/a.x"].ran], ["finished", 2, { functions: "1~7692c3,3~8b5b9d", lines: "1-3", branches: "" }])
   assert.deepEqual(pairs(root), { boss: "current", guest: "never" })
   write(root, "src/a.x", "1\n2\n3\n4\n")
   assert.equal(pairs(root).boss, "expired")

@@ -11,11 +11,12 @@
 // current folder. Exit codes: 0 done, and everything is measured; 1 invalid
 // configuration or data, or a source that failed or collected nothing; 2 wrong
 // usage; 3 (report only) something is not measured, and the report says what.
-import { existsSync, realpathSync } from "node:fs"
+import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ranAnything } from "./formats.mjs"
 import { DEFAULT_CONFIG, DataError, formatProblem, loadConfig } from "./config.mjs"
-import { pairKeys, pairStatus, readJourneyRecord, readJourneys, recordJourney, recordSource } from "./journeys.mjs"
+import { notesOf, pairKeys, pairStatus, readJourneyRecord, readJourneys, recordJourney, recordSource } from "./journeys.mjs"
 import { readDisk } from "./measure.mjs"
 import { UsageError, buildReport, loadProject, render } from "./report.mjs"
 import { AbsentError, readRuns, runSource } from "./run.mjs"
@@ -78,9 +79,9 @@ async function run(config, options, extra) {
     const result = { source: source.name, state: "measured", status: null, run: null, problems: [], warnings: [] }
     results.push(result)
     try {
-      const { run: made, file } = await runSource(config, source, { extra, from: options.from ?? null, ...pair, ...catalog, quiet: options.json === true })
-      Object.assign(result, { status: made.status, run: made.id, file, problems: made.problems, warnings: made.warnings })
-      if (made.status) result.problems = [`its command exited with ${made.status}`, ...made.problems]
+      const { run: made, file, problems, warnings } = await runSource(config, source, { extra, from: options.from ?? null, ...pair, ...catalog, quiet: options.json === true })
+      Object.assign(result, { status: made.status, run: made.id, file, problems, warnings })
+      if (made.status) result.problems = [`its command exited with ${made.status}`, ...problems]
       if (result.problems.length > 0) result.state = "failed"
     } catch (err) {
       if (err instanceof AbsentError && source.optional) Object.assign(result, { state: "absent", warnings: [err.message] })
@@ -106,11 +107,45 @@ function report(config, options) {
   return result.exit
 }
 
+/** Two records at the same time would lose one: the second waits for the first. */
 function record(config, options) {
+  mkdirSync(config.data, { recursive: true })
+  const lock = join(config.data, "record.lock")
+  for (const end = Date.now() + 30_000; ; ) {
+    try {
+      writeFileSync(lock, "", { flag: "wx" })
+      break
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err
+      const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs
+      if (since !== undefined && (Date.now() - since > 600_000 || Date.now() > end)) throw refuse(config.file, "records", "another record is being written", `wait for it; if none is running, remove ${lock}`)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+    }
+  }
+  try {
+    return writeRecords(config, options)
+  } finally {
+    rmSync(lock, { force: true })
+  }
+}
+
+/**
+ * What a run has to do with its journey: the surfaces of the journey it did
+ * not use, and whether it touched nothing of the journey at all.
+ */
+function besideJourney(run, journey, { catalog, files }) {
+  const mine = new Set(files.get(journey.id))
+  const uses = [...run.surfaces].flatMap(([kind, items]) => [...items.keys()].map((id) => ({ kind, id })))
+  const touches = uses.some(({ kind, id }) => journey.surfaces.some((s) => s.kind === kind && s.id === id) || catalog.get(kind)?.items.get(id)?.files.some((key) => mine.has(key))) || [...run.files].some(([key, file]) => mine.has(key) && ranAnything(file))
+  const something = uses.length > 0 || [...run.files.values()].some(ranAnything)
+  return { nothing: something && !touches, unused: journey.surfaces.filter((s) => run.surfaces.has(s.kind) && !run.surfaces.get(s.kind).has(s.id)) }
+}
+
+function writeRecords(config, options) {
   if ((options.journey === undefined) === (options.source === undefined)) throw new UsageError("record needs --journey or --source, and not both")
   if (options.ended !== undefined && !["finished", "partial"].includes(options.ended)) throw new UsageError("--ended must be finished or partial")
   const project = loadProject(config)
-  const context = { hashes: project.hashes, catalog: project.catalog, product: project.product }
+  const context = { hashes: project.hashes, catalog: project.catalog, product: project.product, personas: project.personas }
   const pick = (runs, what, measureWith) => {
     const found = runs.filter((candidate) => options.run === undefined || candidate.id === options.run)
     if (found.length === 0) throw refuse(config.file, "sources", `there is no run ${options.run ? `${options.run} ` : ""}of ${what} here`, measureWith)
@@ -124,7 +159,7 @@ function record(config, options) {
     const runs = pick(readRuns(config, source.name).runs.filter((candidate) => candidate.journey === null), source.name, `run --only ${source.name}`)
     const whole = runs.filter((candidate) => candidate.files.size + candidate.surfaces.size > 0)
     if (whole.length === 0) throw refuse(config.file, `sources.${source.name}`, "its runs collected nothing", "measure again")
-    result = { file: recordSource(config, source.name, whole, context), runs: whole.map((r) => r.id), notes: whole.flatMap((r) => [...r.problems, ...r.warnings]) }
+    result = { file: recordSource(config, source.name, whole, context), runs: whole.map((r) => r.id), notes: whole.flatMap((r) => notesOf(r).map((note) => `run ${r.id}: ${note}`)) }
   } else {
     const { journey, persona } = pairOf(project, options)
     const runs = [...config.sources.keys()].flatMap((name) => readRuns(config, name).runs).filter((candidate) => candidate.journey === journey.id && candidate.persona === persona).sort((a, b) => (a.measuredAt < b.measuredAt ? -1 : 1))
@@ -133,10 +168,12 @@ function record(config, options) {
     // Without a problem, the journey itself says that it uses no surface.
     if (usedNothing && last.problems.length > 0) throw refuse(config.file, `sources.${last.source}`, `the run ${last.id} exercised nothing`, "explore again")
     if (last.status === null && options.ended === undefined) throw new UsageError("the run came from --from, so nothing says how it ended: use --ended finished or --ended partial")
-    const ended = options.ended ?? (last.status === 0 && last.problems.length === 0 ? "finished" : "partial")
+    const { nothing, unused } = besideJourney(last, journey, project)
+    if (nothing) last.warnings.push(`it used nothing of the journey ${journey.id}`)
+    const ended = options.ended ?? (last.status === 0 && last.problems.length === 0 && !nothing ? "finished" : "partial")
     const file = recordJourney(config, last, ended, context)
     const now = pairStatus(readJourneyRecord(config, journey.id).get(persona), pairKeys(journey, persona, project.personas, project.files.get(journey.id)), project.hashes)
-    result = { file, runs: [last.id], ended, status: now.status, notes: [...last.problems, ...last.warnings] }
+    result = { file, runs: [last.id], ended, status: now.status, notes: [...notesOf(last), ...(unused.length > 0 ? [`not used in this run: ${unused.map((s) => `${s.kind}:${s.id}`).join(", ")}`] : [])] }
   }
   if (options.json) console.log(JSON.stringify({ version: 1, exit: 0, ...result }, null, 2))
   else {

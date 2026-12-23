@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { join } from "node:path"
+import { buildCounted } from "../web/build.mjs"
 
 const web = (name) => readFileSync(new URL(`../web/${name}`, import.meta.url))
 const measured = process.env.COVERAGE_DIR
@@ -30,6 +31,7 @@ function find(method, path) {
 
 /** Starts the server on a free port. */
 export function startServer() {
+  if (measured) buildCounted()
   const state = { notes: [] }
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost")
@@ -37,7 +39,7 @@ export function startServer() {
       const script = pathname === "/page.js"
       response.setHeader("content-type", script ? "text/javascript" : "text/html")
       // The measured run serves the page with counters.
-      response.end(web(script ? (measured ? "page.counted.js" : "page.js") : "index.html"))
+      response.end(web(script ? (measured ? "built/page.js" : "page.js") : "index.html"))
       return
     }
     let body = ""

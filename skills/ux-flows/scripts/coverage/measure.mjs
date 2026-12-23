@@ -168,18 +168,19 @@ function listItems(config, disk, product, surface) {
       continue
     }
     if (old) throw new Error(`${item.id} is there twice`)
-    items.set(item.id, { id: item.id, outcomes: item.outcomes ?? names ?? [], files: files ?? anyFile(config, disk, product, surface.list.root), roles: item.roles ?? null, at: item.at ?? null })
+    items.set(item.id, { id: item.id, outcomes: item.outcomes ?? names ?? [], files: files ?? anyFile(config, disk, product), roles: item.roles ?? null, at: item.at ?? null })
   }
   if (items.size === 0) throw new Error("it is empty")
   return new Map([...items].sort(([a], [b]) => byText(a, b)))
 }
 
-/** Without files, any change of the product may change what the item does; without a product, any change of the root. */
-function anyFile(config, disk, product, root) {
-  const mine = [...product.keys()].filter((key) => key.startsWith(`${root}:`))
-  if (mine.length > 0) return mine
-  const records = relative(config.roots.get(root).dir, join(config.dir, config.records)).replaceAll("\\", "/")
-  return [...disk.files.get(root)].filter((path) => !path.startsWith(`${records}/`)).map((path) => `${root}:${path}`)
+/** Without files, any change of the product may change what the item does; without a product, any change of any root. */
+function anyFile(config, disk, product) {
+  if (product.size > 0) return [...product.keys()]
+  return [...config.roots.values()].flatMap(({ name, dir }) => {
+    const records = relative(dir, join(config.dir, config.records)).replaceAll("\\", "/")
+    return [...disk.files.get(name)].filter((path) => !path.startsWith(`${records}/`)).map((path) => `${name}:${path}`)
+  })
 }
 
 function* allKeys(disk) {

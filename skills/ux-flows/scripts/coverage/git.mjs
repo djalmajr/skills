@@ -5,12 +5,15 @@ import { lstatSync } from "node:fs"
 import { join } from "node:path"
 
 const MAX_BUFFER = 512 * 1024 * 1024
+const TIMEOUT = 300_000
+/** Bytes of paths in one call: below the limit of arguments of every system. */
+const MAX_ARGUMENTS = 60_000
 
-function git(dir, args, input) {
+function git(dir, args) {
   // Inside a Git hook these variables point at another repository.
   const env = { ...process.env }
   for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"]) delete env[name]
-  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: MAX_BUFFER, stdio: ["pipe", "pipe", "pipe"], env, input })
+  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: MAX_BUFFER, stdio: ["ignore", "pipe", "pipe"], env, timeout: TIMEOUT, killSignal: "SIGKILL" })
 }
 
 export function isInGit(dir) {
@@ -43,7 +46,17 @@ export function uncommittedCount(dir) {
 
 /** Map of path to Git hash. The filters of Git apply, so CRLF on disk does not change a hash. */
 export function hashFiles(dir, paths) {
-  if (paths.length === 0) return new Map()
-  const out = git(dir, ["hash-object", "--stdin-paths"], `${paths.map((path) => `./${path}`).join("\n")}\n`).trim().split("\n")
-  return new Map(paths.map((path, i) => [path, out[i]]))
+  const out = new Map()
+  // As arguments, a path is read from `dir`; from the standard input, Git
+  // would read it from the top of the repository.
+  for (let from = 0; from < paths.length; ) {
+    let to = from
+    for (let size = 0; to < paths.length && (to === from || size + Buffer.byteLength(paths[to]) + 3 <= MAX_ARGUMENTS); to += 1) size += Buffer.byteLength(paths[to]) + 3
+    const group = paths.slice(from, to)
+    const hashes = git(dir, ["hash-object", "--", ...group.map((path) => `./${path}`)]).trim().split("\n")
+    if (hashes.length !== group.length) throw new Error(`git hash-object gave ${hashes.length} hashes for ${group.length} files`)
+    group.forEach((path, i) => out.set(path, hashes[i]))
+    from = to
+  }
+  return out
 }

@@ -25,7 +25,8 @@
     "tests": {
       "command": ["node", "--test", "--experimental-test-coverage", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=lcov", "--test-reporter-destination={dir}/tests.lcov", "test/notes.test.mjs"],
       "inputs": [{ "platform": "program", "files": "*.lcov" }],
-      "surfaces": ["command"]
+      "surfaces": ["command"],
+      "built": false
     },
     "release": {
       "command": ["release-checks/run"],
@@ -36,7 +37,8 @@
     },
     "explore": {
       "manual": "run --only explore --journey <id> -- node test/walk.mjs <commands>",
-      "surfaces": ["command"]
+      "surfaces": ["command"],
+      "built": false
     }
   },
   "journeys": { "path": "journeys" }

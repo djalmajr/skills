@@ -28,7 +28,11 @@ cp "<installed skill directory>/templates/coverage/report-surface.mjs" tools/cov
 3. Declare in `notMeasured`, with the reason, what cannot be measured.
 4. Commit the configuration and the folder of the records. The runs (`.coverage-runs/`) stay out of Git: the first run writes a `.gitignore` there.
 
-To update, copy the folder again and compare it with `git diff`.
+To update, copy the content of the folder over the old one (without the `/.`, `cp` would put a second folder inside it), then compare with `git status` and `git diff`:
+
+```bash
+cp -R "<installed skill directory>/scripts/coverage/." tools/coverage/
+```
 
 ## Commands and exit codes
 
@@ -92,10 +96,10 @@ A platform has one format, so its sources count the same things. A path is read 
 | an item | an id, or `{ "id", "outcomes", "files", "roles" }`: the outcomes it can have, the files that decide what it does, and the roles that may use it |
 | `outcomes` | how a use can end: a list (`["0", "2"]` for exit codes) or a map to regular expressions (`{ "ok": "2\\d\\d", "refused": "4\\d\\d" }`) |
 | `match` | `path` lets `/users/{id}` and `/users/:id` take `/users/7`; `exact` is the default |
-| `files` | the files of every item that names none |
+| `files` | the files of every item that names none; `<root>:<pattern>` for another root |
 | `report` | how a run says what it used: `files`, a pattern inside the folder of the run, and `pattern`, a regular expression for each line with `(?<id>...)` and `(?<outcome>...)`; `skip` names lines to ignore. Without it, the lines of `surface-*.jsonl` |
 
-Name the `files` of each item. They decide when a use expires. Without them, any change of the product expires it.
+Name the `files` of each item. They decide when a use expires. Without them, any change of the product, in any root, expires it.
 
 **`sources.<name>`**
 
@@ -109,6 +113,9 @@ Name the `files` of each item. They decide when a use expires. Without them, any
 | `optional` | when it is absent, that is said and nothing fails. A source that is present and collects nothing always fails |
 | `requires` | files that must exist in `cwd`; without them the source is absent |
 | `machine` | text: the only place where it runs |
+| `built` | `false` when it runs the source itself; or, for each platform, the patterns of its built files: `{ "page": ["dist/**/*.js"] }`. See below |
+
+**The build that ran.** The hashes are of the source on disk. When a source runs a built program, build it in its `command`: a build of before would measure another content under the present hashes. With `built`, the newest built file of each pattern is compared with the newest source file of that platform, after the command. When it is older or absent, the run fails and nothing measured over that platform counts. The comparison uses the time of the files: a build made from other source and written later is not noticed, nor is a copy that keeps no times. Without `built`, and always with `--from`, the report says that it cannot know.
 
 ## Journeys and personas
 
@@ -142,16 +149,18 @@ surfaces:
 - uses of a surface, one JSON object for each line of `surface-<anything>.jsonl`: `{"surface": "command", "id": "add", "outcome": "0"}`. [report-surface.mjs](../templates/coverage/report-surface.mjs) writes it from Node; any language can append the same line;
 - losses a collector knows of, one for each line of `warning-<anything>.txt`.
 
-The result is one `run.json`, with paths relative to the roots and the Git hash of each file. It has no absolute path of a counted file, so it can move to another machine. Runs add up until you remove their folders; the warning of a failed run stays until then. Never write a secret, a body or a query string in these files.
+The result is one `run.json`, with paths relative to the roots and the Git hash of each file. It has no absolute path of a counted file, so it can move to another machine. Runs add up until you remove their folders; the warning of a failed run stays until then.
+
+`run.json` and the records keep only names the project already has in Git: files, items of the lists, outcomes. Arguments and environment values are not kept. An id that is not in its list, a path that is not a file of the project, or a line that cannot be read is counted there without its text; the terminal of the run shows the text. Two things are not filtered. The lines of `warning-*.txt` stay in `run.json` as the collector wrote them, and only their number goes to Git. When a run had a problem, the files of the tools stay beside it, in `raw/`, for you to look at. So never write a secret, a body or a query string in these files, and send only `run.json` to another machine.
 
 ## Records in Git
 
 `record` writes what another machine cannot measure again, with the Git hash of each file:
 
-- `coverage-records/journeys/<journey>.json`: for each persona, the runs, the files of the journey as they were, and what was exercised. The report says `explored`, `partly explored`, `expired` with the files that changed, or `never explored`. A changed file expires only the journeys that have it; the text of a persona expires only what was explored as that persona.
+- `coverage-records/journeys/<journey>.json`: for each persona, the runs, the files of the journey as they were, and what was exercised. The report says `explored`, `partly explored`, `expired` with the files that changed, or `never explored`. A changed file expires only the journeys that have it; the text of a persona expires only what was explored as that persona, and a new exploration does not add to what was done under the old text.
 - `coverage-records/sources/<source>.json`: the same for a source that runs on one machine. Elsewhere the report shows its numbers and the date of its last measurement.
 
-Commit the record with the change it proves. An exploration that ended with another exit code than 0, or with a problem, is `partial`; `--ended finished` is for a program that a person stops by hand. A new exploration of the same content adds to the record; one of another content replaces what changed.
+Commit the record with the change it proves. A record also says, on every machine, that a run of it failed or was not whole; a later record where every run is whole clears that. An exploration that ended with another exit code than 0, with a problem, or without using anything of its journey is `partial`; `--ended finished` is for a program that a person stops by hand. `record` names the surfaces of the journey that the run did not use, but they do not change the status. A new exploration of the same content adds to the record; one of another content replaces what changed.
 
 The hash is of the file on disk, which is the one Git would store. The report says how many files are not committed.
 
@@ -166,9 +175,11 @@ The hash is of the file on disk, which is the one Git would store. The report sa
 | Service that takes messages | the format of its language | `message`, with `handled` and `rejected` | one line for each message in the handler of the test build |
 | Go program | `go`, with the module in `paths` | as its kind | `go test -coverprofile={dir}/unit.out -coverpkg=./... ./...`; [go-cover.mjs](../templates/coverage/go-cover.mjs) for a suite that starts the program |
 | Java or Kotlin, Android included | `jacoco`, with the source folders in `paths` | `screen` or `operation` | the XML report of JaCoCo, copied to `{dir}` |
-| iOS, macOS, Rust, C and C++ | `lcov`, from `llvm-cov export -format=lcov` | `screen` or `command` | the coverage build of the toolchain |
+| iOS and macOS, Rust, C and C++ | `lcov`, from `llvm-cov export -format=lcov` | `screen` or `command` | the coverage build of the toolchain |
 | Desktop with a web page | `istanbul` for the page, another platform for the rest | `screen` | as a web page |
 | Deployment, installer, firmware | `none`, with the reason; or only a surface | `deployment`, `file` | the check that starts it, or `notMeasured` |
+
+Not every recipe was run. Proved over the real tools: Node, Go, Vitest, Playwright, Tear, and C++ with `llvm-cov` on macOS. Not run yet: iOS, Android, Java, Kotlin, Rust and a desktop program; their readers were tested with written data only. Try yours on one test first, and compare a function you know.
 
 Three notes:
 
@@ -180,11 +191,16 @@ An `e2e explore` run is a manual source: `run --only explore --journey <id> --pe
 
 ## Pieces: shards, systems, short processes
 
-Everything of one source adds up: the files one `inputs` pattern matches, several folders of `GOCOVERDIR`, and several runs. For the shards of a CI, let each job run `run --only e2e -- --shard=1/4` and upload `.coverage-runs/`. The last job downloads them all into its own `.coverage-runs/` and runs `report`. The same joins Linux, macOS and Windows: `paths` maps the folder of each machine.
+Everything of one source adds up: the files one `inputs` pattern matches, several folders of `GOCOVERDIR`, and several runs. For the shards of a CI, let each job run `run --only e2e -- --shard=1/4` and upload `.coverage-runs/**/run.json`. The last job downloads them all into its own `.coverage-runs/`, with the same folders, and runs `report`. The same joins Linux, macOS and Windows: `paths` maps the folder of each machine.
 
-With `--from`, nothing in the data says which commit it is of: use it only for data of the present checkout. Data with lines beyond the end of a file is refused.
+With `--from`, nothing in the data says which commit it is of, nor which build ran: use it only for data of the present checkout. Data with lines beyond the end of a file is refused.
 
-JaCoCo says how many branches of a line ran, not which ones. Two reports give the larger count, which can be lower than the truth. Merge the `.exec` files before the report when it matters.
+Items add up by what they are: a function by its line and name, an Istanbul item by its column. Where the data does not tell two items apart, the sum can be lower than the truth, and never above it:
+
+- JaCoCo says how many branches of a line ran, not which ones. Two reports give the larger count. Merge the `.exec` files before the report when it matters.
+- The branches of LCOV have only numbers. Two pieces add up on a line when both name the same branches there. When they do not, the piece with more branches stands for that line.
+- Functions without a name on one line give the larger count of the pieces.
+- A function that a compiler names in two ways in two builds counts as two.
 
 ## What each number means
 
@@ -211,4 +227,5 @@ JaCoCo says how many branches of a line ran, not which ones. Two reports give th
 - Loading a file runs its first lines. Read the functions and the surfaces before the lines.
 - A total is as good as its list. A `pattern` that misses a route gives a smaller total: prefer the list the program itself prints.
 - `files` of a journey are written by hand. Its imports are not followed, so a shared file expires it only when the journey names it.
+- An exploration is `explored` when it ended well and touched its journey. It may have left steps out: read what it did not use.
 - A process killed by force writes no Go counters. The run says it for a folder where no process ended well; when others wrote to the same folder, nothing shows the loss. Give each process its own folder to see it.

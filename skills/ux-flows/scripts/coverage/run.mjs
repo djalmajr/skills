@@ -2,7 +2,7 @@
 // one measurement: `<data>/<source>/<run>/run.json`. Each run has its own
 // folder, so two runs never mix; the report adds them up.
 import { execFileSync, spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { platform as osName } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { DataError, isInside, isObject, isText } from "./config.mjs"
@@ -30,6 +30,27 @@ function start([program, ...args], { cwd, env, quiet }) {
 }
 
 /**
+ * Problems and warnings. `text` is kept in the run, and may reach Git and
+ * other machines: it has only words of this tool and names the project already
+ * has in Git. What came from the data (a path, an id, a line, an error of a
+ * tool) goes in `shown`, which only the terminal of this run sees.
+ */
+class Notes {
+  #kept = new Map()
+  shown = []
+  push(text, shown = text) {
+    this.#kept.set(text, (this.#kept.get(text) ?? 0) + 1)
+    if (!this.shown.includes(shown)) this.shown.push(shown)
+  }
+  get kept() {
+    return [...this.#kept].map(([text, times]) => (times === 1 ? text : `${text} (${times} times)`))
+  }
+  get length() {
+    return this.shown.length
+  }
+}
+
+/**
  * Measures one source. `extra` goes after its command, or is the command of a
  * manual source; `from` is a folder with data already collected. Returns the
  * run, its file, and `problems`: what makes it a failure.
@@ -41,7 +62,8 @@ export async function runSource(config, source, { extra = [], from = null, journ
   const disk = readDisk(config)
   const product = platformFiles(config, disk)
   const catalog = readSurfaces(config, disk, product, source.surfaces)
-  const problems = [...catalog.values()].filter((surface) => surface.problem).map((surface) => surface.problem.message)
+  const problems = new Notes()
+  for (const [kind, surface] of catalog) if (surface.problem) problems.push(`the list of ${config.surfaces.get(kind).title} cannot be read`, surface.problem.message)
   let basis = {}
   const keys = new Set([...product.keys(), ...[...catalog.values()].flatMap((surface) => [...surface.items.values()].flatMap((item) => item.files))])
   if (journey !== null) {
@@ -81,10 +103,11 @@ export async function runSource(config, source, { extra = [], from = null, journ
   const changed = [...keys].filter((key) => disk.hashes.get(key) !== after.hashes.get(key))
   if (changed.length > 0) {
     problems.push(`${changed.length} file(s) changed while it ran, and are left out: ${changed.slice(0, 5).map((key) => showKey(config, key)).join(", ")}`)
-    for (const key of changed) collected.files.delete(key)
-    for (const [kind, uses] of collected.surfaces) for (const id of [...uses.keys()]) if (catalog.get(kind).items.get(id).files.some((key) => changed.includes(key))) uses.delete(id)
+    leaveOut(collected, catalog, new Set(changed))
   }
-  problems.push(...emptyParts(config, source, product, collected, journey, persona))
+  const build = from !== null || source.built === null ? "unknown" : source.built === false ? "none" : "checked"
+  if (build === "checked") for (const [platform, globs] of source.built) checkBuild({ config, platform: config.platforms.get(platform), globs, product, catalog, collected, problems })
+  for (const text of emptyParts(config, source, product, collected, journey, persona)) problems.push(text)
 
   const run = {
     version: 1,
@@ -93,13 +116,14 @@ export async function runSource(config, source, { extra = [], from = null, journ
     measuredAt,
     os: osName(),
     status,
-    args: extra,
     journey: journey?.id ?? null,
     persona,
     commits,
     basis,
-    problems: [...new Set(problems)],
-    warnings: [...new Set(collected.warnings)],
+    build,
+    problems: problems.kept,
+    warnings: collected.warnings.kept,
+    losses: collected.losses,
     ...serialize(collected, { names: true }),
   }
   const file = join(dir, "run.json")
@@ -107,7 +131,37 @@ export async function runSource(config, source, { extra = [], from = null, journ
   renameSync(`${file}.tmp`, file)
   // The data of the tools stays only when something in it needs a look.
   if (from === null && problems.length === 0) rmSync(raw, { recursive: true, force: true })
-  return { run, file }
+  return { run, file, problems: problems.shown, warnings: [...collected.warnings.shown, ...collected.losses] }
+}
+
+/** Takes out what was measured of some files, and the uses that depend on them. */
+function leaveOut({ files, surfaces }, catalog, keys) {
+  for (const key of keys) files.delete(key)
+  for (const [kind, uses] of surfaces) for (const id of [...uses.keys()]) if (catalog.get(kind).items.get(id).files.some((key) => keys.has(key))) uses.delete(id)
+}
+
+/**
+ * A build older than the source it came from ran another content. The newest
+ * built file of each pattern is compared, since a build may leave alone the
+ * files that did not change. It runs after the command, which may be what builds.
+ */
+function checkBuild({ config, platform, globs, product, catalog, collected, problems }) {
+  const time = (key) => statSync(join(config.roots.get(key.slice(0, key.indexOf(":"))).dir, key.slice(key.indexOf(":") + 1)), { throwIfNoEntry: false })?.mtimeMs ?? 0
+  const sources = [...product].filter(([, owner]) => owner === platform).map(([key]) => key)
+  const newest = Math.max(0, ...sources.map(time))
+  for (const glob of globs) {
+    const { dir } = config.roots.get(glob.root)
+    // Built files are mostly ignored by Git, so they are looked for on disk,
+    // from the folder the pattern starts with.
+    const start = glob.pattern.split("/").slice(0, -1)
+    const wild = start.findIndex((part) => /[*?{]/.test(part))
+    const base = (wild < 0 ? start : start.slice(0, wild)).join("/")
+    const built = existsSync(join(dir, base)) ? walk(dir, base).filter(({ path, folder, link }) => !folder && !link && glob.test.test(path)) : []
+    const last = Math.max(0, ...built.map(({ path }) => time(`${glob.root}:${path}`)))
+    if (built.length > 0 && last >= newest) continue
+    problems.push(`the build of ${platform.title} (${glob.text}) ${built.length === 0 ? "is not there" : "is older than its source"}, and nothing measured over it counts: build it in the command of the source`)
+    leaveOut(collected, catalog, new Set(sources))
+  }
 }
 
 /** What the source declares and did not collect: a collector that stopped, not a zero. */
@@ -134,7 +188,7 @@ function emptyParts(config, source, product, { files, surfaces }, journey, perso
 
 /** Files and folders under `dir`, relative to it; a link is not followed. */
 function walk(dir, rel = "") {
-  return readdirSync(join(dir, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
+  return readdirSync(join(dir, rel), { withFileTypes: true }).filter((entry) => entry.name !== "node_modules" && entry.name !== ".git").sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
     const path = rel === "" ? entry.name : `${rel}/${entry.name}`
     if (entry.isDirectory()) return [{ path, folder: true }, ...walk(dir, path)]
     return [{ path, folder: false, link: entry.isSymbolicLink() }]
@@ -144,10 +198,11 @@ function walk(dir, rel = "") {
 function collect({ config, source, disk, product, catalog, raw, dir, cwd, problems }) {
   const found = walk(raw)
   const files = new Map()
-  const warnings = []
+  const warnings = new Notes()
+  const losses = []
   const lines = new Map()
   // A collector that knows it lost something says it in a file of its own.
-  for (const { path, folder, link } of found) if (!folder && !link && /^warning-[^/]*\.txt$/.test(path)) warnings.push(...readFileSync(join(raw, path), "utf8").split(/\r?\n/).filter((line) => line.trim() !== ""))
+  for (const { path, folder, link } of found) if (!folder && !link && /^warning-[^/]*\.txt$/.test(path)) losses.push(...readFileSync(join(raw, path), "utf8").split(/\r?\n/).filter((line) => line.trim() !== "" && !losses.includes(line)))
   const lineCount = (key) => lines.get(key) ?? lines.set(key, disk.read(key).split("\n").length).get(key)
 
   for (const input of source.inputs) {
@@ -160,30 +215,31 @@ function collect({ config, source, disk, product, catalog, raw, dir, cwd, proble
       try {
         parsed = format.parse(text, { locate, read: (key) => disk.read(key) })
       } catch (err) {
-        problems.push(`${path} cannot be read, and is left out: ${err.message}`)
+        problems.push(`a file of ${input.pattern} cannot be read, and is left out`, `${path} cannot be read, and is left out: ${err.message}`)
         continue
       }
       for (const [key, file] of parsed) {
         const old = files.get(key)
-        if (lastLine(file) > lineCount(key)) problems.push(`${path}: ${showKey(config, key)} has lines beyond the end of the file: the data is of another content, and is left out`)
+        if (lastLine(file) > lineCount(key)) problems.push(`${showKey(config, key)} has lines beyond the end of the file: the data is of another content, and is left out`)
         else if (!old) files.set(key, { hash: disk.hashes.get(key), ...copyCounts(file) })
-        else if (format.strict && !sameItems(old, file)) problems.push(`${path}: ${showKey(config, key)} was counted by another instrumenter than the other pieces, and is left out`)
+        else if (format.strict && !sameItems(old, file)) problems.push(`${showKey(config, key)} was counted by another instrumenter than the other pieces, and is left out`, `${path}: ${showKey(config, key)} was counted by another instrumenter than the other pieces, and is left out`)
         else addCounts(old, file)
       }
     }
     for (const outside of [true, false]) {
       const names = [...new Set(strange.filter((s) => s.outside === outside).map((s) => s.name))]
-      if (names.length > 0) problems.push(`${names.length} path(s) of the data ${outside ? "leave the root" : "are not files of the root"} of ${platform.title}, such as ${names[0]}: map them in platforms.${platform.name}.paths, or add them to its ignore`)
+      const said = `${names.length} path(s) of the data ${outside ? "leave the root" : "are not files of the root"} of ${platform.title}`
+      if (names.length > 0) problems.push(said, `${said}, such as ${names[0]}: map them in platforms.${platform.name}.paths, or add them to its ignore`)
     }
   }
-  return { files, surfaces: collectSurfaces({ config, source, catalog, disk, raw, found, problems, warnings }), warnings }
+  return { files, surfaces: collectSurfaces({ config, source, catalog, disk, raw, found, problems, warnings }), warnings, losses }
 }
 
 /** The texts of an input. Every Go coverage folder is converted on its own, so a broken one is named. */
 function* texts(input, found, { raw, scratch, cwd, problems, warnings }) {
   for (const { path, folder, link } of found) {
     if (!input.files.test(path)) continue
-    if (link) problems.push(`${path} is a link, and is not followed`)
+    if (link) problems.push(`a file of ${input.pattern} is a link, and is not followed`, `${path} is a link, and is not followed`)
     else if (input.format !== "gocoverdir") {
       if (!folder) yield { path, text: readFileSync(join(raw, path), "utf8") }
     } else if (folder) {
@@ -191,20 +247,20 @@ function* texts(input, found, { raw, scratch, cwd, problems, warnings }) {
       const names = readdirSync(dir)
       const metas = names.filter((name) => name.startsWith("covmeta.")).map((name) => name.split(".")[1])
       if (metas.length === 0) {
-        warnings.push(`${path} has no Go coverage: no measured program started there`)
+        warnings.push(`a folder of ${input.pattern} has no Go coverage: no measured program started there`, `${path} has no Go coverage: no measured program started there`)
         continue
       }
-      if (metas.some((meta) => !names.some((name) => name.startsWith(`covcounters.${meta}.`)))) warnings.push(`${path}: a program ended before it wrote its counters (killed): the numbers are lower than what ran`)
+      if (metas.some((meta) => !names.some((name) => name.startsWith(`covcounters.${meta}.`)))) warnings.push(`a program of ${input.pattern} ended before it wrote its counters (killed): the numbers are lower than what ran`, `${path}: a program ended before it wrote its counters (killed): the numbers are lower than what ran`)
       if (dir.includes(",")) {
-        problems.push(`${path}: the path has a comma, which go tool covdata takes as two folders`)
+        problems.push(`a folder of ${input.pattern} has a comma in its path, which go tool covdata takes as two folders`, `${path}: the path has a comma, which go tool covdata takes as two folders`)
         continue
       }
       const profile = join(mkdtempSync(join(scratch, "profile-")), "profile.out")
       try {
-        execFileSync("go", ["tool", "covdata", "textfmt", `-i=${dir}`, `-o=${profile}`], { cwd, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] })
+        execFileSync("go", ["tool", "covdata", "textfmt", `-i=${dir}`, `-o=${profile}`], { cwd, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"], timeout: 120_000 })
         yield { path, text: readFileSync(profile, "utf8") }
       } catch (err) {
-        problems.push(`${path} cannot be read, and is left out: ${(err.stderr || err.message).trim().split("\n")[0]}`)
+        problems.push(`a folder of ${input.pattern} cannot be read, and is left out`, `${path} cannot be read, and is left out: ${(err.stderr || err.message).trim().split("\n")[0]}`)
       } finally {
         rmSync(resolve(profile, ".."), { recursive: true, force: true })
       }
@@ -219,16 +275,16 @@ function collectSurfaces({ config, source, catalog, disk, raw, found, problems, 
     const { items } = catalog.get(kind)
     const known = itemOf(surface, items, id)
     if (known === null) {
-      if (items.size > 0) warnings.push(`${path}: ${surface.title} has no ${JSON.stringify(id)}`)
+      if (items.size > 0) warnings.push(`a use of ${surface.title} that is not in its list`, `${path}: ${surface.title} has no ${JSON.stringify(id)}`)
       return
     }
     const uses = out.get(kind)
     if (!uses.has(known)) uses.set(known, { outcomes: new Set(), basis: digest(disk.hashes, items.get(known).files) })
     if (surface.outcomes === null) return
     const name = surface.outcomes.find((candidate) => candidate.test(String(outcome)))?.name
-    if (outcome === undefined || name === undefined) problems.push(`${path}: ${known} has ${outcome === undefined ? "no outcome" : `outcome ${JSON.stringify(outcome)}`}, and surfaces.${kind}.outcomes has ${surface.outcomes.map((o) => o.name).join(", ")}`)
+    if (outcome === undefined || name === undefined) problems.push(`${known} ended in a way that surfaces.${kind}.outcomes does not have`, `${path}: ${known} has ${outcome === undefined ? "no outcome" : `outcome ${JSON.stringify(outcome)}`}, and surfaces.${kind}.outcomes has ${surface.outcomes.map((o) => o.name).join(", ")}`)
     else {
-      if (!items.get(known).outcomes.includes(name)) warnings.push(`${path}: ${known} ended with ${name}, which its list does not expect`)
+      if (!items.get(known).outcomes.includes(name)) warnings.push(`${known} ended with ${name}, which its list does not expect`)
       uses.get(known).outcomes.add(name)
     }
   }
@@ -238,7 +294,7 @@ function collectSurfaces({ config, source, catalog, disk, raw, found, problems, 
       try {
         visit(line)
       } catch (err) {
-        problems.push(`${path}:${i + 1} cannot be read: ${err.message}`)
+        problems.push("a line that reports a use cannot be read", `${path}:${i + 1} cannot be read: ${err.message}`)
       }
     })
   }
@@ -287,7 +343,7 @@ export function readRuns(config, name) {
       const raw = parseFile(readFileSync(path, "utf8"), path, fix)
       try {
         if (!isObject(raw) || raw.version !== 1) throw new Error("its version is not 1")
-        if (raw.source !== name || !isText(raw.measuredAt) || !isText(raw.id) || !isObject(raw.commits) || !isObject(raw.basis) || ![raw.problems, raw.warnings, raw.args].every(Array.isArray)) throw new Error(`it is not a whole run of ${name}`)
+        if (raw.source !== name || !isText(raw.measuredAt) || !isText(raw.id) || !isObject(raw.commits) || !isObject(raw.basis) || ![raw.problems, raw.warnings, raw.losses].every(Array.isArray) || !["unknown", "none", "checked"].includes(raw.build)) throw new Error(`it is not a whole run of ${name}`)
         runs.push({ ...raw, ...deserialize(raw, config) })
       } catch (err) {
         throw new DataError([{ file: path, field: "(file)", message: `cannot be read: ${err.message}`, fix }])

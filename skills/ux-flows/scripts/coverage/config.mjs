@@ -1,7 +1,7 @@
 // The configuration of the coverage: reads it and says every wrong field, one
 // message for each. Fields and examples are in references/coverage.md of the
 // ux-flows skill.
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { isInGit } from "./git.mjs"
 
@@ -34,7 +34,8 @@ export function isInnerPath(value) {
 /** True when `path` is `dir` or below it, links followed. */
 export function isInside(dir, path) {
   let there = path
-  while (!existsSync(there)) there = dirname(there)
+  while (!lstatSync(there, { throwIfNoEntry: false })) there = dirname(there)
+  if (!existsSync(there)) return false // a link to nothing: what it would create is elsewhere
   const rel = relative(realpathSync(dir), join(realpathSync(there), relative(there, path)))
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
@@ -88,8 +89,8 @@ function parse(raw, file, dir) {
     if (value !== undefined && typeof value !== "boolean") bad(field, "must be true or false")
     return value === true
   }
-  const inner = (value, field, fallback) => {
-    if (value === undefined && fallback !== undefined) return fallback
+  const inner = (declared, field, fallback) => {
+    const value = declared ?? fallback // the default folder may be a link too
     if (isInnerPath(value) && isInside(dir, resolve(dir, value))) return value.replace(/\/$/, "")
     bad(field, 'must be a path inside the folder of the configuration, without ".."')
     return "."
@@ -268,7 +269,7 @@ function parse(raw, file, dir) {
   const sources = new Map()
   for (const [name, s] of entries(raw.sources, "sources")) {
     const at = `sources.${name}`
-    if (!fields(s, at, ["title", "command", "manual", "root", "cwd", "env", "inputs", "surfaces", "optional", "requires", "machine"])) continue
+    if (!fields(s, at, ["title", "command", "manual", "root", "cwd", "env", "inputs", "surfaces", "optional", "requires", "machine", "built"])) continue
     if ((s.command === undefined) === (s.manual === undefined)) bad(at, "needs command (what run starts) or manual (how a person or an agent does it), and not both")
     const root = rootName(s.root, `${at}.root`)
     const env = {}
@@ -297,6 +298,18 @@ function parse(raw, file, dir) {
     if (!Array.isArray(used)) bad(`${at}.surfaces`, "must be a list")
     else used.forEach((kind, i) => { if (!surfaces.has(kind)) bad(`${at}.surfaces[${i}]`, `surface ${JSON.stringify(kind)} is not declared`) })
     if (inputs.length === 0 && (!Array.isArray(used) || used.length === 0)) bad(at, "collects nothing: give it inputs, surfaces, or both")
+    // false: it runs the source itself. A map: the built files of each platform.
+    let built = s.built === false ? false : null
+    if (s.built !== undefined && s.built !== false) {
+      if (!isObject(s.built) || Object.keys(s.built).length === 0) bad(`${at}.built`, 'must be false, or a map from a platform to its built files, such as { "page": ["dist/**/*.js"] }')
+      else {
+        built = new Map()
+        for (const [platform, files] of Object.entries(s.built)) {
+          if (!platforms.has(platform)) bad(`${at}.built.${platform}`, `platform ${JSON.stringify(platform)} is not declared`)
+          built.set(platform, keyGlobs(files, `${at}.built.${platform}`))
+        }
+      }
+    }
     const requires = s.requires ?? []
     if (!Array.isArray(requires) || !requires.every(isInnerPath)) bad(`${at}.requires`, "must be a list of paths inside cwd")
     sources.set(name, {
@@ -311,6 +324,7 @@ function parse(raw, file, dir) {
       surfaces: Array.isArray(used) ? used : [],
       optional: flag(s.optional, `${at}.optional`),
       requires: Array.isArray(requires) ? requires : [],
+      built,
       machine: s.machine === undefined ? null : text(s.machine, `${at}.machine`),
     })
   }
@@ -338,7 +352,7 @@ export function keyGlob(entry, rawRoots, firstRoot, bad) {
   else if (!isInnerPath(rest)) bad('must be a pattern relative to its root, without ".."')
   else {
     try {
-      return [{ root, test: globToRegExp(rest.endsWith("/") ? `${rest}**` : rest), text: entry }]
+      return [{ root, test: globToRegExp(rest.endsWith("/") ? `${rest}**` : rest), text: entry, pattern: rest }]
     } catch (err) {
       bad(err.message)
     }

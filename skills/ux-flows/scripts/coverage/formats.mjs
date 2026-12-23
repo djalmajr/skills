@@ -1,9 +1,14 @@
 // The formats the coverage reads: Istanbul JSON, LCOV, Go cover profile and
 // JaCoCo XML. Each file becomes, for each kind of item, which items it has and
-// which ones ran. An item is named by its line ("12"), or by its line and its
-// position in it ("12.1" is the second item of line 12), so pieces of a shard,
-// of another system or of a short process add up. What cannot be read is an
-// error, never a smaller number. No tool of a project is named here.
+// which ones ran. An item is named by its line and by what tells it from the
+// others of that line, such as its name or its column, in a short hash:
+// "12~a1b2c3". So pieces of a shard, of another system or of a short process
+// add up by what they are, and not by their place in one piece. When a format
+// does not tell the items of a line apart, only how many ran is known: "12" and
+// "12.1", with the ones that ran first, so that two pieces give the larger
+// count and never more than the truth. What cannot be read is an error, never
+// a smaller number. No tool of a project is named here.
+import { createHash } from "node:crypto"
 
 /** What each format counts, and whether two pieces of one content must have the same items. */
 export const FORMATS = {
@@ -18,34 +23,41 @@ const MAX_LINE = 5_000_000
 
 // ---- items ----
 
-const parts = (key) => key.split(".").map(Number)
-const byKey = (a, b) => {
-  const [x, i = 0] = parts(a)
-  const [y, j = 0] = parts(b)
-  return x - y || i - j
+const KEY = String.raw`\d+(?:\.\d+)?(?:~[0-9a-f]{6})?`
+const parts = (key) => {
+  const [, line, position, identity] = key.match(/^(\d+)(?:\.(\d+))?(?:~(.*))?$/)
+  return { line: Number(line), position: Number(position ?? 0), identity: identity ?? "", plain: position === undefined && identity === undefined }
 }
-const keyOf = (line, position) => (position === 0 ? String(line) : `${line}.${position}`)
+export const lineOf = (key) => parts(key).line
+const byKey = (a, b) => {
+  const [x, y] = [parts(a), parts(b)]
+  return x.line - y.line || (x.identity < y.identity ? -1 : x.identity > y.identity ? 1 : 0) || x.position - y.position
+}
+const short = (identity) => createHash("sha256").update(identity).digest("hex").slice(0, 6)
 
 /** `1-3,7,7.1` for a set of items. */
 export function encodeItems(items) {
   const out = []
   let last = null
   for (const key of [...items].sort(byKey)) {
-    const [line, position] = parts(key)
-    if (position === undefined && last !== null && last.to === line - 1) last.to = line
+    const { line, plain } = parts(key)
+    if (plain && last !== null && last.to === line - 1) last.to = line
     else {
-      last = position === undefined ? { from: line, to: line } : null
+      last = plain ? { from: line, to: line } : null
       out.push(last ?? key)
     }
   }
   return out.map((part) => (typeof part === "string" ? part : part.from === part.to ? `${part.from}` : `${part.from}-${part.to}`)).join(",")
 }
 
+const ITEM = new RegExp(`^(?:\\d+-\\d+|${KEY})$`)
+
 /** The set of a text of encodeItems, or null when it is not one. */
 export function decodeItems(text) {
-  if (typeof text !== "string" || !/^(?:\d+(?:-\d+|\.\d+)?(?:,\d+(?:-\d+|\.\d+)?)*)?$/.test(text)) return null
+  if (typeof text !== "string") return null
   const out = new Set()
   for (const part of text === "" ? [] : text.split(",")) {
+    if (!ITEM.test(part)) return null
     const [from, to] = part.includes("-") ? part.split("-").map(Number) : [null, null]
     if (from === null) out.add(part)
     else if (to < from || to > MAX_LINE) return null
@@ -54,17 +66,21 @@ export function decodeItems(text) {
   return out
 }
 
-/** From `[line, hit, name?]` in a stable order to the items of one kind. */
+/**
+ * From `{ line, hit, identity?, name? }` to the items of one kind. Items that
+ * nothing tells apart are counted with the ones that ran first.
+ */
 function itemsOf(rows) {
   const seen = new Map()
   const all = new Set()
   const ran = new Set()
   const names = new Map()
-  for (const [line, hit, name] of rows) {
+  for (const { line, hit, identity, name } of [...rows].sort((a, b) => Number(b.hit) - Number(a.hit))) {
     if (!Number.isInteger(line) || line < 1 || line > MAX_LINE) throw new Error(`${JSON.stringify(line)} is not a line number`)
-    const position = seen.get(line) ?? 0
-    seen.set(line, position + 1)
-    const key = keyOf(line, position)
+    const mark = identity === undefined ? "" : `~${short(identity)}`
+    const position = seen.get(line + mark) ?? 0
+    seen.set(line + mark, position + 1)
+    const key = `${line}${position === 0 ? "" : `.${position}`}${mark}`
     all.add(key)
     if (hit) ran.add(key)
     if (name !== undefined) names.set(key, name)
@@ -76,7 +92,7 @@ function itemsOf(rows) {
 function linesOf(rows) {
   const lines = new Map()
   for (const [line, hit] of rows) lines.set(line, (lines.get(line) ?? false) || hit)
-  return itemsOf([...lines].sort(([a], [b]) => a - b))
+  return itemsOf([...lines].map(([line, hit]) => ({ line, hit })))
 }
 
 /** Counts of one file: `all` and `ran` map a kind to its items, `names` the functions. */
@@ -94,9 +110,52 @@ const sameSet = (a, b) => a.size === b.size && [...a].every((key) => b.has(key))
 /** Whether two counts of one content name the same items. */
 export const sameItems = (a, b) => Object.keys(a.all).every((kind) => b.all[kind] !== undefined && sameSet(a.all[kind], b.all[kind]))
 
+const byLine = (keys) => {
+  const out = new Map()
+  for (const key of keys) out.set(lineOf(key), [...(out.get(lineOf(key)) ?? []), key])
+  return new Map([...out].map(([line, list]) => [line, { list, text: list.sort().join() }]))
+}
+
+/**
+ * The names of branches only mean something beside the others of their line.
+ * Two pieces that name other branches on one line do not add up there: the one
+ * with more branches stands, which can be lower than the truth and never above.
+ */
+function addBranches(into, from) {
+  const mine = byLine(into.all.branches)
+  for (const [line, theirs] of byLine(from.all.branches)) {
+    const old = mine.get(line)
+    if (old && old.text !== theirs.text) {
+      if (old.list.length > theirs.list.length || (old.list.length === theirs.list.length && old.text < theirs.text)) continue
+      for (const key of old.list) {
+        into.all.branches.delete(key)
+        into.ran.branches.delete(key)
+      }
+    }
+    for (const key of theirs.list) {
+      into.all.branches.add(key)
+      if (from.ran.branches.has(key)) into.ran.branches.add(key)
+    }
+  }
+}
+
+/** Keeps of `file` only what ran of the items in `map`, the ones of every piece together. */
+export function within(file, map) {
+  const ran = Object.fromEntries(Object.entries(file.ran).map(([kind, set]) => [kind, new Set([...set].filter((key) => map.all[kind].has(key)))]))
+  if (ran.branches) {
+    const [mine, theirs] = [byLine(file.all.branches), byLine(map.all.branches)]
+    for (const key of ran.branches) if (mine.get(lineOf(key)).text !== theirs.get(lineOf(key))?.text) ran.branches.delete(key)
+  }
+  return { ...file, ran }
+}
+
 /** Adds the piece `from` to `into`. */
 export function addCounts(into, from) {
   for (const kind of Object.keys(from.all)) {
+    if (kind === "branches") {
+      addBranches(into, from)
+      continue
+    }
     for (const key of from.all[kind]) into.all[kind].add(key)
     for (const key of from.ran[kind]) into.ran[kind].add(key)
   }
@@ -111,7 +170,7 @@ export function copyCounts(file) {
 export const ranAnything = (file) => Object.values(file.ran).some((set) => set.size > 0)
 
 /** The highest line an item names: beyond the end of the file, the data is of another content. */
-export const lastLine = (file) => Object.values(file.all).reduce((max, set) => [...set].reduce((m, key) => Math.max(m, parts(key)[0]), max), 0)
+export const lastLine = (file) => Object.values(file.all).reduce((max, set) => [...set].reduce((m, key) => Math.max(m, lineOf(key)), max), 0)
 
 // ---- readers: (text, { locate, read }) -> [path, counts][] ----
 // `locate` turns a path of the data into a file of the root, or null when it
@@ -136,9 +195,11 @@ function parseIstanbul(text, { locate }) {
     }
     const path = locate(name)
     if (path === null) continue
-    const functions = Object.entries(file.fnMap).map(([id, f]) => [(f.decl ?? f.loc)?.start?.line, file.f[id] > 0, String(f.name ?? "(anonymous)")])
+    // The column tells two items of one line apart, whoever counted them.
+    const at = (start) => `${start?.line}:${start?.column}`
+    const functions = Object.entries(file.fnMap).map(([id, f]) => ({ line: (f.decl ?? f.loc)?.start?.line, hit: file.f[id] > 0, identity: at((f.decl ?? f.loc)?.start), name: String(f.name ?? "(anonymous)") }))
     const statements = Object.entries(file.statementMap).map(([id, s]) => [s.start?.line, file.s[id] > 0])
-    const branches = Object.entries(file.branchMap).flatMap(([id, b]) => b.locations.map((l, i) => [l?.start?.line ?? b.loc?.start?.line ?? b.line, file.b[id][i] > 0]))
+    const branches = Object.entries(file.branchMap).flatMap(([id, b]) => b.locations.map((l, i) => ({ line: l?.start?.line ?? b.loc?.start?.line ?? b.line, hit: file.b[id][i] > 0, identity: `${b.type} ${at(b.loc?.start)} ${i}` })))
     out.push([path, counts({ functions: itemsOf(functions), lines: linesOf(statements), branches: itemsOf(branches) })])
   }
   return out
@@ -178,7 +239,7 @@ function parseLcov(text, { locate }) {
       fn.names.push(m[3])
       fn.hit ||= Number(m[2]) > 0
     } else if (kind === "DA") file.lines.set(Number(m[1]), (file.lines.get(Number(m[1])) ?? false) || Number(m[2]) > 0)
-    else file.branches.set(m[1], { line: Number(m[2]), hit: (file.branches.get(m[1])?.hit ?? false) || (m[3] !== "-" && Number(m[3]) > 0) })
+    else file.branches.set(m[1], { line: Number(m[2]), identity: m[1], hit: (file.branches.get(m[1])?.hit ?? false) || (m[3] !== "-" && Number(m[3]) > 0) })
   }
   if (file) throw new Error(`it ends in the middle of the record of ${file.name}`)
   return records.flatMap((record) => {
@@ -189,14 +250,16 @@ function parseLcov(text, { locate }) {
     const functions = record.functions.map(({ line, name }) => {
       const i = nth.get(name) ?? 0
       nth.set(name, i + 1)
-      return [line, record.hits.get(name)?.[i] ?? false, name]
+      return { line, hit: record.hits.get(name)?.[i] ?? false, name, identity: identityOf(name) }
     })
     for (const name of record.hits.keys()) if (!nth.has(name)) throw new Error(`${record.name}: FNDA of ${name}, which has no FN`)
-    for (const fn of record.indexes.values()) functions.push([fn.line, fn.hit, fn.names[0] ?? "(anonymous)"])
-    functions.sort(([a, , x], [b, , y]) => a - b || (x < y ? -1 : x > y ? 1 : 0))
-    return [[path, counts({ functions: itemsOf(functions), lines: linesOf([...record.lines]), branches: itemsOf([...record.branches.values()].sort((a, b) => a.line - b.line).map((b) => [b.line, b.hit])) })]]
+    for (const fn of record.indexes.values()) functions.push({ line: fn.line, hit: fn.hit, name: fn.names[0] ?? "(anonymous)", identity: identityOf(fn.names[0] ?? "") })
+    return [[path, counts({ functions: itemsOf(functions), lines: linesOf([...record.lines]), branches: itemsOf([...record.branches.values()]) })]]
   })
 }
+
+/** The number tools give to a function without a name is its place in one piece: it tells nothing. */
+const identityOf = (name) => (/^\(?(?:anonymous(?:_\d+)?)?\)?$/.test(name) ? undefined : name)
 
 /** The functions of a formatted Go source, as `go tool cover -func` lists them. */
 export function goFunctions(text) {
@@ -234,8 +297,8 @@ function parseGo(text, { locate, read }) {
     // A function with an empty body has nothing to run.
     const measured = functions.filter((fn) => fn.blocks.length > 0)
     return [[path, counts({
-      functions: itemsOf(measured.map((fn) => [fn.line, fn.blocks.some((b) => b.hit), fn.name])),
-      statements: itemsOf(blocks.flatMap((b) => Array.from({ length: b.statements }, () => [b.line, b.hit]))),
+      functions: itemsOf(measured.map((fn) => ({ line: fn.line, hit: fn.blocks.some((b) => b.hit), identity: fn.name, name: fn.name }))),
+      statements: itemsOf(blocks.flatMap((b) => Array.from({ length: b.statements }, () => ({ line: b.line, hit: b.hit, identity: `${b.column}` })))),
     })]]
   })
 }
@@ -286,7 +349,7 @@ function parseJacoco(text, { locate }) {
     const parent = element.parents.at(-1)
     if (element.name === "counter" && parent?.name === "method" && element.attributes.type === "METHOD") {
       const owner = element.parents.findLast((p) => p.name === "class")
-      fileOf(element, owner?.attributes.sourcefilename).methods.push([number(parent, "line"), number(element, "covered") > 0, parent.attributes.name, parent.attributes.desc ?? ""])
+      fileOf(element, owner?.attributes.sourcefilename).methods.push({ line: number(parent, "line"), hit: number(element, "covered") > 0, name: parent.attributes.name, identity: `${owner?.attributes.name} ${parent.attributes.name} ${parent.attributes.desc}` })
     }
     if (element.name === "line" && parent?.name === "sourcefile") {
       const file = fileOf(element, parent.attributes.name)
@@ -294,13 +357,12 @@ function parseJacoco(text, { locate }) {
       file.lines.push([line, number(element, "ci") > 0])
       // JaCoCo says how many branches of a line ran, not which ones.
       const covered = number(element, "cb")
-      for (let i = 0; i < covered + number(element, "mb"); i += 1) file.branches.push([line, i < covered])
+      for (let i = 0; i < covered + number(element, "mb"); i += 1) file.branches.push({ line, hit: i < covered })
     }
   }
   return [...files].flatMap(([name, file]) => {
     const path = locate(name)
     if (path === null) return []
-    const methods = file.methods.sort((a, b) => a[0] - b[0] || (a[2] + a[3] < b[2] + b[3] ? -1 : 1)).map(([line, hit, method]) => [line, hit, method])
-    return [[path, counts({ functions: itemsOf(methods), lines: linesOf(file.lines), branches: itemsOf(file.branches.sort(([a], [b]) => a - b)) })]]
+    return [[path, counts({ functions: itemsOf(file.methods), lines: linesOf(file.lines), branches: itemsOf(file.branches) })]]
   })
 }
