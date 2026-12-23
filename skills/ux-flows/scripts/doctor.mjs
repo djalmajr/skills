@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process"
 import { accessSync, constants, readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { askServer, documentedForm, installedE2E, isOnPath, registrations, upwards, userPlaces } from "./doctor-mcp.mjs"
 
 const defaults = {
   walkthrough: { tool: "session-browser", requirement: "required" },
@@ -166,16 +166,19 @@ function inspectDependency(label, tool, requirement, available, hint) {
 
 // ---- the tools a project uses: agent skill, Node version, MCP server ----
 
-/** Looks where the skills CLI writes: the project, then the user. */
-function findSkill(name, roots) {
-  const places = [...roots.map((dir) => ["project", dir]), ["user", homedir()]]
-  return places.find(([, dir]) => [".agents", ".claude", ".codex"].some((agent) => isFile(join(dir, agent, "skills", name, "SKILL.md"))))?.[0]
+/** Looks where the skills CLI writes and the harnesses read: the project, then the user. */
+function findSkill(tool, folders) {
+  const has = (dir) => isFile(join(dir, "skills", tool, "SKILL.md"))
+  if (folders.some((dir) => [".agents", ".claude", ".codex", ".cursor", ".opencode", ".pi"].some((agent) => has(join(dir, agent))))) return "project"
+  const user = userPlaces()
+  const places = [...[".agents", ".claude", ".codex"].map((agent) => join(homedir(), agent)), ...[user.claude, user.codex, user.cursor, ...user.openCode, user.pi].map(({ dir }) => dir)]
+  if (places.some(has)) return "user"
 }
 
-function inspectSkill(tool, roots, source) {
-  const place = findSkill(tool, roots)
+function inspectSkill(tool, folders, source) {
+  const place = findSkill(tool, folders)
   if (place) report("OK", tool + " skill: installed (" + place + ")")
-  else report("WARN", tool + " skill: not installed in the project or for the user; run npx skills add " + source + " -s " + tool + " (add -g for the user)")
+  else report("WARN", tool + " skill: not installed in the project or for the user; run npx skills add " + source + " -s " + tool + " (add -g for the user); a plugin that brings it is not checked")
 }
 
 const numbers = (version) => version.split(".").map(Number)
@@ -185,7 +188,7 @@ const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 function inRange(version, range) {
   const mine = numbers(version.replace(/^v/, "").replace(/-.*$/, ""))
   let readable = true
-  const accepted = range.split("||").map((part) => part.trim().replace(/(>=|<=|>|<|\^|~|=)\s+/g, "$1").split(/\s+/).every((rule) => {
+  const accepted = range.split("||").map((part) => part.trim().replace(/^(\S+)\s+-\s+(\S+)$/, ">=$1 <=$2").replace(/(>=|<=|>|<|\^|~|=)\s+/g, "$1").split(/\s+/).every((rule) => {
     if (rule === "" || rule === "*") return true
     const m = rule.match(/^(>=|<=|>|<|\^|~|=)?v?(\d+)(?:\.(\d+|x))?(?:\.(\d+|x))?$/)
     if (!m) { readable = false; return false }
@@ -205,15 +208,36 @@ function inRange(version, range) {
   return readable ? accepted.some(Boolean) : null
 }
 
-/** The Node range the installed package declares, or undefined. */
-function nodeRange(name, roots) {
-  const dirs = roots.map((dir) => join(dir, "node_modules", name))
-  const command = findExecutable(name, roots)
-  if (command) for (let dir = dirname(realpathSync(command)); dir !== dirname(dir); dir = dirname(dir)) dirs.push(dir)
-  for (const dir of dirs) {
+/** The same for a package.json that is not the one of the project: a broken one says nothing. */
+function otherPackage(dir) {
+  try {
     const manifest = packageInfo(dir)
-    if (manifest.name === name || (manifest.engines && dir.endsWith(name))) return manifest.engines?.node
+    return isRecord(manifest) ? manifest : {}
+  } catch { return {} }
+}
+
+/** The folder of an installed package: from each folder, up to the top of its repository. */
+function packageDir(name, dirs) {
+  for (const dir of dirs) {
+    const place = upwards(dir).map((folder) => join(folder, "node_modules", name)).find((path) => isFile(join(path, "package.json")))
+    if (place && (name !== "e2e" || otherPackage(place).name === name)) return place
   }
+}
+
+/** The e2e package behind a program of that name on the PATH, or undefined: the name alone proves nothing. */
+function packageOnPath(name, roots) {
+  const command = findExecutable(name, roots)
+  if (command) for (let dir = dirname(realpathSync(command)); dir !== dirname(dir); dir = dirname(dir)) if (otherPackage(dir).name === name) return dir
+}
+
+/** The folders of the project with a package.json, down to three levels: an app of a monorepo. */
+function packageFolders(dir, depth = 3) {
+  let entries
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return [] }
+  return entries.filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith(".")).flatMap(({ name }) => {
+    const path = join(dir, name)
+    return [...(isFile(join(path, "package.json")) ? [path] : []), ...(depth > 1 ? packageFolders(path, depth - 1) : [])]
+  })
 }
 
 function inspectNode(tool, range, level) {
@@ -223,122 +247,36 @@ function inspectNode(tool, range, level) {
   else report(level, "node: " + process.version + " is refused by " + tool + ", which asks for " + range + "; run nvm install --lts or mise use node@lts, then this check again")
 }
 
-function readJson(path) {
-  if (!isFile(path)) return undefined
-  try {
-    return JSON.parse(readFileSync(path, "utf8"))
-  } catch {
-    report("INFO", "e2e mcp: " + path.replace(homedir(), "~") + " is not plain JSON and was not read")
-  }
-}
+const notKnown = (level) => (level === "ERROR" ? "WARN" : "INFO")
 
-/** The e2e table of a Codex file: only command, args, env and enabled. */
-function readCodex(path) {
-  if (!isFile(path)) return undefined
-  const tables = readFileSync(path, "utf8").split(/^(?=[ \t]*\[)/m)
-  const table = (name) => tables.find((text) => text.replace(/["']/g, "").trimStart().startsWith("[" + name + "]"))
-  const text = table("mcp_servers.e2e")
-  if (!text) return undefined
-  const strings = (source) => [...source.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'/g)].map((m) => (m[1] === undefined ? m[2] : JSON.parse('"' + m[1] + '"')))
-  const pairs = (source) => Object.fromEntries([...source.matchAll(/["']?([\w-]+)["']?\s*=\s*("(?:\\.|[^"\\])*"|'[^']*')/g)].map((m) => [m[1], strings(m[2])[0]]))
-  const args = text.match(/^[ \t]*args\s*=\s*\[((?:"(?:\\.|[^"\\])*"|'[^']*'|[^\]"'])*)\]/m)?.[1] ?? ""
-  return {
-    command: pairs(text.match(/^[ \t]*command\s*=.*$/m)?.[0] ?? "").command,
-    args: strings(args),
-    env: { ...pairs(text.match(/^[ \t]*env\s*=\s*\{(.*)\}/m)?.[1] ?? ""), ...pairs((table("mcp_servers.e2e.env") ?? "").replace(/^.*\n/, "")) },
-    enabled: !/^[ \t]*enabled\s*=\s*false/m.test(text),
-  }
-}
-
-/** Every place where a harness registers the e2e server, with what it starts. */
-function registrations(root) {
-  const home = homedir()
-  const claude = readJson(join(home, ".claude.json"))
-  const openCode = (path) => {
-    const entry = readJson(path)?.mcp?.e2e
-    return isRecord(entry) && Array.isArray(entry.command) ? { command: entry.command[0], args: entry.command.slice(1), env: entry.environment, enabled: entry.enabled } : entry
-  }
-  return [
-    [".mcp.json", readJson(join(root, ".mcp.json"))?.mcpServers?.e2e],
-    ["opencode.json", openCode(join(root, "opencode.json"))],
-    [".codex/config.toml", readCodex(join(root, ".codex/config.toml"))],
-    ["~/.claude.json", claude?.mcpServers?.e2e ?? claude?.projects?.[root]?.mcpServers?.e2e],
-    ["~/.codex/config.toml", readCodex(join(home, ".codex/config.toml"))],
-    ["~/.config/opencode/opencode.json", openCode(join(process.env.XDG_CONFIG_HOME ?? join(home, ".config"), "opencode/opencode.json"))],
-    ["~/.pi/agent/mcp.json", readJson(join(home, ".pi/agent/mcp.json"))?.mcpServers?.e2e],
-  ].filter(([, entry]) => isRecord(entry) && entry.enabled !== false && entry.disabled !== true)
-    .map(([place, entry]) => ({ place, command: entry.command, args: entry.args ?? [], env: isRecord(entry.env) ? entry.env : {} }))
-}
-
-const launchers = ["npx", "npm", "pnpm", "pnpx", "yarn", "bun", "bunx", "node", "e2e", "mise", "asdf", "fnm", "volta"]
-
-/** Only the e2e server is started: a project file may name any other program. */
-function isE2EServer({ command, args }) {
-  if (typeof command !== "string" || !Array.isArray(args) || !args.every((arg) => typeof arg === "string")) return false
-  const isE2E = (word) => /(?:^|\/)e2e(?:@[\w.^~-]+)?$/.test(word) || /(?:^|\/)node_modules\/e2e\//.test(word)
-  return launchers.includes(basename(command)) && args.at(-1) === "mcp" && [command, ...args].some(isE2E)
-}
-
-/** Starts the server and asks for its name; resolves to null when it answers, else to the reason. */
-function askServer({ command, args, env }, cwd) {
-  const seconds = Number(process.env.UX_FLOWS_MCP_TIMEOUT) || 30
-  return new Promise((done) => {
-    // Without a yes in its arguments, npx installs nothing here.
-    const child = spawn(command, args, { cwd, env: { ...process.env, npm_config_yes: "false", ...env }, stdio: "pipe", detached: process.platform !== "win32" })
-    let out = ""
-    let err = ""
-    let finished = false
-    // A launcher leaves the server as its child: end the group this call made.
-    const stop = (signal) => {
-      try { if (process.platform === "win32") child.kill(signal); else process.kill(-child.pid, signal) } catch { /* it already ended */ }
-    }
-    const finish = (reason) => {
-      if (finished) return
-      finished = true
-      clearTimeout(timer)
-      for (const stream of [child.stdin, child.stdout, child.stderr]) stream?.destroy()
-      if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return done(reason)
-      const force = setTimeout(() => stop("SIGKILL"), 2000)
-      child.once("exit", () => { clearTimeout(force); done(reason) })
-      stop("SIGTERM")
-    }
-    const timer = setTimeout(() => finish("did not answer in " + seconds + " s"), seconds * 1000)
-    child.on("error", (error) => finish("did not start: " + error.message))
-    child.on("close", (code) => finish("ended with exit " + code + " before it answered" + (err.trim() ? ": " + err.trim().split("\n")[0].slice(0, 200) : "")))
-    child.stdin.on("error", () => {})
-    child.stderr.on("data", (data) => { err += data })
-    child.stdout.on("data", (data) => {
-      out += data
-      const lines = out.split("\n")
-      out = lines.pop()
-      for (const line of lines) {
-        let answer
-        try { answer = JSON.parse(line) } catch { continue }
-        if (answer?.id === 1) return finish(isRecord(answer.result?.serverInfo) ? null : "answered with an error: " + String(answer.error?.message ?? "no serverInfo").slice(0, 200))
-      }
-    })
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "ux-flows-doctor", version: "1" } } }) + "\n")
-  })
-}
-
-async function inspectServer(root, level) {
-  const found = registrations(root)
-  if (!found.length) {
-    report(level, "e2e mcp: not registered in the project or for the user; run npx e2e init, or claude mcp add -s user e2e -- npx -y e2e mcp (other harnesses: references/e2e-exploration.md)")
-    return
-  }
+/** Reads the registrations; starts the server only when the user asked for it in this call. */
+async function inspectServer(root, dirs, level, start) {
+  const folders = [...new Set(dirs.flatMap(upwards))]
+  const top = upwards(root).at(-1)
+  const { found, unread } = registrations(root, folders)
+  for (const place of unread) report(notKnown(level), "e2e mcp (" + place + "): not checked: this file cannot be read")
+  if (!found.length && !unread.length)
+    report(level, "e2e mcp: not registered in the project or for the user; run npx e2e init, or claude mcp add -s user e2e -- npx -y e2e mcp (other harnesses: references/e2e-exploration.md); a plugin that brings the server is not checked")
   const answers = new Map()
   for (const entry of found) {
-    const where = "e2e mcp (" + entry.place + "): "
-    if (!isE2EServer(entry)) {
-      report(level, where + "its command is not one this check starts; expected npx e2e mcp; run npx e2e init to register it again")
-      continue
-    }
-    const key = JSON.stringify([entry.command, entry.args, entry.env])
-    if (!answers.has(key)) answers.set(key, await askServer(entry, root))
-    const problem = answers.get(key)
-    if (problem === null) report("OK", where + "registered, and it answers")
-    else report(level, where + "registered, but it " + problem + "; run " + [entry.command, ...entry.args].join(" ") + " in the project to see why, then npx e2e init")
+    const say = (as, text) => report(as, "e2e mcp (" + entry.place + "): " + text)
+    if (entry.off) { say(notKnown(level), "registered, and turned off in " + entry.off + "; not checked"); continue }
+    const form = documentedForm(entry)
+    if (!form) { say(notKnown(level), "registered with a command this check does not know; not checked"); continue }
+    if (!start) { say("INFO", "registered; not started: " + form.text + ". To start it, when you trust this project (its own packages run), add --start-mcp to this check"); continue }
+    if (!isOnPath(form.launcher, top)) { say(level, "registered, but " + form.launcher + " is not on the PATH"); continue }
+    // The harness starts it in the folder of its file, or where the agent is.
+    const cwd = entry.dir ?? dirs.find(installedE2E)
+    const e2e = cwd && installedE2E(cwd)
+    if (!e2e) { say(notKnown(level), "registered; not started: the e2e package is not installed for that folder, and this check downloads nothing"); continue }
+    if (form.version && form.version !== e2e.version) { say(notKnown(level), "registered; not started: it asks for another version than the installed one, and this check downloads nothing"); continue }
+    const key = JSON.stringify([e2e.program, form.options, cwd])
+    if (!answers.has(key)) answers.set(key, await askServer({ program: e2e.program, options: form.options }, cwd, top))
+    const { reason, left } = answers.get(key)
+    if (left) say("WARN", "something it started did not end: process group " + left)
+    if (reason === null) say("OK", "registered, and the installed e2e server answers")
+    else if (entry.hasEnv) say(notKnown(level), "registered; not checked: the server " + reason + ", but this check does not pass the variables of the registration")
+    else say(level, "registered, but the installed e2e server " + reason + "; its text is not shown here: run " + form.text + " in " + (relative(root, cwd) || ".") + " to see it")
   }
 }
 
@@ -362,14 +300,14 @@ async function inspectCoverage(root, { config, requirement }) {
   }
 }
 
-async function doctor(root) {
+async function doctor(root, start) {
   if (!isDirectory(root)) throw new Error("project root is not a directory: " + root)
   const settings = loadSettings(root)
   inspectCatalog(root, settings.catalogRoot)
   const runnerRoot = resolve(root, settings.regression.root)
   const roots = [...new Set([runnerRoot, root])]
   const manifestDir = roots.find((dir) => isFile(join(dir, "package.json"))) ?? root
-  const hasE2E = executable("e2e", roots)
+  const withTools = new Set(roots) // and the apps of a monorepo that have a tool
   const inUse = new Map() // tool -> the strongest requirement of the enabled modes that use it
 
   for (const mode of Object.keys(defaults)) {
@@ -381,31 +319,47 @@ async function doctor(root) {
     }
     const packages = packagesByTool[tool]
     const packageName = packages[0]
-    const installed = (name) => roots.some((dir) => isFile(join(dir, "node_modules", name, "package.json")))
-    const available = tool === "e2e" ? hasE2E : tool === "tear" ? packages.every(installed) : installed(packageName)
-    const declaringDir = roots.find((dir) => {
-      const manifest = packageInfo(dir)
+    const declares = (dir) => {
+      const manifest = roots.includes(dir) ? packageInfo(dir) : otherPackage(dir)
       return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]
-    })
-    const configDir = roots.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
+    }
+    const isReady = (dirs) => (tool === "tear" ? packages : [packageName]).every((name) => packageDir(name, dirs) !== undefined)
+    let available = isReady(roots) || (tool === "e2e" && packageOnPath(tool, roots) !== undefined)
+    let declaringDir = roots.find(declares)
+    let places = ""
+    if (!available && !declaringDir) {
+      const inside = packageFolders(root).filter((dir) => !roots.includes(dir) && (isReady([dir]) || declares(dir)))
+      const ready = inside.filter((dir) => isReady([dir]))
+      available = ready.length > 0
+      declaringDir = inside[0]
+      if (available) places = " in " + ready.map((dir) => relative(root, dir)).join(", ")
+      for (const dir of inside) withTools.add(dir)
+    }
+    const dirs = [...withTools]
+    const configDir = dirs.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
     const extraHint = tool === "tear" ? tearBrowserHint : ""
-    inspectDependency(mode, tool, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
-    const present = available || packages.some(installed)
+    const other = tool === "e2e" && !available && findExecutable(tool, roots) !== undefined
+    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
+    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
+    const present = available || packages.some((name) => packageDir(name, dirs) !== undefined)
     if ((tool === "e2e" || tool === "tear") && (present || declaringDir || configDir || requirement === "required"))
       inUse.set(tool, inUse.get(tool) === "required" ? "required" : requirement)
     const { heavyRuns, heavyRunsDeclared } = settings[mode]
     if (heavyRuns === "local") report("INFO", mode + ": heavy runs stay local (ux." + mode + ".heavyRuns); keep the fast gate per change")
     else if (heavyRuns === "ci") report("INFO", mode + ": heavy runs go to CI" + (heavyRunsDeclared ? " (ux." + mode + ".heavyRuns)" : " by default; set ux." + mode + ".heavyRuns to local if the developer prefers to run them locally"))
   }
+  const dirs = [...withTools]
+  const folders = [...new Set(dirs.flatMap(upwards))]
   for (const [tool, requirement] of inUse) {
-    inspectSkill(tool, roots, tool === "e2e" ? "e2e-inc/e2e" : "anomalyco/tear")
-    const range = nodeRange(tool === "e2e" ? "e2e" : "@anomaly/tear", roots)
+    inspectSkill(tool, folders, tool === "e2e" ? "e2e-inc/e2e" : "anomalyco/tear")
+    const place = packageDir(tool === "e2e" ? "e2e" : "@anomaly/tear", dirs) ?? (tool === "e2e" ? packageOnPath(tool, roots) : undefined)
+    const range = place && otherPackage(place).engines?.node
     if (range) inspectNode(tool, range, requirement === "required" ? "ERROR" : "WARN")
     if (tool === "tear") report("INFO", "tear mcp: the Tear CLI has no MCP server; there is none to register")
     else {
       const { walkthrough } = settings
-      await inspectServer(root, walkthrough.tool === "e2e" && walkthrough.requirement === "required" ? "ERROR" : "WARN")
+      await inspectServer(root, dirs, walkthrough.tool === "e2e" && walkthrough.requirement === "required" ? "ERROR" : "WARN", start)
     }
   }
   await inspectCoverage(root, settings.coverage)
@@ -419,8 +373,10 @@ async function doctor(root) {
 }
 
 try {
-  if (process.argv.length > 3) throw new Error("Usage: node doctor.mjs [project-root]")
-  await doctor(resolve(process.argv[2] ?? process.cwd()))
+  // The option is of this call only: no file of the project can turn it on.
+  const words = process.argv.slice(2).filter((word) => word !== "--start-mcp")
+  if (words.length > 1 || words[0]?.startsWith("-")) throw new Error("Usage: node doctor.mjs [project-root] [--start-mcp]")
+  await doctor(resolve(words[0] ?? process.cwd()), process.argv.slice(2).includes("--start-mcp"))
 } catch (error) {
   report("ERROR", error.message)
 }

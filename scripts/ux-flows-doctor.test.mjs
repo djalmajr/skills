@@ -162,6 +162,7 @@ test("local command wrapper is discovered without invoking it", () => {
   const root = fixture({
     "e2e/flows/login.md": loginFlow,
     "node_modules/.bin/e2e": "#!/bin/sh\ntouch ran-wrapper\n",
+    "node_modules/e2e/package.json": JSON.stringify({ name: "e2e" }),
     "skills.config.json": JSON.stringify({ version: 1, ux: { exploration: { requirement: "required" } } }),
   })
   chmodSync(join(root, "node_modules/.bin/e2e"), 0o755)
@@ -174,6 +175,7 @@ test("local command wrapper is discovered without invoking it", () => {
 test("finds e2e in a declared regression root", () => {
   const root = fixture({
     "e2e/node_modules/.bin/e2e": "#!/bin/sh\n",
+    "e2e/node_modules/e2e/package.json": JSON.stringify({ name: "e2e" }),
     "skills.config.json": JSON.stringify({
       version: 1,
       ux: { regression: { tool: "e2e", requirement: "required", root: "e2e" } },

@@ -40,8 +40,18 @@ The server command is `npx e2e mcp` in a project. It serves the current director
 - **Claude Code, global:** `claude mcp add -s user e2e -- npx -y e2e mcp`.
 - **Claude Code, per project:** a `.mcp.json` in the project root whose `mcpServers` holds `"e2e": { "command": "npx", "args": ["e2e", "mcp"] }`.
 - **Codex:** a `[mcp_servers.e2e]` table in the `.codex/config.toml` file in the home directory, with `command = "npx"` and `args = ["-y", "e2e", "mcp"]`.
-- **OpenCode:** an entry under the `mcp` key in the project's `opencode.json`: `{"mcp": {"e2e": {"type": "local", "command": ["npx", "e2e", "mcp"]}}}`.
+- **OpenCode:** an entry in the project's `opencode.json` or `opencode.jsonc`: `{"mcp": {"servers": {"e2e": {"type": "local", "command": ["npx", "e2e", "mcp"]}}}}`. Older versions have it directly under `mcp`, without `servers`.
 - **Pi:** `mcpServers.e2e` in the `.pi/agent/mcp.json` file in the home directory, with `command: "npx"` and `args: ["-y", "e2e", "mcp"]`.
+
+`/ux-flows doctor` reads these registrations and starts nothing: it says `registered; not started`, with the command. Run it again with `--start-mcp` to know whether the server answers. Do that only in a project you trust, and ask the user first: the server is the `e2e` package in the project's own `node_modules`, and it runs with the user's rights. Even then the doctor:
+
+- starts only a registration in a documented form: `npx [-y] e2e[@<version>] mcp`, `pnpm exec e2e mcp`, `yarn exec e2e mcp` or `bunx e2e mcp`, with the options of `e2e mcp`. It says that any other form was not checked, which does not mean that it is wrong;
+- runs the installed package with the Node of your `PATH`, not the launcher, and downloads nothing;
+- ignores the variables of the registration and passes only `PATH`, the home and temporary folders and the language;
+- never shows the text of the server, nor a value of the registration;
+- ends what it started, also when you interrupt it. A process that leaves its group on purpose is not followed.
+
+It looks in the project, in the folders above it up to the top of the repository, and in the folder of the user for each harness, also when `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR` moves it. A server that the user rejected or turned off stays untouched. A server that a plugin brings is not seen.
 
 Check the registration with the harness's own listing — `claude mcp get e2e`, `codex mcp list` or `opencode mcp list` — and confirm the `e2e` server shows as connected; for Pi, confirm the `mcpServers.e2e` entry is present in that `.pi/agent/mcp.json` file.
 
@@ -304,7 +314,14 @@ May change: only the local server. At most 20 requests.
 For each request, report the status and the body, without the token.
 ```
 
-To count what it exercised, run it as the manual source of the [coverage](coverage.md): `run --only explore --journey add-note -- <command>`, then `record --journey add-note`. A persona goes in both commands when the journey has one.
+To count what it exercised, run it as the manual source of the [coverage](coverage.md). `record` takes one run, the last one, so **one `run` must hold the whole exploration**: explore first, then give every command that counts to a single `run`. Recording after a `run` with only the last command would say that the journey was explored with that command alone.
+
+```bash
+node tools/coverage/coverage.mjs run --only explore --journey add-note -- node test/walk.mjs "add milk" list
+node tools/coverage/coverage.mjs record --journey add-note
+```
+
+`test/walk.mjs` is a small program of the project: it runs each command it is given and reports its use, as the one in [the command line example](../templates/coverage/examples/cli/test/walk.mjs) does. For an API, it sends the requests in order. A command run without such a program is not counted, and `run` fails and says that it recorded nothing. A persona goes in both commands when the journey has one.
 
 ## Replaying agent steps in a regression run
 
