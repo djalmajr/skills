@@ -71,7 +71,7 @@ sentence, the proving file:line, and the wanted correction.
 - **The gate itself is wrong (no class — watch for it).** Checker piped
   through `|| true` or `grep -v`, so exit 1 never fails it. Reviewer reads
   the gate script and runs one deliberate failure through it. The gate must
-  render the whole book/bundle — `verificar.sh` runs Asciidoctor
+  render the whole book/bundle — `check.sh` runs Asciidoctor
   `--failure-level WARN` over the master, or fails under `--require-render`
   when Asciidoctor is absent — not just list files, so unclosed blocks and
   unparseable diagrams fail it. A leaked `footnote:[` renders literal without

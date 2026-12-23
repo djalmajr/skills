@@ -11,7 +11,7 @@ override anywhere: its `ATTRS` supplies the document attributes, its
 `ROOT_FILES` the extension-less names that count as paths, its `EXT` the
 path-extension regex, its `SKIPS` the excluded substrings and its `DOCS_DIR`
 the documentation directory. With `--selection FILE` (a selection JSON from
-`dwconf.py resolve --json`, which is what verificar.sh resolves once and hands
+`dwconf.py resolve --json`, which is what check.sh resolves once and hands
 to every consumer) the checker reads that frozen selection and never opens the
 conf; standalone, it resolves once itself. A malformed conf line or an
 unsupported key is a setup error (exit 2). Selector flags are gone: any

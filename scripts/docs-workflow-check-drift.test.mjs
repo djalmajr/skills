@@ -18,7 +18,7 @@ import { afterEach, test } from "node:test"
 const here = dirname(fileURLToPath(import.meta.url))
 const skillScripts = join(here, "..", "skills/docs-workflow/scripts")
 const script = join(skillScripts, "check-drift.py")
-const verificar = join(skillScripts, "verificar.sh")
+const checkScript = join(skillScripts, "check.sh")
 const roots = []
 
 function git(root, ...args) {
@@ -55,7 +55,7 @@ function repo() {
 }
 
 // The stamp is the verified commit alone: one line, the SHA. (A stamp written
-// by an older verificar.sh carries an inert second line; a dedicated test
+// by an older gate carries an inert second line; a dedicated test
 // below covers that legacy shape.)
 function stamp(root, sha, docsDir = "docs") {
   writeFileSync(join(root, docsDir, ".verified-at"), `${sha}\n`)
@@ -163,13 +163,13 @@ test("a stamp that is not a commit: exit 2", () => {
   assert.match(r.out, /git cat-file/)
 })
 
-test("verificar.sh --stamp records HEAD and nothing else; without the flag nothing is written", () => {
+test("check.sh --stamp records HEAD and nothing else; without the flag nothing is written", () => {
   const { root } = repo()
-  let r = spawnSync("sh", [verificar, "--root", root], { encoding: "utf8" })
+  let r = spawnSync("sh", [checkScript, "--root", root], { encoding: "utf8" })
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.ok(!r.stdout.includes(".verified-at"))
   assert.throws(() => readFileSync(join(root, "docs", ".verified-at")))
-  r = spawnSync("sh", [verificar, "--root", root, "--stamp"], { encoding: "utf8" })
+  r = spawnSync("sh", [checkScript, "--root", root, "--stamp"], { encoding: "utf8" })
   assert.equal(r.status, 0, r.stdout + r.stderr)
   const content = readFileSync(join(root, "docs", ".verified-at"), "utf8")
   assert.equal(content, `${git(root, "rev-parse", "HEAD")}\n`, "the stamp is the SHA and one line only")
@@ -340,7 +340,7 @@ test("the removed rewriting and selector options are refused (exit 2), never hal
 // --- F1 (this round): the stamp is the commit alone; policy flips never hide the report ---
 
 test("a legacy two-line stamp still drives the report: only the first line is the commit", () => {
-  // Migration control: a stamp written by an older verificar.sh carries an
+  // Migration control: a stamp written by an older gate carries an
   // inert `selection <hash>` second line. The detector must read the SHA and
   // report, not refuse.
   const { root, stamp: base } = repo()

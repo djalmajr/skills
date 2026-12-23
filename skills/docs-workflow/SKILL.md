@@ -159,14 +159,14 @@ fictional sources — under [templates/README.md](templates/README.md); CI jobs
    their proving source paths.
 2. **Plan chapters.** Agree list, order, three-part split. `INDEX` lists every
    chapter, missing marked pending (partial delivery visible). Set up
-   `docs/tools/` + `verificar` running checkers before prose exists.
+   `docs/tools/` + `check.sh` running the checkers before prose exists.
 3. **Write per slice.** One chapter/small group, one owner per file, per
    [references/writing-guide.md](references/writing-guide.md): motivation,
    roles, concepts, one end-to-end example using only today's supported
    behavior, rules outside it, strange code in a warning block with evidence,
    FAQs. Citation in the claim's keystrokes — written after the paragraph, it
    is a guess.
-4. **Verify by script.** Per slice: `sh docs/tools/verificar.sh` (Mode:
+4. **Verify by script.** Per slice: `sh docs/tools/check.sh` (Mode:
    lint). Checkers prove resolution, not support: spot-check footnotes
    against code.
 5. **Independent review.** Fresh session/agent/person per slice vs code,
@@ -200,7 +200,7 @@ Deterministic gate: no judgment, no LLM, same answer every run, nonzero exit
 on failure. From the project root (or `--root`):
 
 ```sh
-sh docs/tools/verificar.sh          # or: sh <skill>/scripts/verificar.sh --root <project>
+sh docs/tools/check.sh          # or: sh <skill>/scripts/check.sh --root <project>
 ```
 
 In order: [scripts/check-cites.py](scripts/check-cites.py) (every citation
@@ -226,7 +226,7 @@ must not fail on the tree with nothing to render).
 
 One conf file, `docs/tools/docs-workflow.conf`, no override:
 `scripts/dwconf.py` reads it as data — never sourced, so linting a checkout
-cannot execute its shell — resolving the selection **once**; `verificar.sh`
+cannot execute its shell — resolving the selection **once**; `check.sh`
 writes temporary JSON and every consumer (citation checker, structure lint,
 diagram checker, render step, stamp) runs on that frozen selection, so
 nothing disagrees about which tree was checked, and a configured tree with no
@@ -265,7 +265,7 @@ no longer *saying* what the text claims ([references/update.md](references/updat
 ```sh
 python3 docs/tools/check-drift.py   # report: what changed under citations since the stamp
 # review and edit the listed chapters: text and line numbers, by hand
-sh docs/tools/verificar.sh --stamp  # re-verify, move the stamp forward
+sh docs/tools/check.sh --stamp  # re-verify, move the stamp forward
 ```
 
 Detector only reports, never edits. It maps cited ranges over `git diff`
@@ -292,7 +292,7 @@ Move a tree between AsciiDoc and Markdown without changing what it says.
 Proof is exactly two claims, decided by the daily checkers, never a private
 parser: citation count and resolved `path:line` set from
 `python3 docs/tools/check-cites.py --json` identical before/after (including
-a round trip), and the strict gate (`verificar.sh --require-mermaid
+a round trip), and the strict gate (`check.sh --require-mermaid
 --require-render` — the `templates/ci/` policy, so a locally missing parser
 or renderer fails the proof with its install instruction instead of warning
 it green) green over the **proof tree** — staging holding only target-format
@@ -350,7 +350,7 @@ Checkers prove resolution, structure, and syntax — not that the text is
 right: that is the review round.
 
 ## Scripts
-- `sh scripts/verificar.sh --root <project-root> [--stamp] [--require-mermaid]
+- `sh scripts/check.sh --root <project-root> [--stamp] [--require-mermaid]
   [--require-render]` — whole lint; resolves the one conf
   (`docs/tools/docs-workflow.conf`) via `scripts/dwconf.py` (data only, never
   sourced; place decided by `--root` alone, no override) into one selection
@@ -408,7 +408,7 @@ right: that is the review round.
   recipe filter — missing pandoc: `titles: not inventoried (pandoc missing)`.
   `verify` re-reads the destination and fails (exit 1) only when count +
   resolved `path:line` set diverge or the strict gate
-  (`verificar.sh --require-mermaid --require-render`, CI policy) is not green
+  (`check.sh --require-mermaid --require-render`, CI policy) is not green
   over that tree; title/anchor/link/diagram differences print side by side
   as review items, never preservation claims. It also expands short `:NNN`
   for AsciiDoc sources with the checker's antecedent rules (imported from

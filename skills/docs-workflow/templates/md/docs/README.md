@@ -21,7 +21,7 @@ text reads without them.
 > Source of truth: **the code** (last word) -> *this documentation*. Odd, dead,
 > or self-contradictory code is recorded in the chapter that covers it, in a
 > warning block with the evidence. The `path:line` citations age with the code:
-> run `sh docs/tools/verificar.sh` after any change.
+> run `sh docs/tools/check.sh` after any change.
 
 ## Path shortcuts
 

@@ -41,7 +41,7 @@ Snapshot the original, convert through work into proof, prove proof:
 python3 scripts/dwconvert.py snapshot --root . --out /tmp/before.json
 # ... expand and convert into $WORK, write the target documents into $PROOF ...
 python3 scripts/dwconvert.py verify   --root "$PROOF" --snapshot /tmp/before.json
-sh scripts/verificar.sh --root "$PROOF" --require-mermaid --require-render   # the same gate by hand
+sh scripts/check.sh --root "$PROOF" --require-mermaid --require-render   # the same gate by hand
 ```
 
 `verify` proves exactly two things, claims nothing else (exit 0 only for
@@ -50,7 +50,7 @@ both, exit 1 for either):
 * citation count + **resolved** `path:line` set from `check-cites.py --json`
   identical — resolved, so `{src}` shortcuts and short `:NNN` compare by what
   they name, not spelling; lost/added/redirected citations fail;
-* strict gate green over the proof tree — `verify` runs `verificar.sh` with
+* strict gate green over the proof tree — `verify` runs `check.sh` with
   `--require-mermaid --require-render`, the `templates/ci/` policy, so
   structure lint (indexes, references, Markdown anchors), citation checker,
   Mermaid parser, and render judge destination coherence under CI's daily
@@ -217,9 +217,9 @@ downgrade the verdict).
 Both formats read the same conf — in the proof tree adjusted to its contents.
 Markdown-only: the render step disappears: `REQUIRE_RENDER` — and the
 `--require-render` flag `verify` always passes — passes vacuously with a
-warning (`verificar.sh` says so, exits 0 — no AsciiDoc to render; shared CI
+warning (`check.sh` says so, exits 0 — no AsciiDoc to render; shared CI
 must not fail on the tree with nothing to render), and `templates/ci/`
-examples keep running unmodified — they call `verificar.sh`, which adapts to
+examples keep running unmodified — they call `check.sh`, which adapts to
 the selected tree. Drop `REQUIRE_RENDER` from a Markdown-only conf anyway: a
 requirement certifying nothing should not sit in configuration. Over an
 AsciiDoc destination the flag makes Asciidoctor part of the proof: convert

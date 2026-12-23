@@ -115,7 +115,7 @@ test("F1: the vacuous render pass is told consistently, 'configuration error' is
   assert.match(read("SKILL.md"), /passes\nvacuously/)
   assert.match(read("templates/README.md"), /passes\nvacuously/)
   assert.match(read("references/convert.md"), /passes vacuously/)
-  assert.doesNotMatch(read("scripts/verificar.sh"), /configuration error on a Markdown-only tree/)
+  assert.doesNotMatch(read("scripts/check.sh"), /configuration error on a Markdown-only tree/)
   assert.doesNotMatch(read("templates/md/docs/tools/docs-workflow.conf"), /configuration error/)
 })
 

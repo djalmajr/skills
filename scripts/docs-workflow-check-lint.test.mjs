@@ -428,7 +428,7 @@ test("a link inside a Markdown HTML comment is inert", () => {
 
 // --- F5 (round 4): AsciiDoc anchors are decided by the renderer (real binary) --
 
-// What the render step of the gate (verificar.sh runs `asciidoctor --verbose
+// What the render step of the gate (check.sh runs `asciidoctor --verbose
 // --failure-level WARN` over the master) really does, proved with the real
 // Asciidoctor when installed; the block skips with a visible note otherwise.
 // The review's two probe cases must render clean (the removed lint model used

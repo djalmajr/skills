@@ -22,7 +22,7 @@ claims nothing more:
   lost, added or redirected citation is a failed conversion, never a note in
   the delivery text. The resolution runs through `check-cites.py` itself:
   one citator, never a second one;
-* the daily gate: `verificar.sh` runs over the DESTINATION tree with
+* the daily gate: `check.sh` runs over the DESTINATION tree with
   `--require-mermaid --require-render` — the policy the CI templates in
   `templates/ci/` publish — and must be green: the citation checker, the
   structure lint (indexes, references, Markdown anchors), the Mermaid parser
@@ -377,12 +377,12 @@ if args.cmd == "verify":
     # while the daily CI job would fail on the very tree. The conversion
     # inherits that verdict, never a private approximation of it.
     gate = subprocess.run(
-        ["sh", os.path.join(DIR, "verificar.sh"), "--root", os.path.abspath(args.root), "--require-mermaid", "--require-render"],
+        ["sh", os.path.join(DIR, "check.sh"), "--root", os.path.abspath(args.root), "--require-mermaid", "--require-render"],
         capture_output=True,
     )
     if gate.returncode != 0:
         problems.append(
-            "gate failed: verificar.sh exited "
+            "gate failed: check.sh exited "
             f"{gate.returncode} over the destination tree (--require-mermaid --require-render, the CI policy of templates/ci/; "
             "a missing Mermaid parser is installed with `npm install` in the directory holding the scripts, a missing Asciidoctor with your package manager)"
         )

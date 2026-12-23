@@ -22,7 +22,7 @@ REQUIRE_MERMAID, REQUIRE_RENDER. An unknown key or a malformed line is a
 setup error (exit 2), not a silently ignored line. Every path inside the file
 resolves against `--root`.
 
-Consumers run on the resolved selection, not on the file: verificar.sh calls
+Consumers run on the resolved selection, not on the file: check.sh calls
 `resolve` once, writes the JSON to a temporary file, and hands that path to
 every consumer (`--selection FILE`); a consumer run alone resolves once itself
 and hands the same JSON to the child it spawns. `load_selection()` reads such

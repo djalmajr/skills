@@ -1,4 +1,4 @@
-// Gates around the verificar.sh wrapper itself (the pieces the per-checker
+// Gates around the check.sh wrapper itself (the pieces the per-checker
 // suites cannot see): exit-code propagation from the Mermaid checker (only
 // exit 2 may warn), the conf as the ONE configuration source (no path or
 // value override anywhere), the selection JSON handed to every consumer, and
@@ -26,11 +26,11 @@ const CODE = "one\ntwo\nthree\n"
 // tool PATH (python3, node, git) plus, unless asked otherwise, a fake
 // asciidoctor exiting with ASC_EXIT and recording its argv.
 function fixture({ conf, docsDir = "docs", asciidoctor = true } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "docs-workflow-verificar-"))
+  const root = mkdtempSync(join(tmpdir(), "docs-workflow-check-"))
   roots.push(root)
   const tools = join(root, "tools")
   mkdirSync(tools, { recursive: true })
-  for (const f of ["verificar.sh", "check-cites.py", "check-lint.mjs", "dwconf.py"])
+  for (const f of ["check.sh", "check-cites.py", "check-lint.mjs", "dwconf.py"])
     copyFileSync(join(scripts, f), join(tools, f))
   writeFileSync(join(tools, "check-mermaid.mjs"), 'process.exit(Number(process.env.STUB_EXIT ?? "0"))\n')
   const docs = join(root, docsDir)
@@ -73,7 +73,7 @@ function fixture({ conf, docsDir = "docs", asciidoctor = true } = {}) {
 }
 
 function run({ root, tools, bin }, args = [], env = {}, cwd) {
-  const r = spawnSync("sh", [join(tools, "verificar.sh"), "--root", root, ...args], {
+  const r = spawnSync("sh", [join(tools, "check.sh"), "--root", root, ...args], {
     encoding: "utf8",
     cwd,
     env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PATH: `${bin}:/usr/bin:/bin`, ...env },
@@ -193,7 +193,7 @@ test("the removed --conf path override is refused by the wrapper (rejected optio
   const f = fixture({ conf: "DOCS_DIR=handbook\n", docsDir: "handbook" })
   const r = run(f, ["--conf", "other.conf"], { STUB_EXIT: "0" })
   assert.equal(r.exit, 2, r.out)
-  assert.match(r.out, /usage: sh verificar\.sh/)
+  assert.match(r.out, /usage: sh check\.sh/)
   // The environment no longer points the conf anywhere: with the variable set
   // to a nonexistent file, the run on the tree's own conf still passes.
   const env = run(f, [], { STUB_EXIT: "0", DOCS_WORKFLOW_CONF: "nowhere.conf" })
@@ -358,7 +358,7 @@ test("F1: the published CI invocation passes over both shipped skeletons", () =>
   for (const variant of ["adoc", "md"]) {
     if (variant === "adoc" && !hasAsciidoctor) continue // the render step itself needs the renderer
     const a = hasDeps ? ["--require-mermaid", "--require-render"] : ["--require-render"]
-    const r = spawnSync("sh", [join(scripts, "verificar.sh"), "--root", join(templates, variant), ...a], { encoding: "utf8" })
+    const r = spawnSync("sh", [join(scripts, "check.sh"), "--root", join(templates, variant), ...a], { encoding: "utf8" })
     assert.equal(r.status, 0, `${variant}: ${r.stdout}${r.stderr}`)
     if (variant === "md") assert.match(r.stdout + r.stderr, /render does not apply/) // the vacuous pass, not exit 2
   }
@@ -380,7 +380,7 @@ test("a missing Asciidoctor warns; --require-render makes it a failure", () => {
 // "does not apply" instead of pretending to render.
 test("both shipped skeletons pass the whole gate over their own root", () => {
   for (const variant of ["adoc", "md"]) {
-    const r = spawnSync("sh", [join(scripts, "verificar.sh"), "--root", join(here, "..", "skills/docs-workflow/templates", variant)], { encoding: "utf8" })
+    const r = spawnSync("sh", [join(scripts, "check.sh"), "--root", join(here, "..", "skills/docs-workflow/templates", variant)], { encoding: "utf8" })
     assert.equal(r.status, 0, `${variant}: ${r.stdout}${r.stderr}`)
     assert.match(r.stdout, /documentation ok/)
     if (variant === "md") assert.match(r.stdout + r.stderr, /render does not apply/)

@@ -18,7 +18,7 @@ repeat the path whenever a note changes file. Run the checks from the project
 root:
 
 ```sh
-sh docs/tools/verificar.sh
+sh docs/tools/check.sh
 ```
 
 When the documentation gains a second repository of its own, declare a sibling

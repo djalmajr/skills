@@ -15,7 +15,7 @@ Path attributes used in citations are defined in `README.adoc` (`{src}`,
 
 [source,sh]
 ----
-sh docs/tools/verificar.sh
+sh docs/tools/check.sh
 ----
 
 When the documentation gains a second repository of its own, declare a sibling

@@ -26,7 +26,7 @@ verify.
   document, and the mapped candidate lines — the move is a hypothesis, so you
   read the claim and the written-number text before touching it. Renumbering
   and content review are done by hand, in one pass, and the loop ends with
-  `sh docs/tools/verificar.sh --stamp` (no detector rerun in between).
+  `sh docs/tools/check.sh --stamp` (no detector rerun in between).
   Example CI jobs, including the scheduled drift report, ship in
   `templates/ci/`.
 - `--mode=convert`: move the documentation between AsciiDoc and Markdown
@@ -35,7 +35,7 @@ verify.
   title carry the title across) in staging trees:
   the originals stay untouched while the proof runs. The proof is exactly two
   claims: the resolved citation count and `path:line` set are identical before
-  and after, and the strict gate (`verificar.sh --require-mermaid
+  and after, and the strict gate (`check.sh --require-mermaid
   --require-render`, the policy the CI jobs publish) is green over the
   **proof tree** — the staging area that holds only the target-format
   documents, so what CI would fail also fails the proof. Anchors, internal
@@ -113,8 +113,8 @@ and the two resolve to the identical citation set.
 From the target project root, after copying the scripts into `docs/tools/`:
 
 ```sh
-sh docs/tools/verificar.sh            # the whole lint: citations, structure, diagrams, render
-sh docs/tools/verificar.sh --stamp    # ...and record the verified commit for --mode=update
+sh docs/tools/check.sh            # the whole lint: citations, structure, diagrams, render
+sh docs/tools/check.sh --stamp    # ...and record the verified commit for --mode=update
 python3 docs/tools/check-drift.py     # what drifted since that commit
 python3 docs/tools/check-cites.py --root .
 ```
