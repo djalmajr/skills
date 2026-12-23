@@ -5,11 +5,11 @@ Usage (run from anywhere; pass --root or cd to the repository root):
 
     python3 check-drift.py [--root DIR] [--stamp FILE] [--selection FILE]
 
-`--mode=update` tool. `verificar.sh --stamp` records the verified commit (the
+`--mode=update` tool. `check.sh --stamp` records the verified commit (the
 SHA, and nothing else) in `<DOCS_DIR>/.verified-at`; this script answers
 "what has the code changed under the docs since that moment". The selection is
 the one the resolver returns from the single configuration file: pass
-`--selection FILE` (what verificar.sh resolves once and hands around) or let
+`--selection FILE` (what check.sh resolves once and hands around) or let
 this script resolve once itself and hand the same JSON to the citation checker
 it spawns. Nothing re-reads or re-interprets the configuration twice, and no
 command-line flag overrides a value: an argument the tool does not know is a
@@ -137,7 +137,7 @@ if not stamp:
 if not SEL["files"]:
     die(f"the configured documentation tree holds no documents (DOCS_DIR from {CONF_PATH})")
 # The first line is the verified commit and the whole identity of the stamp;
-# later lines are inert (a stamp written by an older verificar.sh carries a
+# later lines are inert (a stamp written by an older gate carries a
 # `selection <hash>` second line). The report runs against the SHA whatever
 # the current configuration is.
 git("rev-parse", "--git-dir")
@@ -381,7 +381,7 @@ if moved:
     print(f"possible stale numbers: {len(moved)} citations whose content survived at shifted numbers. "
           f"The mapping is a hypothesis, not a verdict: for each, read the claim and the code at HEAD at the "
           f"WRITTEN number ('at head written') before editing — identical texts at the stamp and the candidate "
-          f"do NOT prove the written number is wrong. Renumber only what no longer holds; then sh verificar.sh "
+          f"do NOT prove the written number is wrong. Renumber only what no longer holds; then sh check.sh "
           f"--stamp; do not run this detector again between the edit and the stamp (the report is relative to "
           f"the stamp) ({stamp[:12]}..{head[:12]})")
 if n or moved or conf_mudou:

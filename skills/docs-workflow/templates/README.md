@@ -16,7 +16,7 @@ templates/
 
 From this directory, `python3 ../scripts/check-cites.py --root adoc` and
 `--root md` each pass (the conf resolves the `{src}` and `{res}` attributes),
-and `sh ../scripts/verificar.sh --root adoc` / `--root md` runs the whole lint
+and `sh ../scripts/check.sh --root adoc` / `--root md` runs the whole lint
 (citations, structure and anchors, diagrams, and an Asciidoctor render where
 it applies) through each tree's own conf file. Pass `--require-mermaid` /
 `--require-render` to turn the two optional checks into mandatory gates; the
@@ -44,7 +44,7 @@ form inherits the last path cited before it *inside the same `footnote:[…]`
 region*, so a note can cite two files without repeating roots; the master
 document assembles the book with `include::`, and cross-references resolve
 through anchors that survive renumbering; and the render step of the gate
-(Asciidoctor with `--verbose --failure-level WARN`, run by `verificar.sh` over
+(Asciidoctor with `--verbose --failure-level WARN`, run by `check.sh` over
 the master document) fails on every renderer warning — an unclosed block, a
 missing include. A leaked `footnote:[` is *not* one of those warnings (the renderer leaves it literal),
 so the structure lint carries a dedicated
@@ -67,7 +67,7 @@ formats, so the Markdown tree is never failed for lacking a render it cannot
 have. When the tree arrives here from the other format, `--mode=convert`
 (references/convert.md) proves the move kept every citation.
 
-After the first green `sh ../scripts/verificar.sh --root <variant> --stamp`,
+After the first green `sh ../scripts/check.sh --root <variant> --stamp`,
 the project also has `docs/.verified-at` (the SHA of the verified commit and
 nothing more — the checker configuration lives in the versioned
 `docs/tools/docs-workflow.conf`, so a policy change is a normal diff, and a
@@ -75,7 +75,7 @@ stamp merely certifies that the citations matched the code at that commit),
 the baseline `check-drift.py` reads; nothing here writes it by default, so the
 lint leaves the tree clean. The `ci/` directory holds example CI jobs for the
 lint gate and the scheduled drift report — GitHub Actions and GitLab CI — to
-be copied into the project, not run from here; both call `verificar.sh`, which
+be copied into the project, not run from here; both call `check.sh`, which
 adapts to whichever format's tree it is given.
 
 `docs/guide.adoc` and `docs/guide.md` are the thin project half of the writing

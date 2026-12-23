@@ -4,7 +4,7 @@
 //   node check-lint.mjs [--selection FILE] [--inventory]   (or --root DIR standalone)
 //
 // The document tree comes from the one resolved selection: pass the JSON file
-// verificar.sh resolves once (`--selection`), or run standalone with `--root`
+// check.sh resolves once (`--selection`), or run standalone with `--root`
 // and the script resolves once itself through the shared resolver (dwconf.py
 // next to this script, needs python3, no network). The conf is the one
 // configuration source, read as data by the resolver; this command line selects

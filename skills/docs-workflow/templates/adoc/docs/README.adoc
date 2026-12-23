@@ -42,7 +42,7 @@ in the code.
 Source of truth: *the code* (last word) -> *this documentation*. Odd, dead, or
 self-contradictory code is recorded in the chapter that covers it, in a
 `[WARNING]` block with the evidence. The `path:line` citations age with the
-code: run `sh docs/tools/verificar.sh` after any change.
+code: run `sh docs/tools/check.sh` after any change.
 ====
 
 include::business/_index.adoc[]

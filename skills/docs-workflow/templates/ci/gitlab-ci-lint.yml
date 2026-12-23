@@ -13,7 +13,7 @@ docs-lint:
     - npm install --no-audit --no-fund --prefix docs/tools # the Mermaid parser
     # mandatory mode: a missing parser or renderer fails the job instead of
     # warning, and a rejected diagram fails the gate
-    - sh docs/tools/verificar.sh --require-mermaid --require-render # citations + structure/index/anchors + diagrams + render
+    - sh docs/tools/check.sh --require-mermaid --require-render # citations + structure/index/anchors + diagrams + render
 
 docs-drift:
   stage: test
@@ -43,6 +43,6 @@ docs-drift:
 # cited lines at the stamp, the lines at HEAD under the WRITTEN number, and the
 # candidate lines for a moved? mapping, which is a hypothesis: the written
 # number may already be right and then stays), then
-# `sh docs/tools/verificar.sh --stamp` to move the verified commit stamp
+# `sh docs/tools/check.sh --stamp` to move the verified commit stamp
 # forward, without rerunning the detector in between. The mandatory render mode
 # needs the docs/README.adoc master: an AsciiDoc tree without it fails the gate.

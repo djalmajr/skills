@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run the documentation lint over one repository. Usage (from the project root):
 #
-#   sh <skill>/scripts/verificar.sh [--root DIR] [--stamp]
+#   sh <skill>/scripts/check.sh [--root DIR] [--stamp]
 #                                  [--require-mermaid] [--require-render]
 #
 # Configuration comes from one file and one place: <root>/docs/tools/
@@ -54,7 +54,7 @@ while [ $# -gt 0 ]; do
     --stamp) STAMP=1; shift ;;
     --require-mermaid) FLAG_MERMAID=1; shift ;;
     --require-render) FLAG_RENDER=1; shift ;;
-    *) echo "usage: sh verificar.sh [--root DIR] [--stamp] [--require-mermaid] [--require-render]" >&2; exit 2 ;;
+    *) echo "usage: sh check.sh [--root DIR] [--stamp] [--require-mermaid] [--require-render]" >&2; exit 2 ;;
   esac
 done
 

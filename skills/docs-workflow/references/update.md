@@ -8,7 +8,7 @@ checker-config changes are code changes in the diff, and the stamp certifies
 only "citations matched the code at this commit", not "under this gate".
 `--require-mermaid`/`--require-render` (and `REQUIRE_*` keys) decide what a
 run accepts, never the stamp's content. Adding/renaming/removing a chapter
-never invalidates it nor hides drift. `sh docs/tools/verificar.sh --stamp`
+never invalidates it nor hides drift. `sh docs/tools/check.sh --stamp`
 writes it after a green run; `check-drift.py` always answers against the
 stamped SHA whatever the current conf — flipping policy never refuses the
 stamp, never hides or erases a pending report, and never sends you to restamp over unreviewed drift
@@ -17,6 +17,13 @@ Baseline, not lock: a later green run overwrites it; nothing outside depends
 on it. No stamp → lint normally; first green `--stamp` starts the cycle.
 Stamp naming a commit rewritten out of branch history → `check-drift.py`
 exit 2: re-run lint, re-stamp by hand.
+
+The gate script used to be called `verificar.sh`. A project that still has
+`docs/tools/verificar.sh` keeps working as it is. When you next copy the
+checkers from this skill, remove the old file and point the project's CI and
+docs to `check.sh`, so two gates never coexist. Leave a comment in
+`docs-workflow.conf` that names the old script alone until the conf changes
+for another reason: any edit there lists every citation as `config changed`.
 
 ## What the detector reports
 
@@ -73,7 +80,7 @@ counts), 2 setup error (no stamp, no git, stamp not a commit).
    holds, by hand in the editor. Report ending only in `possible stale
    numbers`: the whole list is judgment against written texts, not blind
    renumbering.
-3. `sh docs/tools/verificar.sh --stamp` — lint green; stamp moves to the
+3. `sh docs/tools/check.sh --stamp` — lint green; stamp moves to the
    verified commit. Do **not** rerun the detector between steps 2–3: the
    report is relative to the stamp (your edits were written against it); the
    stamp moves, not the report.

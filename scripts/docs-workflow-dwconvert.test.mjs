@@ -1,7 +1,7 @@
 // Unit tests for dwconvert.py: the proof layer of --mode=convert. The proof
 // is exactly two claims — the RESOLVED citation set (count + path:ranges
 // pairs from check-cites.py --json) is identical, and the STRICT gate
-// (verificar.sh --require-mermaid --require-render, the CI policy) is green
+// (check.sh --require-mermaid --require-render, the CI policy) is green
 // over the destination tree. Anchors, internal links (keyed by the writing
 // document), document titles and Mermaid blocks are an INVENTORY printed
 // side by side: differences are review items (exit 0), never preservation
@@ -354,7 +354,7 @@ test("the official skeleton round-trips with the anchors restored above the head
   assert.equal(run(["verify", "--root", adoc, "--snapshot", saved]).exit, 0)
   // The gate itself, by hand, over all three trees.
   for (const treeRoot of [initial, md, adoc]) {
-    const g = spawnSync("sh", [join(skillScripts, "verificar.sh"), "--root", treeRoot, "--require-render", "--require-mermaid"], { encoding: "utf8" })
+    const g = spawnSync("sh", [join(skillScripts, "check.sh"), "--root", treeRoot, "--require-render", "--require-mermaid"], { encoding: "utf8" })
     assert.equal(g.status, 0, g.stdout + g.stderr)
   }
   const back = join(work, "back.json")
@@ -668,7 +668,7 @@ test("a dead anchor target and a dangling reference fail the proof through the g
   writeFileSync(chapter, "Deep.\n")
   const gone = run(["verify", "--root", work, "--snapshot", snap])
   assert.equal(gone.exit, 1, gone.out)
-  assert.match(gone.out, /gate failed: verificar\.sh exited 1/)
+  assert.match(gone.out, /gate failed: check\.sh exited 1/)
   assert.match(gone.out, /gate: docs\/README\.md:.*anchor does not resolve: route-anchor in docs\/chapter\.md/)
   // And when the target file is gone, the reference dangles by file part.
   rmSync(chapter)
@@ -933,7 +933,7 @@ test("verify applies the CI gate policy: a missing Mermaid parser fails the proo
   const r = spawnSync("python3", [join(lean, "dwconvert.py"), "verify", "--root", work, "--snapshot", snap], { encoding: "utf8", cwd: bare })
   assert.equal(r.status, 1, r.stdout + r.stderr)
   const out = r.stdout + r.stderr
-  assert.match(out, /gate failed: verificar\.sh exited 1/)
+  assert.match(out, /gate failed: check\.sh exited 1/)
   assert.match(out, /mermaid check is required \(--require-mermaid\) but unavailable/)
   assert.match(out, /install/, "the failing proof names the cure")
 })
@@ -953,12 +953,12 @@ test("verify requires the render over an AsciiDoc tree with no master: the requi
   assert.equal(run(["snapshot", "--root", work, "--out", snap]).exit, 0)
   const v = run(["verify", "--root", work, "--snapshot", snap])
   assert.equal(v.exit, 1, v.out)
-  assert.match(v.out, /gate failed: verificar\.sh exited 1/)
+  assert.match(v.out, /gate failed: check\.sh exited 1/)
   assert.match(v.out, /render is required but the selected tree holds 1 AsciiDoc files with no master/)
   // Control over the same tree and conf: without the flag the same gate is
   // green (the render step skips with a note). The flag alone decides the
   // verdict — a `--require-render` removed from verify's argv fails this test.
-  const g = spawnSync("sh", [join(skillScripts, "verificar.sh"), "--root", work, "--require-mermaid"], { encoding: "utf8" })
+  const g = spawnSync("sh", [join(skillScripts, "check.sh"), "--root", work, "--require-mermaid"], { encoding: "utf8" })
   assert.equal(g.status, 0, g.stdout + g.stderr)
   assert.match(g.stderr, /render skipped: no AsciiDoc master/)
 })
@@ -978,7 +978,7 @@ test("a gate failure fails the proof even with identical citations and inventory
   writeFileSync(join(work, "docs", "unlisted.md"), "Prose only.\n")
   const r = run(["verify", "--root", work, "--snapshot", snap])
   assert.equal(r.exit, 1, r.out)
-  assert.match(r.out, /gate failed: verificar\.sh exited 1/)
+  assert.match(r.out, /gate failed: check\.sh exited 1/)
   assert.match(r.out, /chapter is not listed in any index/)
 })
 
