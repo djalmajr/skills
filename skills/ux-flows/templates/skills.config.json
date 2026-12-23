@@ -17,6 +17,10 @@
     "races": {
       "tool": "tear",
       "requirement": "optional"
+    },
+    "coverage": {
+      "config": "coverage.config.json",
+      "requirement": "optional"
     }
   }
 }

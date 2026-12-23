@@ -1,6 +1,6 @@
 # e2e exploration: the recipe
 
-Use `e2e explore` to investigate one variation of a documented flow with a model-driven browser. This page carries the recipe and the instructions; confirm each value against the endpoint the project uses. It complements the [official exploration guide](https://e2e.com/docs/explore); it does not replace it.
+Use `e2e explore` to investigate one variation of a documented flow with a model-driven browser. This page carries the recipe and the instructions; confirm each value against the endpoint the project uses. It complements the [official exploration guide](https://e2e.com/docs/explore); it does not replace it. For a command line program, an API, a library or a service, go to [journeys without a screen](#journeys-without-a-screen).
 
 ## Operator policy
 
@@ -49,7 +49,7 @@ Node trap: the CLI requires Node 22.22.3 or newer on the 22 line, or 24.8.0 or n
 
 ### Targets
 
-Configure each target that applies to the project; a target that does not apply stays recorded with its reason, so a later run does not silently assume the default covers it. Install the package each non-web target uses, beside the runner in [Install](#install).
+Configure each target that applies to the project; a target that does not apply stays recorded with the surface that was evaluated and the reason, so a later run does not silently assume the default covers it. Install the package each non-web target uses, beside the runner in [Install](#install).
 
 - **web** — the default (`@e2e-dev/web`).
 - **API HTTP** — uses the `request` fixture; an API-only target omits `engine`.
@@ -237,7 +237,7 @@ The objective of an `e2e explore` comes from a documented flow in the catalog, n
 
 ### Charter from the flow
 
-Assemble the charter from the flow file: its `id`, `name`, the "User goal", the persona, the `entry`, the `preconditions`, the steps with their expected results, and the final "Expected result". The persona is a lens, not decoration: it decides what counts as friction (a first-time visitor against a returning operator) and which account the run starts with. Add the starting state and the observable outcome the run must reach. Text template:
+Assemble the charter from the flow file: its `id`, `name`, the "User goal", the persona when the flow has one, the `entry`, the `preconditions`, the steps with their expected results, and the final "Expected result". The persona is a lens, not decoration: it decides what counts as friction (a first-time visitor against a returning operator) and which account the run starts with. A flow without a persona is enough with its goal, start state and observable result; leave the `Persona` line out. Add the starting state and the observable outcome the run must reach. Text template:
 
 ```text
 Explore flow {id} — {name}.
@@ -269,6 +269,42 @@ Pass `--session <persona>` with the session the flow's setup test saved under th
 ### Area sweep
 
 When part of the application has no flow, a free exploration per area finds the candidates: give it the area's entry point, the persona, the operator policy and the question "which user goals does this area serve, and which states, errors and variations are undocumented?". Its output is a list of candidate flows with entry, goal and preconditions, not a defect report. The candidates return through `/ux-flows new` as drafts for confirmation; an area sweep does not write a flow directly.
+
+## Journeys without a screen
+
+`e2e explore` needs an application that one of its engines opens. A command, an API operation, a library function, a message, a file or a deployment has none, so the agent of the session explores it from the terminal. The method is the same: one charter per journey, the operator policy, a limit, evidence for each finding, and the three [outputs](#outputs-in-this-order).
+
+- **Policy.** Nothing stops a command from writing. Name in the charter the folder, account and environment the run may change, and use disposable ones.
+- **Limit.** Say how many steps (20 is a good start) and how long. Say in the result which one ended the run.
+- **Evidence.** Quote the exact input, with the exit code or status and the output. Repeat a finding from the same start state before reporting it. Remove tokens and personal data.
+- **Variations worth trying.** The refusal of each input; the same step twice; an interruption in the middle; two at the same time; empty, very long and accented text; no permission; a dependency that is down.
+- **Regression.** One deterministic test in the project's own runner. For order and timing, [Tear](tear-races.md).
+
+A command line charter:
+
+```text
+Explore flow add-note — Keep a note.
+Goal: keep a note and see it again.
+Start: an empty folder; NOTES_FILE points inside it.
+Expected result: the list shows the note.
+Vary: no text, a text with quotes and accents, two adds at the same time, a file without write permission.
+May change: only this folder. At most 20 commands.
+For each command, report the exit code and the output.
+```
+
+An API charter:
+
+```text
+Explore flow remove-note — Remove a note.
+Goal: an administrator removes a note, and nobody else can.
+Start: a local server with one note; a token of a reader and one of an administrator, both read from the environment.
+Expected result: the note is gone for everyone.
+Vary: no token, a reader's token, an id that does not exist, the same request twice, a body that is not JSON.
+May change: only the local server. At most 20 requests.
+For each request, report the status and the body, without the token.
+```
+
+To count what it exercised, run it as the manual source of the [coverage](coverage.md): `run --only explore --journey add-note -- <command>`, then `record --journey add-note`. A persona goes in both commands when the journey has one.
 
 ## Replaying agent steps in a regression run
 

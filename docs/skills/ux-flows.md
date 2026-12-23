@@ -1,6 +1,8 @@
 # UX flows with `e2e`
 
-Use `/ux-flows` to document what a person needs to do, walk through the journey as that person, and investigate what happens when they cancel, reload, or try again. The catalog and reports live in the project. Exploration uses the `e2e` framework when the team enables it.
+Use `/ux-flows` to document what a person, or another program, needs to do, walk through the journey, investigate what happens when they cancel, reload, or try again, and measure what the tests and explorations exercised. The catalog and reports live in the project. Exploration uses the `e2e` framework when the team enables it.
+
+It fits projects without screens too: an HTTP API, a command line program, a library, or a service. A journey needs a goal, a start state and an observable result. A persona is optional: use one when who acts changes what is seen, allowed or understood. The examples below use a web application; the [skill](../../skills/ux-flows/SKILL.md) has a command line and an API journey.
 
 ## When to use each mode
 
@@ -15,6 +17,7 @@ Open the consumer project in the assistant and choose an operation.
 /ux-flows run <id-or-path>
 /ux-flows all
 /ux-flows explore <id-or-path>
+/ux-flows coverage [adopt|run|report|record]
 /ux-flows doctor
 ```
 
@@ -43,6 +46,12 @@ The agent records the actions it took and what it observed. Reproduce a suspecte
 
 The `e2e explore` command uses a model to choose actions. The MCP gives the assistant a live application session and returns the corresponding test line for each action. For a regression that must run without a model, use selectors and deterministic assertions in the project's runner. [Exploration](https://e2e.com/docs/explore) · [MCP](https://e2e.com/docs/coding-agents)
 
+### Measured coverage
+
+Use `/ux-flows coverage` to answer with numbers what was never exercised. `adopt` copies the tool into the project and writes `coverage.config.json`, which names the surfaces of the project (screens, commands, operations, messages, files, deployments) and where the measurements come from. `run` runs a source and collects what it used, `report` shows the totals by surface, journey and persona, and `record` keeps in Git what an exploration exercised.
+
+The records also say what to explore again. A journey that was never explored needs a full exploration. After a change, only the journeys whose files changed expire, so a partial one is enough. The number says that something ran, not that its result was checked. [Measured coverage](../../skills/ux-flows/references/coverage.md)
+
 ## Project configuration
 
 A project can create `skills.config.json` at its root. The file is optional and records only project choices. A copyable template is available at [`skills/ux-flows/templates/skills.config.json`](../../skills/ux-flows/templates/skills.config.json). Dependency versions remain in the lockfile, runner configuration remains in the runner, and the validation contract remains in `VALIDATION.md` or the existing equivalent.
@@ -66,6 +75,9 @@ A project can create `skills.config.json` at its root. The file is optional and 
     },
     "races": {
       "tool": "tear",
+      "requirement": "optional"
+    },
+    "coverage": {
       "requirement": "optional"
     }
   }
@@ -104,7 +116,7 @@ To declare project prerequisites, add a `requirements` array under `ux`. Each en
 
 ## Diagnose and install
 
-Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration, checks local executables and files, and indicates how to prepare each missing dependency. Optional warnings allow work to continue. Package presence can be checked locally. The session browser, MCP registration, model availability, and valid journey data are checked when the selected mode runs.
+Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration, checks local executables and files, and indicates how to prepare each missing dependency. Optional warnings allow work to continue. Package presence can be checked locally. For a tool the project uses, it also checks that the agent skills of `e2e` and Tear are installed, that the installed package accepts the Node version, and that the `e2e` MCP server is registered and answers. To know that, it starts the registered server and ends it. The Tear CLI has no MCP server. When `coverage.config.json` exists, its wrong fields are errors. The session browser, model availability, and valid journey data are checked when the selected mode runs.
 
 If the project already declares dependencies, restore them with the existing package manager and lockfile. To adopt the framework in an npm project, the assistant can suggest `npx e2e init`. This command prepares configuration files, an example, and agent instructions. Choose the web engine, configure the address and model for exploration, and install dependencies in the indicated directory. Once the CLI is installed, `e2e doctor` checks the framework-specific configuration. [Official installation](https://e2e.com/docs/quickstart)
 
@@ -150,6 +162,7 @@ Webwright is no longer part of this flow. Old scripts and artifacts can remain a
 
 - [The `ux-flows` skill](../../skills/ux-flows/SKILL.md)
 - [The `e2e` exploration recipe](../../skills/ux-flows/references/e2e-exploration.md)
+- [Measured coverage](../../skills/ux-flows/references/coverage.md)
 - [`e2e` for coding agents](https://e2e.com/docs/coding-agents)
 - [`e2e` exploration](https://e2e.com/docs/explore)
 - [`e2e` cache and replay](https://e2e.com/docs/cache)

@@ -22,7 +22,9 @@ function fixture(files = {}) {
 }
 
 function run(root, pathEnv) {
-  const env = { ...process.env }
+  // The skills and servers of whoever runs the tests are not of the fixture.
+  const env = { ...process.env, HOME: join(root, "home"), USERPROFILE: join(root, "home") }
+  delete env.XDG_CONFIG_HOME
   if (pathEnv !== undefined) env.PATH = pathEnv
   return spawnSync(process.execPath, [script, root], { cwd: existsSync(root) ? root : tmpdir(), encoding: "utf8", env })
 }
