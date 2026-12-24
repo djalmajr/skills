@@ -117,7 +117,7 @@ bunx skills add djalmajr/herdr-soho --skill herdr-soho -g
 
 | Skill | Purpose |
 |-------|---------|
-| ux-flows | Catalog the journeys of a web, API, command line, service, desktop or mobile project, walk them, explore variations with e2e, and measure what the tests and explorations exercised. See the [usage guide](docs/skills/ux-flows.md). |
+| ux-flows | Catalog the journeys of a web, API, command line, service, desktop or mobile project, walk them, explore variations with e2e, plan the tests for each place the product runs (web, API, desktop, phones), and measure what the tests and explorations exercised. See the [usage guide](docs/skills/ux-flows.md). |
 
 
 ## Flow

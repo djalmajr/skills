@@ -2,7 +2,11 @@
 import { accessSync, constants, readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { askServer, documentedForm, installedE2E, launcherProblem, registrations, upwards, userPlaces } from "./doctor-mcp.mjs"
+import { declarations, inspect, printable } from "./destinations.mjs"
+import { ageOf, compareVersions, maxAge, today, versionRead } from "./destinations/facts.mjs"
+import { installedIn } from "./destinations/news.mjs"
 
 const defaults = {
   walkthrough: { tool: "session-browser", requirement: "required" },
@@ -20,6 +24,7 @@ const toolsByMode = {
 }
 const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
 const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear", "@anomaly/tear-browser"] }
+const webPackages = ["@e2e-dev/web", "@anomaly/tear-browser"]
 const tearBrowserHint = "; then install the headless Chromium for the playwright-core version that @anomaly/tear-browser pins in its package.json: npx playwright-core@<that version> install chromium-headless-shell (without the version, it installs the project's own Playwright build)"
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
@@ -33,7 +38,9 @@ function projectPath(value) {
 
 function loadSettings(root) {
   const path = join(root, "skills.config.json")
-  const config = isFile(path) ? JSON.parse(readFileSync(path, "utf8")) : { version: 1 }
+  let config = { version: 1 }
+  // The error of the parser shows a piece of the text, which may be a secret.
+  if (isFile(path)) try { config = JSON.parse(readFileSync(path, "utf8")) } catch { throw new Error("skills.config.json: broken JSON") }
   if (!isRecord(config)) throw new Error("skills.config.json must contain an object")
   const errors = []
   if (config.version !== 1) errors.push("skills.config.json.version must be 1")
@@ -81,6 +88,9 @@ function loadSettings(root) {
       if ("hint" in item && typeof item.hint !== "string") errors.push(label + ".hint must be a string")
     }
   }
+  const { errors: wrong, declared } = declarations(ux.destinations, root)
+  errors.push(...wrong)
+  settings.destinations = declared
   if (errors.length) throw new Error(errors.join("\n"))
   return settings
 }
@@ -93,8 +103,9 @@ function flowFiles(dir) {
   })
 }
 
+/** One line. The names and the texts of a project go through `printable`: they can carry anything. */
 function report(level, message) {
-  console.log(level.padEnd(7) + " " + message)
+  console.log(level.padEnd(7) + " " + printable(message))
   if (level === "ERROR") process.exitCode = 1
 }
 
@@ -148,11 +159,18 @@ function packageInfo(dir) {
   return isFile(path) ? JSON.parse(readFileSync(path, "utf8")) : {}
 }
 
+/** A folder and the ones above it, up to the root of the project. */
+function between(dir, root) {
+  const out = [dir]
+  while (out.at(-1) !== root && dirname(out.at(-1)) !== out.at(-1)) out.push(dirname(out.at(-1)))
+  return out.at(-1) === root ? out : [dir, root]
+}
+
 function setupHint(root, dir, packages, declared) {
-  const manifest = packageInfo(dir)
+  const manifest = otherPackage(dir)
   const locks = { pnpm: ["pnpm-lock.yaml"], yarn: ["yarn.lock"], bun: ["bun.lock", "bun.lockb"], npm: ["package-lock.json"] }
-  const manager = manifest.packageManager?.split("@")[0] ??
-    Object.keys(locks).find((key) => locks[key].some((file) => isFile(join(dir, file)) || isFile(join(root, file)))) ?? "npm"
+  const manager = (typeof manifest.packageManager === "string" ? manifest.packageManager.split("@")[0] : undefined) ??
+    between(dir, root).map((folder) => Object.keys(locks).find((key) => locks[key].some((file) => isFile(join(folder, file))))).find(Boolean) ?? "npm"
   const install = declared ? manager + " install" :
     ({ npm: "npm install --save-dev", pnpm: "pnpm add -D", yarn: "yarn add --dev", bun: "bun add -d" }[manager] ?? "npm install --save-dev") + " " + packages.join(" ")
   return (declared ? "declared in package.json; " : "") + "in " + (relative(root, dir) || ".") + " run " + install
@@ -301,6 +319,58 @@ async function inspectCoverage(root, { config, requirement }) {
   }
 }
 
+/** What to install, in the package of the destination: the nearest package.json, or its own folder. */
+function installStep(root, folder, row, dirs) {
+  const place = resolve(root, folder)
+  const above = between(place, root)
+  const dir = above.find((path) => isFile(join(path, "package.json"))) ?? place
+  const missing = row.install.filter((spec) => {
+    const [, name, version] = spec.match(/^https:.*\/([\w-]+?)-([\d.]+)\.tgz$/) ?? spec.match(/^(@?[^@]+)(?:@(.+))?$/)
+    const found = packageDir(name, [...above, ...dirs])
+    return found === undefined || (version !== undefined && otherPackage(found).version !== version)
+  })
+  const pinned = (row.exact ?? []).map((name) => { const spec = row.install.find((other) => other.startsWith(name + "@")); return spec ? name + " to exactly " + spec.slice(name.length + 1) : "the exact version of " + name })
+  return (missing.length ? setupHint(root, dir, missing, false) + ", then add its target to the e2e config" : "its packages are installed: add its target to the e2e config") + (pinned.length ? "; pin " + pinned.join(", ") : "")
+}
+
+/** One line for each place the product runs. A missing target never changes the exit code. */
+function inspectDestinations(root, { destinations, interfaces, links, leftOut, mayRender, warnings }, dirs, isE2EOn) {
+  const say = report
+  for (const text of warnings) say("WARN", "destinations: " + text)
+  if (links) say("INFO", "destinations: " + links + " links were not followed")
+  if (leftOut) say("INFO", "destinations: " + leftOut + " more in folders of tests, examples, demos or reports were left out; declare in ux.destinations one that is a product")
+  for (const { folder, file, field, name } of mayRender) say("WARN", "destinations: could not tell if there are pages in " + folder + ": " + name + " can send them (" + file + (field ? ", " + field : "") + "); declare web in ux.destinations with its path, or with applies: false and the reason")
+  if (!destinations.length) return say("INFO", "destinations: none was recognised; the suggestions above assume a page. Declare what the project offers in ux.destinations")
+  say("INFO", "destinations: a target is only a configuration, not proof of a test: compare what it opens with the destination; /ux-flows plan proposes the tests for each one")
+  for (const { file, by } of interfaces) say("INFO", "destinations: " + file + " is taken as the interface of the app of " + by + "; declare web in ux.destinations if it is also published as a page")
+  for (const place of destinations) {
+    const label = "destination " + place.id + " (" + place.folder + "): "
+    const evidence = "; found by " + place.evidence.slice(0, 5).map(({ file, field }) => file + (field === undefined ? "" : " (" + field + ")")).join(", ") + (place.evidence.length > 5 ? " and " + (place.evidence.length - 5) + " more" : "") + (place.isAssumed ? "; the system is assumed, because the project does not declare which ones it is built for" : "")
+    const fact = ({ sources }) => " [" + sources.map(({ url, read, package: name, version }) => url + ", " + name + " " + version + ", read on " + read).join("; ") + "]"
+    if (place.status === "not applicable") say("SKIP", label + "declared not applicable: " + place.reason + evidence)
+    else if (place.status === "no tool known") say(place.screen ? "WARN" : "INFO", label + "no tool of this skill drives it: " + place.why + "; use instead " + place.instead + fact(place) + evidence)
+    else if (place.status === "has a target") {
+      const used = place.tools.filter(({ id }) => place.targets.some((target) => target.driver === id))
+      say("OK", label + "has a target: " + place.targets.map(({ config, opens }) => config + " opens " + opens).filter((text, index, all) => all.indexOf(text) === index).join("; ") + "; " + used.map((row) => row.tool + ", from " + row.from + (row.stated ? "" : "; " + row.reach) + fact(row)).join("; ") + evidence)
+    } else {
+      const isUnknown = place.status === "could not tell"
+      // One tool is enough: the first row of the matrix is the one to suggest.
+      const [row] = place.tools
+      const step = isE2EOn ? installStep(root, place.folder, row, dirs) : "the modes that use e2e are disabled or use another tool"
+      say(isE2EOn ? "WARN" : "INFO", label + (isUnknown ? "could not tell whether a target opens it: " + place.doubts.join("; ") + "; if none does, " : "available, not configured: ") +
+        row.tool + (row.experimental ? " (experimental)" : "") + ", from " + row.from + ": " + row.reach + "; " + step + fact(row) + evidence)
+    }
+  }
+}
+
+/** One line when the facts may be old. It uses no network: the command that does is only named. */
+function inspectFacts(root, dirs) {
+  const { oldest, days } = ageOf(today())
+  const newer = [...installedIn(root, dirs.map((dir) => relative(root, dir) || "."))].filter(([name, { highest }]) => compareVersions(highest, versionRead(name)) > 0)
+  const why = [...(days > maxAge ? ["they were read from " + oldest + " on, " + days + (days === 1 ? " day" : " days") + " ago"] : []), ...newer.map(([name, { highest }]) => "the project has " + name + " " + highest + ", and they are of " + versionRead(name))]
+  if (why.length) report("INFO", "facts: what this check knows of the tools may be old: " + why.join("; ") + "; to see what is new, with the network: node " + JSON.stringify(join(dirname(fileURLToPath(import.meta.url)), "destinations.mjs")) + " " + JSON.stringify(root) + " --news")
+}
+
 async function doctor(root, start) {
   if (!isDirectory(root)) throw new Error("project root is not a directory: " + root)
   const settings = loadSettings(root)
@@ -309,6 +379,17 @@ async function doctor(root, start) {
   const roots = [...new Set([runnerRoot, root])]
   const manifestDir = roots.find((dir) => isFile(join(dir, "package.json"))) ?? root
   const withTools = new Set(roots) // and the apps of a monorepo that have a tool
+  const known = inspect(root, settings.destinations)
+  const applied = known.destinations.filter(({ status }) => status !== "not applicable")
+  // With nothing recognised there is no reason to leave the page out: the general suggestion stays.
+  const hasPage = !known.destinations.length || known.mayRender.length > 0 || applied.some(({ id }) => id === "web" || id === "flutter-web")
+  const hasScreen = !known.destinations.length || known.mayRender.length > 0 || applied.some(({ screen }) => screen)
+  // With one package only for the page, or for the screen, the general lines name the same folder as its own line.
+  const homeOf = (test) => {
+    const homes = new Set(applied.filter(test).map(({ folder }) => between(resolve(root, folder), root).find((path) => isFile(join(path, "package.json"))) ?? resolve(root, folder)))
+    return homes.size === 1 && manifestDir === root ? [...homes][0] : manifestDir
+  }
+  const pageDir = homeOf(({ id }) => id === "web" || id === "flutter-web")
   const inUse = new Map() // tool -> the strongest requirement of the enabled modes that use it
 
   for (const mode of Object.keys(defaults)) {
@@ -318,10 +399,10 @@ async function doctor(root, start) {
       report("INFO", mode + ": session-browser selected; verify the live browser in the agent session; a journey without a screen needs only the terminal")
       continue
     }
-    const packages = packagesByTool[tool]
+    const packages = hasPage ? packagesByTool[tool] : packagesByTool[tool].filter((name) => !webPackages.includes(name))
     const packageName = packages[0]
     const declares = (dir) => {
-      const manifest = roots.includes(dir) ? packageInfo(dir) : otherPackage(dir)
+      const manifest = otherPackage(dir)
       return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]
     }
     const isReady = (dirs) => (tool === "tear" ? packages : [packageName]).every((name) => packageDir(name, dirs) !== undefined)
@@ -339,10 +420,14 @@ async function doctor(root, start) {
     const dirs = [...withTools]
     const configDir = dirs.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
-    const extraHint = tool === "tear" ? tearBrowserHint : ""
+    const extraHint = tool === "tear" && hasPage ? tearBrowserHint : ""
     const other = tool === "e2e" && !available && findExecutable(tool, roots) !== undefined
-    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
-    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
+    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? (tool === "tear" ? manifestDir : pageDir), packages, Boolean(declaringDir)))
+    else if (!available && !declaringDir && !configDir && requirement === "optional" && tool === "playwright" && !hasPage)
+      report("INFO", mode + ": playwright drives pages, and no page was found; for each destination, see below")
+    else if (!available && !declaringDir && !configDir && requirement === "optional" && mode === "exploration" && !hasScreen)
+      report("INFO", mode + ": e2e explore needs a screen, and none was found; explore in the session's terminal (references/e2e-exploration.md#journeys-without-a-screen)")
+    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? (tool === "tear" ? manifestDir : pageDir), packages, Boolean(declaringDir)) + extraHint)
     const present = available || packages.some((name) => packageDir(name, dirs) !== undefined)
     if ((tool === "e2e" || tool === "tear") && (present || declaringDir || configDir || requirement === "required"))
       inUse.set(tool, inUse.get(tool) === "required" ? "required" : requirement)
@@ -351,6 +436,9 @@ async function doctor(root, start) {
     else if (heavyRuns === "ci") report("INFO", mode + ": heavy runs go to CI" + (heavyRunsDeclared ? " (ux." + mode + ".heavyRuns)" : " by default; set ux." + mode + ".heavyRuns to local if the developer prefers to run them locally"))
   }
   const dirs = [...withTools]
+  const isE2EOn = ["walkthrough", "exploration", "regression"].some((mode) => settings[mode].requirement !== "disabled" && settings[mode].tool === "e2e")
+  inspectDestinations(root, known, dirs, isE2EOn)
+  inspectFacts(root, dirs)
   const folders = [...new Set(dirs.flatMap(upwards))]
   for (const [tool, requirement] of inUse) {
     inspectSkill(tool, folders, tool === "e2e" ? "e2e-inc/e2e" : "anomalyco/tear")
@@ -379,5 +467,7 @@ try {
   if (words.length > 1 || words[0]?.startsWith("-")) throw new Error("Usage: node doctor.mjs [project-root] [--start-mcp]")
   await doctor(resolve(words[0] ?? process.cwd()), process.argv.slice(2).includes("--start-mcp"))
 } catch (error) {
-  report("ERROR", error.message)
+  const [first, ...others] = error.message.split("\n")
+  report("ERROR", first)
+  for (const line of others) console.log(printable(line))
 }

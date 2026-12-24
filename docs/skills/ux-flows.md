@@ -17,11 +17,12 @@ Open the consumer project in the assistant and choose an operation.
 /ux-flows run <id-or-path>
 /ux-flows all
 /ux-flows explore <id-or-path>
+/ux-flows plan
 /ux-flows coverage [adopt|run|report|record]
 /ux-flows doctor
 ```
 
-Use `new` when a feature introduces a new user goal. Use `discover` when no catalog exists yet or when a migration left the list out of date.
+Use `plan` to see where the product runs (web, API, desktop, phones, command line), which tool drives each place, and which [kinds of test](../../skills/ux-flows/references/kinds.md) exist or are missing there, on the front and on the back. It starts by asking the public registries what is new in the tools, and sends nothing of the project. It proposes; you decide what to do. Use `new` when a feature introduces a new user goal. Use `discover` when no catalog exists yet or when a migration left the list out of date.
 
 A flow starts at the application's entry point. Describe the links a person follows, the fields they fill in, and the options they select. If they can reach the next screen only by typing its URL, record where navigation broke down.
 
@@ -117,7 +118,7 @@ To declare project prerequisites, add a `requirements` array under `ux`. Each en
 
 ## Diagnose and install
 
-Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration, checks local executables and files, and indicates how to prepare each missing dependency. Optional warnings allow work to continue. Package presence can be checked locally. For a tool the project uses, it also checks that the agent skills of `e2e` and Tear are installed, that the installed package accepts the Node version, and that the `e2e` MCP server is registered. It starts nothing that a project registers. With the option `--start-mcp`, given in that call and never by a file of the project, it also starts the installed `e2e` server to know whether it answers, and ends it. That runs the package in the project's `node_modules`, so use it only in a project you trust. "Not checked" means that the doctor could not know, not that something is missing. The Tear CLI has no MCP server. When `coverage.config.json` exists, its wrong fields are errors. The session browser, model availability, and valid journey data are checked when the selected mode runs.
+Run `/ux-flows doctor` in the assistant. It reads the catalog and configuration, checks local executables and files, and indicates how to prepare each missing dependency. Optional warnings allow work to continue. Package presence can be checked locally. For a tool the project uses, it also checks that the agent skills of `e2e` and Tear are installed, that the installed package accepts the Node version, and that the `e2e` MCP server is registered. For each place the product runs, it says whether a configured target drives it, and it says when what it knows of the tools may be old; it uses no network. It starts nothing that a project registers. With the option `--start-mcp`, given in that call and never by a file of the project, it also starts the installed `e2e` server to know whether it answers, and ends it. That runs the package in the project's `node_modules`, so use it only in a project you trust. "Not checked" means that the doctor could not know, not that something is missing. The Tear CLI has no MCP server. When `coverage.config.json` exists, its wrong fields are errors. The session browser, model availability, and valid journey data are checked when the selected mode runs.
 
 If the project already declares dependencies, restore them with the existing package manager and lockfile. To adopt the framework in an npm project, the assistant can suggest `npx e2e init`. This command prepares configuration files, an example, and agent instructions. Choose the web engine, configure the address and model for exploration, and install dependencies in the indicated directory. Once the CLI is installed, `e2e doctor` checks the framework-specific configuration. [Official installation](https://e2e.com/docs/quickstart)
 
@@ -164,6 +165,8 @@ Webwright is no longer part of this flow. Old scripts and artifacts can remain a
 - [The `ux-flows` skill](../../skills/ux-flows/SKILL.md)
 - [The `e2e` exploration recipe](../../skills/ux-flows/references/e2e-exploration.md)
 - [Measured coverage](../../skills/ux-flows/references/coverage.md)
+- [Destinations: where the product runs](../../skills/ux-flows/references/destinations.md)
+- [Kinds of test](../../skills/ux-flows/references/kinds.md)
 - [`e2e` for coding agents](https://e2e.com/docs/coding-agents)
 - [`e2e` exploration](https://e2e.com/docs/explore)
 - [`e2e` cache and replay](https://e2e.com/docs/cache)
