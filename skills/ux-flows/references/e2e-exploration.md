@@ -68,7 +68,7 @@ The form of each target in the config:
 - **mobile**: `engine: mobile({ platform: 'ios' })` or `'android'`, one target per platform. Write the platform as text: `doctor` does not run the config, and a computed value reads as "could not tell".
 - **desktop macOS**: `engine: desktop()`.
 - **Electron**: `engine: electron()`.
-- **Tauri 2, desktop window**: `engine: tauri({ ... })` of `e2e-tauri`, with the options in its README. It is on npm. On Windows it needs 0.5.0 or later, and runs without WSL.
+- **Tauri 2, desktop window**: `engine: tauri({ ... })` of `e2e-tauri`, with the options in its README. It is on npm. On Windows it needs 0.5.0 or later, and runs without WSL. To test a window other than `main`, set `windowLabel` and use 0.5.1 or later: before, the actions went to `main`.
 
 After the skill, the MCP server and the targets are in place, run the checks in [Verify the setup](#verify-the-setup) and confirm the MCP server is connected before the first run against each target.
 
