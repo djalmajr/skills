@@ -24,6 +24,8 @@ Without `--news`, it reads the files of the project as text. It runs nothing, ca
 - Folders of tests, examples, demos and reports (`tests/`, `e2e/`, `examples/`, `demo/`, `fixtures/`, `coverage-report/`) are not a place where the product runs. `leftOut` says how many destinations were found there. One that is a product is declared with its path.
 - An API description (`openapi.yaml`) beside one API is evidence of that API.
 - What an app generates for a system (`gen/` of Tauri, `android/` and `ios/` of Capacitor and React Native) belongs to that app and is not a second product.
+- A program in Rust with `wry`, `tao` or `tray-icon` in `Cargo.toml`, without Tauri, is a native app with a web view (`webview-macos`, `webview-windows`, `webview-linux`). Its systems come from the dependencies by platform (`[target.'cfg(...)'.dependencies]`). When the dependency is for every system, they come from the files that pack the app: `*.desktop`, `PKGBUILD`, `Info.plist`, `*.entitlements`, `*.wxs`, `*.iss`, `*.nsi`, a folder such as `packaging/linux/`, or the tables of `package.metadata`. When neither says it, there is a warning and no destination: declare it. Without `wry`, the web view is a doubt, and it is said.
+- The page of an app is its interface, not a site. For Tauri, it is the page whose Vite `outDir` is the `frontendDist`, when `outDir` is written as text. Otherwise it is the page that `beforeBuildCommand` or `beforeDevCommand` names, with their `cwd` and the scripts they call. For an app in Rust, it is the HTML file, or the folder, that the source embeds (`include_str!`, `include_bytes!`, `include_dir!`, `rust-embed`). A page that nothing ties to the app stays `web`; when the page of an app was not found, a warning says it.
 - A broken JSON file is a warning with its path. Its name still counts as evidence.
 
 ## How to read the answer
@@ -33,7 +35,7 @@ Without `--news`, it reads the files of the project as text. It runs nothing, ca
 | `has a target` | The text of an e2e or Playwright config ties a target to this destination. `targets[].opens` has what it opens, without what may be a secret: compare it with the destination. It does not mean that a test exists, passed or checked something |
 | `available, not configured` | A tool drives it and no target does. An installed package without a target is still this |
 | `could not tell` | A config exists and its text does not say. `doubts` has the reason and what the target opens: the engine comes from another file or is called outside `targets`, the address is computed, the app is not the one of this destination, or several places could be the one it opens. Read the config |
-| `no tool known` | None of these tools drives it; `instead` says what to use |
+| `no tool known` | None of these tools drives it; `instead` says what to use. A window that is a web view is one of them: `@e2e-dev/desktop` does not support web views, so it is not offered there |
 | `not applicable` | The project declared it, with the reason |
 
 `evidence` has the file, and the field when there is one. `isAssumed` is true for a desktop system or a phone that the project does not name: a Tauri app without `bundle.targets`, for example, is taken as an app for the three desktop systems.
@@ -80,7 +82,7 @@ In `skills.config.json`:
 
 ## What it does not see
 
-It looks for known files and fields. A page that a server renders with a framework it does not know, an API in another framework, or a Windows app made with the tools of that system is not found: declare it. Two products in one folder can be told as one. It does not know what is published, only what the files can build.
+It looks for known files and fields. For an app made with Wails, `webview_go`, Neutralinojs, pywebview, Electrobun, Dioxus for desktop, or a .NET web view (WebView2, Photino, Blazor), it gives only a warning, because it does not read the systems of the app: declare the `webview-` ones, and `web` with `applies: false` when the page is only the inside of the app. A Mac app that links WebKit gets a warning too: its window may be native or a web view. A page that a server renders with a framework it does not know, an API in another framework, or a Windows app made with the tools of that system is not found: declare it. Two products in one folder can be told as one. It does not know what is published, only what the files can build.
 
 ## What is new in the tools
 
@@ -97,7 +99,7 @@ node "<installed skill directory>/scripts/destinations.mjs" "<project root>" --n
 | `WARN ... could not check` | No connection, no answer in time, or an answer that was not understood, such as a list without any package that is known. It is never "nothing new" |
 | `OK nothing new` | Everything was checked and nothing differs |
 
-It exits with 0 when everything was checked and with 3 when something was not. It asks fixed addresses (the npm registry, the index of the e2e documentation and the releases of `e2e-tauri`) for public names, and sends nothing of the project. It installs nothing.
+It exits with 0 when everything was checked and with 3 when something was not. It asks fixed addresses (the npm registry and the index of the e2e documentation) for public names, and sends nothing of the project. It installs nothing.
 
 `doctor` uses no network. It says once, as information, when the oldest fact has more than 30 days or when the project has a newer version than the facts, with this command.
 

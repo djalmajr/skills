@@ -144,7 +144,7 @@ export function inspect(top, declared = [], limits) {
   const project = scan(top, limits)
   const asked = declared.map(({ folder }) => folder).filter((folder) => folder !== undefined && folder !== ".")
   const isLeft = (path) => isAside(path) && !asked.some((folder) => isInside(path, folder))
-  const { destinations, interfaces, languages, mayRender } = detect({ ...project, files: project.files.filter((path) => !isLeft(path)), folders: new Set([...project.folders].filter((path) => !isLeft(path))) })
+  const { destinations, interfaces, languages, mayRender, unclear } = detect({ ...project, files: project.files.filter((path) => !isLeft(path)), folders: new Set([...project.folders].filter((path) => !isLeft(path))) })
   // The same search over what was left out: to say how much it was, and because a target may open it.
   const aside = project.files.filter(isLeft)
   const others = aside.length ? detect({ ...project, files: aside, warn: () => {} }) : { destinations: [], interfaces: [], mayRender: [] }
@@ -154,6 +154,9 @@ export function inspect(top, declared = [], limits) {
     if (!item.applies) for (const place of same) place.reason = item.reason
     if (!same.length) destinations.push({ id: item.id, folder: item.folder ?? ".", evidence: [{ file: "skills.config.json", field: item.field }], isAssumed: false, isDeclared: true, ...(item.applies ? {} : { reason: item.reason }) })
   }
+  // What the project declared about an app answers the question about it.
+  const isAnswered = ({ folder, isPage }) => declared.some((item) => (isPage ? item.id === "web" : /^webview-/.test(item.id) || (/^(macos|windows|linux)$/.test(item.id))) && (item.folder === undefined || isPage || isInside(item.folder, folder) || isInside(folder, item.folder)))
+  for (const one of unclear) if (!isAnswered(one)) project.warn(one.text)
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   destinations.sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder))
   const configs = readConfigs(project)

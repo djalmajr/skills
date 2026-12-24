@@ -340,3 +340,29 @@ export function readPlaywright(source) {
   }
   return { targets: [{ isWhole, opens }], doubts: [] }
 }
+
+/**
+ * The folder of the page of a Vite config, and the folder it writes to, as they
+ * are written. A value that is computed is undefined: it is not guessed.
+ */
+export function readVite(source) {
+  const read = exported(source)
+  if (!read.why) {
+    const { text, code, node } = read
+    const config = record(text, code, node.at)
+    const build = record(text, code, config.at("build"))
+    const plainOf = (fields, key, usual) => { const value = fields.value(key); return value ? (value.isPlain ? value.text : undefined) : fields.isWhole ? usual : undefined }
+    return { root: plainOf(config, "root", "."), outDir: config.has("build") || config.isWhole ? plainOf(build, "outDir", "dist") : undefined }
+  }
+  // The configuration is what a function gives back: a field that is written once has one value.
+  if (source.length > maxConfig) return {}
+  const { text, code, isWhole } = lex(source)
+  if (!isWhole || /\bmergeConfig\b/.test(code)) return {}
+  const only = (key, usual) => {
+    const all = [...code.matchAll(new RegExp("(?<![\\w$.])" + key + "\\b\\s{0,20}([:,}])", "g"))]
+    if (!all.length) return usual
+    const value = all.length === 1 && all[0][1] === ":" ? written(text, code, all[0].index + all[0][0].length) : undefined
+    return value?.isPlain ? value.text : undefined
+  }
+  return { root: only("root", "."), outDir: only("outDir", "dist") }
+}

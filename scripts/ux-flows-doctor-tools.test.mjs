@@ -208,3 +208,53 @@ test("when two modes use a tool, the strongest requirement decides", () => {
   assert.equal(doctor(fixture({ ...e2e("<18"), ...modes("optional", "required") })).status, 1)
   assert.equal(doctor(fixture({ ...e2e("<18"), ...modes("optional", "optional") })).status, 0)
 })
+
+// ---- Tear and its adapter for the browser are two packages ----
+
+const tearIn = (place = "") => ({ [`${place}node_modules/@anomaly/tear/package.json`]: { name: "@anomaly/tear", version: "0.4.0" } })
+const page = { "index.html": "" }
+const races = (result) => result.about("races: @anomaly").concat(result.about("races: tear"))
+
+test("U1.1: Tear installed, a page, and tear-browser declared and not installed: a suggestion to install", () => {
+  const result = doctor(fixture({ ...page, ...tearIn(), "bun.lock": "", "package.json": { devDependencies: { "@anomaly/tear": "0.4.0", "@anomaly/tear-browser": "0.4.0" } } }))
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.about("races: tear"), ["OK      races: tear is available"])
+  assert.equal(result.about("races: @anomaly/tear-browser").length, 1)
+  assert.match(result.about("races: @anomaly/tear-browser")[0], /^INFO .* is not installed; it is optional.*: declared in package\.json; in \. run bun install; then install the headless Chromium/)
+  assert.doesNotMatch(result.text, /tear is missing/)
+})
+
+test("tear-browser not declared is added, not only installed", () => {
+  const result = doctor(fixture({ ...page, ...tearIn(), "bun.lock": "", "package.json": { devDependencies: { "@anomaly/tear": "0.4.0" } } }))
+  assert.match(result.about("races: @anomaly/tear-browser")[0], /^INFO .*: in \. run bun add -d @anomaly\/tear-browser;/)
+  const app = doctor(fixture({ "package.json": {}, ...page, "apps/a/package.json": { devDependencies: { "@anomaly/tear": "0.4.0" } }, ...tearIn("apps/a/") }))
+  assert.match(app.about("races: @anomaly/tear-browser")[0], /: in apps\/a run npm install --save-dev @anomaly\/tear-browser;/)
+})
+
+test("U1.2: Tear absent and declared is still missing, by the name of its package", () => {
+  const files = { ...page, "package.json": { devDependencies: { "@anomaly/tear": "0.4.0" } } }
+  const result = doctor(fixture(files))
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.about("races: @anomaly/tear is"), ["WARN    races: @anomaly/tear is missing (optional); declared in package.json; in . run npm install"])
+  const required = doctor(fixture({ ...files, ...settings({ races: { requirement: "required" } }) }))
+  assert.equal(required.status, 1)
+  assert.match(required.about("races: @anomaly/tear is")[0], /^ERROR /)
+  // Only its adapter installed is not Tear.
+  assert.match(doctor(fixture({ ...page, "node_modules/@anomaly/tear-browser/package.json": {} })).about("races: @anomaly/tear is")[0], /^WARN .* is missing/)
+})
+
+test("a page without tear-browser does not fail a project where Tear is required", () => {
+  const result = doctor(fixture({ ...page, ...tearIn(), ...settings({ races: { requirement: "required" } }) }))
+  assert.equal(result.status, 0, result.text)
+  assert.match(result.about("races: @anomaly/tear-browser")[0], /^INFO /)
+})
+
+test("tear-browser is suggested for the page of an app, and not without a page", () => {
+  assert.match(doctor(fixture({ ...page, "package.json": {}, "src-tauri/tauri.conf.json": {}, ...tearIn() })).about("races: @anomaly/tear-browser")[0], /^INFO /)
+  assert.deepEqual(races(doctor(fixture({ "openapi.json": {}, ...tearIn() }))), ["OK      races: tear is available"])
+  assert.deepEqual(races(doctor(fixture({ ...page, ...settings({ races: { requirement: "disabled" } }) }))), [])
+})
+
+test("the message of a runner names its package too", () => {
+  assert.match(doctor(fixture(page)).about("regression")[0], /^WARN +regression: @playwright\/test is missing \(optional\)/)
+})

@@ -9,7 +9,6 @@ const scopes = ["e2e-dev", "anomaly"]
 const isInScopes = (name) => /^@(e2e-dev|anomaly)\/[a-z0-9][a-z0-9._-]{0,80}$/.test(name)
 const registry = "https://registry.npmjs.org/-/"
 const docsIndex = "https://e2e.com/docs/llms.txt"
-const releases = { "e2e-tauri": "https://api.github.com/repos/djalmajr/e2e-tauri/releases/latest" }
 const limits = { bytes: 512 * 1024, answer: 10_000, all: 45_000, atOnce: 6 }
 
 /** The text of an address, or an error that says why there is none. It follows no redirect. */
@@ -39,10 +38,9 @@ async function fetchRecord(url, all) {
 }
 
 async function latestOf(name, all) {
-  const answer = await fetchRecord(releases[name] ?? registry + "package/" + name.replace("/", "%2f") + "/dist-tags", all)
-  const version = releases[name] ? String(answer.tag_name ?? "").replace(/^v/, "") : answer.latest
-  if (!isVersion(version)) throw new Error("the answer has no version")
-  return version
+  const answer = await fetchRecord(registry + "package/" + name.replace("/", "%2f") + "/dist-tags", all)
+  if (!isVersion(answer.latest)) throw new Error("the answer has no version")
+  return answer.latest
 }
 
 /** The version of a package installed in a folder; undefined when there is none, or it cannot be told. */

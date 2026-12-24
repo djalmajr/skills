@@ -8,7 +8,7 @@ const launchers = new Set(["npx", "bunx", "pnpx"]) // the next word is a program
 const setters = new Set(["env", "cross-env"]) // variables, and then a program
 /** Commands of the usual tools. Another word is shown only when it is a script, a package or a path of the project. */
 const usual = new Set(["run", "exec", "dlx", "start", "dev", "build", "serve", "server", "preview", "test", "watch", "workspace"])
-const isEnd = (word) => /^(&&|\|\|?|;|&)$/.test(word)
+export const isEnd = (word) => /^(&&|\|\|?|;|&)$/.test(word)
 const isProgram = (word) => /^(@[\w.-]+\/)?[\w.\-/\\]+$/.test(word)
 
 const isPort = (value) => /^(\d{1,5}|\{port\})$/.test(value)
@@ -18,7 +18,7 @@ const isPlace = (value) => /^(@[\w.-]+\/|\.{0,3}\/?)?[\w.*-]+([/\\][\w.*-]+)*[/\
 const valued = { "--port": isPort, "--host": isHost, "--filter": isPlace, "--workspace": isPlace, "--prefix": isPlace, "-C": isPlace, "--cwd": isPlace, "--manifest-path": isPlace, "--config": isPlace }
 
 /** The words of a command written as one text, as a shell takes them: what is quoted is one word. */
-function split(text) {
+export function split(text) {
   const words = []
   let word
   let quote
