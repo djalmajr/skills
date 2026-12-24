@@ -5,7 +5,7 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:pa
 import { fileURLToPath } from "node:url"
 import { askServer, documentedForm, installedE2E, launcherProblem, registrations, upwards, userPlaces } from "./doctor-mcp.mjs"
 import { declarations, inspect, printable } from "./destinations.mjs"
-import { ageOf, compareVersions, maxAge, today, versionRead } from "./destinations/facts.mjs"
+import { ageOf, compareVersions, isVersion, maxAge, today, versionRead } from "./destinations/facts.mjs"
 import { installedIn } from "./destinations/news.mjs"
 
 const defaults = {
@@ -23,8 +23,9 @@ const toolsByMode = {
   races: ["tear"],
 }
 const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
-const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear", "@anomaly/tear-browser"] }
-const webPackages = ["@e2e-dev/web", "@anomaly/tear-browser"]
+const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear"] }
+const webPackages = ["@e2e-dev/web"]
+const tearBrowser = "@anomaly/tear-browser"
 const tearBrowserHint = "; then install the headless Chromium for the playwright-core version that @anomaly/tear-browser pins in its package.json: npx playwright-core@<that version> install chromium-headless-shell (without the version, it installs the project's own Playwright build)"
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
@@ -176,10 +177,11 @@ function setupHint(root, dir, packages, declared) {
   return (declared ? "declared in package.json; " : "") + "in " + (relative(root, dir) || ".") + " run " + install
 }
 
-function inspectDependency(label, tool, requirement, available, hint) {
+/** `absent` is what is not there: the package, when the tool has another name. */
+function inspectDependency(label, tool, requirement, available, hint, absent = tool) {
   if (requirement === "disabled") return report("SKIP", label + ": disabled by configuration")
   if (available) return report("OK", label + ": " + tool + " is available")
-  report(requirement === "required" ? "ERROR" : "WARN", label + ": " + tool + " is missing (" + requirement + "); " + hint)
+  report(requirement === "required" ? "ERROR" : "WARN", label + ": " + absent + " is missing (" + requirement + "); " + hint)
 }
 
 // ---- the tools a project uses: agent skill, Node version, MCP server ----
@@ -319,18 +321,32 @@ async function inspectCoverage(root, { config, requirement }) {
   }
 }
 
-/** What to install, in the package of the destination: the nearest package.json, or its own folder. */
-function installStep(root, folder, row, dirs) {
+/** Whether an installed package is older than the first version that works for a destination. */
+function isOlder(dir, minimum) {
+  if (dir === undefined || minimum === undefined) return false
+  const { version } = otherPackage(dir)
+  return isVersion(version) && compareVersions(version, minimum) < 0
+}
+
+/** The command that installs what is missing, in the package of the destination: the nearest package.json, or its own folder. */
+function installCommand(root, folder, row, dirs) {
   const place = resolve(root, folder)
   const above = between(place, root)
   const dir = above.find((path) => isFile(join(path, "package.json"))) ?? place
-  const missing = row.install.filter((spec) => {
-    const [, name, version] = spec.match(/^https:.*\/([\w-]+?)-([\d.]+)\.tgz$/) ?? spec.match(/^(@?[^@]+)(?:@(.+))?$/)
+  const missing = row.install.flatMap((spec) => {
+    const [, name, version] = spec.match(/^(@?[^@]+)(?:@(.+))?$/)
     const found = packageDir(name, [...above, ...dirs])
-    return found === undefined || (version !== undefined && otherPackage(found).version !== version)
+    if (found === undefined || (version !== undefined && otherPackage(found).version !== version)) return [spec]
+    // With its version: a name alone would keep the older one that the project declares.
+    return isOlder(found, row.minimum?.[name]) ? [name + "@" + row.minimum[name]] : []
   })
+  return missing.length ? setupHint(root, dir, missing, false) : undefined
+}
+
+function installStep(root, folder, row, dirs) {
+  const command = installCommand(root, folder, row, dirs)
   const pinned = (row.exact ?? []).map((name) => { const spec = row.install.find((other) => other.startsWith(name + "@")); return spec ? name + " to exactly " + spec.slice(name.length + 1) : "the exact version of " + name })
-  return (missing.length ? setupHint(root, dir, missing, false) + ", then add its target to the e2e config" : "its packages are installed: add its target to the e2e config") + (pinned.length ? "; pin " + pinned.join(", ") : "")
+  return (command ? command + ", then add its target to the e2e config" : "its packages are installed: add its target to the e2e config") + (pinned.length ? "; pin " + pinned.join(", ") : "")
 }
 
 /** One line for each place the product runs. A missing target never changes the exit code. */
@@ -351,6 +367,8 @@ function inspectDestinations(root, { destinations, interfaces, links, leftOut, m
     else if (place.status === "no tool known") say(place.screen ? "WARN" : "INFO", label + "no tool of this skill drives it: " + place.why + "; use instead " + place.instead + fact(place) + evidence)
     else if (place.status === "has a target") {
       const used = place.tools.filter(({ id }) => place.targets.some((target) => target.driver === id))
+      const old = used.filter((row) => Object.entries(row.minimum ?? {}).some(([name, minimum]) => isOlder(packageDir(name, [...between(resolve(root, place.folder), root), ...dirs]), minimum)))
+      if (old.length) say("WARN", label + "the installed " + old[0].tool + " is older than " + Object.values(old[0].minimum)[0] + ", the first version that works there: " + installCommand(root, place.folder, old[0], dirs))
       say("OK", label + "has a target: " + place.targets.map(({ config, opens }) => config + " opens " + opens).filter((text, index, all) => all.indexOf(text) === index).join("; ") + "; " + used.map((row) => row.tool + ", from " + row.from + (row.stated ? "" : "; " + row.reach) + fact(row)).join("; ") + evidence)
     } else {
       const isUnknown = place.status === "could not tell"
@@ -383,13 +401,19 @@ async function doctor(root, start) {
   const applied = known.destinations.filter(({ status }) => status !== "not applicable")
   // With nothing recognised there is no reason to leave the page out: the general suggestion stays.
   const hasPage = !known.destinations.length || known.mayRender.length > 0 || applied.some(({ id }) => id === "web" || id === "flutter-web")
-  const hasScreen = !known.destinations.length || known.mayRender.length > 0 || applied.some(({ screen }) => screen)
+  // Tear runs the page of an app too, not only a site.
+  const hasInterface = hasPage || known.interfaces.length > 0
+  const isDriven = ({ status }) => status !== "no tool known"
+  const hasScreen = !known.destinations.length || known.mayRender.length > 0 || applied.some((place) => place.screen && isDriven(place))
   // With one package only for the page, or for the screen, the general lines name the same folder as its own line.
   const homeOf = (test) => {
     const homes = new Set(applied.filter(test).map(({ folder }) => between(resolve(root, folder), root).find((path) => isFile(join(path, "package.json"))) ?? resolve(root, folder)))
     return homes.size === 1 && manifestDir === root ? [...homes][0] : manifestDir
   }
   const pageDir = homeOf(({ id }) => id === "web" || id === "flutter-web")
+  // Tear goes in the root; without a package there, in the only package with a page.
+  const ofPages = new Set([...applied.filter(({ id }) => id === "web" || id === "flutter-web"), ...known.interfaces].map(({ folder }) => between(resolve(root, folder), root).find((path) => isFile(join(path, "package.json")))).filter(Boolean))
+  const tearDir = !isFile(join(manifestDir, "package.json")) && ofPages.size === 1 ? [...ofPages][0] : manifestDir
   const inUse = new Map() // tool -> the strongest requirement of the enabled modes that use it
 
   for (const mode of Object.keys(defaults)) {
@@ -401,13 +425,13 @@ async function doctor(root, start) {
     }
     const packages = hasPage ? packagesByTool[tool] : packagesByTool[tool].filter((name) => !webPackages.includes(name))
     const packageName = packages[0]
-    const declares = (dir) => {
+    const declares = (dir, name = packageName) => {
       const manifest = otherPackage(dir)
-      return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]
+      return manifest.dependencies?.[name] || manifest.devDependencies?.[name]
     }
-    const isReady = (dirs) => (tool === "tear" ? packages : [packageName]).every((name) => packageDir(name, dirs) !== undefined)
+    const isReady = (dirs) => packageDir(packageName, dirs) !== undefined
     let available = isReady(roots) || (tool === "e2e" && packageOnPath(tool, roots) !== undefined)
-    let declaringDir = roots.find(declares)
+    let declaringDir = roots.find((dir) => declares(dir))
     let places = ""
     if (!available && !declaringDir) {
       const inside = packageFolders(root).filter((dir) => !roots.includes(dir) && (isReady([dir]) || declares(dir)))
@@ -420,15 +444,21 @@ async function doctor(root, start) {
     const dirs = [...withTools]
     const configDir = dirs.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
-    const extraHint = tool === "tear" && hasPage ? tearBrowserHint : ""
     const other = tool === "e2e" && !available && findExecutable(tool, roots) !== undefined
-    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? (tool === "tear" ? manifestDir : pageDir), packages, Boolean(declaringDir)))
+    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? (tool === "tear" ? tearDir : pageDir), packages, Boolean(declaringDir)))
     else if (!available && !declaringDir && !configDir && requirement === "optional" && tool === "playwright" && !hasPage)
       report("INFO", mode + ": playwright drives pages, and no page was found; for each destination, see below")
     else if (!available && !declaringDir && !configDir && requirement === "optional" && mode === "exploration" && !hasScreen)
-      report("INFO", mode + ": e2e explore needs a screen, and none was found; explore in the session's terminal (references/e2e-exploration.md#journeys-without-a-screen)")
-    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? (tool === "tear" ? manifestDir : pageDir), packages, Boolean(declaringDir)) + extraHint)
-    const present = available || packages.some((name) => packageDir(name, dirs) !== undefined)
+      report("INFO", mode + ": e2e explore needs a screen" + (applied.some(({ screen }) => screen) ? " that a tool drives, and none was found (see the destinations below)" : ", and none was found") + "; explore in the session's terminal (references/e2e-exploration.md#journeys-without-a-screen)")
+    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? (tool === "tear" ? tearDir : pageDir), packages, Boolean(declaringDir)), packageName)
+    if (tool === "tear" && hasInterface) {
+      // Beside Tear, where it is: a package of its own, that only the tests of a page need.
+      const place = dirs.find((dir) => declares(dir, tearBrowser))
+      const beside = place ?? declaringDir ?? dirs.find((dir) => isFile(join(dir, "node_modules", packageName, "package.json"))) ?? tearDir
+      if (packageDir(tearBrowser, dirs) !== undefined) report("OK", mode + ": " + tearBrowser + " is available, for tests of a component in the browser")
+      else report("INFO", mode + ": " + tearBrowser + " is not installed; it is optional, and only the tests of a component or of a page in the browser need it: " + setupHint(root, beside, [tearBrowser], place !== undefined) + tearBrowserHint)
+    }
+    const present = available || packageDir(packageName, dirs) !== undefined
     if ((tool === "e2e" || tool === "tear") && (present || declaringDir || configDir || requirement === "required"))
       inUse.set(tool, inUse.get(tool) === "required" ? "required" : requirement)
     const { heavyRuns, heavyRunsDeclared } = settings[mode]

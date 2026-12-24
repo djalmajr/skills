@@ -144,7 +144,7 @@ export function inspect(top, declared = [], limits) {
   const project = scan(top, limits)
   const asked = declared.map(({ folder }) => folder).filter((folder) => folder !== undefined && folder !== ".")
   const isLeft = (path) => isAside(path) && !asked.some((folder) => isInside(path, folder))
-  const { destinations, interfaces, languages, mayRender } = detect({ ...project, files: project.files.filter((path) => !isLeft(path)), folders: new Set([...project.folders].filter((path) => !isLeft(path))) })
+  const { destinations, interfaces, languages, mayRender, unclear } = detect({ ...project, files: project.files.filter((path) => !isLeft(path)), folders: new Set([...project.folders].filter((path) => !isLeft(path))) })
   // The same search over what was left out: to say how much it was, and because a target may open it.
   const aside = project.files.filter(isLeft)
   const others = aside.length ? detect({ ...project, files: aside, warn: () => {} }) : { destinations: [], interfaces: [], mayRender: [] }
@@ -153,6 +153,18 @@ export function inspect(top, declared = [], limits) {
     const same = destinations.filter((place) => place.id === item.id && (item.folder === undefined || place.folder === item.folder))
     if (!item.applies) for (const place of same) place.reason = item.reason
     if (!same.length) destinations.push({ id: item.id, folder: item.folder ?? ".", evidence: [{ file: "skills.config.json", field: item.field }], isAssumed: false, isDeclared: true, ...(item.applies ? {} : { reason: item.reason }) })
+  }
+  // A declaration answers for its own folder, or for all when it has none: never for another one.
+  const said = (folder, ...ids) => declared.filter((item) => ids.includes(item.id) && (item.folder === undefined || item.folder === folder))
+  for (const { folder, text, missing, pages, by, isTied } of unclear) {
+    if (pages) {
+      const open = pages.filter((page) => !said(page, "web").length)
+      if (open.length) project.warn(by + ": which page this app shows could not be told" + (isTied ? ", because more than one could be" : "") + "; if one of these, listed as web, is only the inside of the app, declare web in ux.destinations with its path, applies: false and the reason, and declare the others as web: " + open.slice(0, 5).join(", ") + (open.length > 5 ? " and " + (open.length - 5) + " more" : ""))
+      continue
+    }
+    // To declare one of the systems in question says which ones the app is for; what does not apply is said one by one.
+    const answers = missing.map((system) => said(folder, "webview-" + system, system))
+    if (!answers.some((list) => list.some(({ applies }) => applies)) && !answers.every((list) => list.length)) project.warn(text)
   }
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   destinations.sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder))

@@ -1,5 +1,7 @@
 // Says where a product runs from the files it has. Each answer carries the file, and the field, that gave it.
-import { follow, folderOf, isInside, isRecord, json, nameOf, nearest, skipped, under } from "./scan.mjs"
+import { pageFinder } from "./pages.mjs"
+import { toml, windowApps } from "./rust.mjs"
+import { follow, folderOf, isInside, isRecord, json, nameOf, nearest, under } from "./scan.mjs"
 
 const systemsOfDesktop = ["windows", "macos", "linux"]
 const pageFrameworks = ["next", "nuxt", "astro", "gatsby", "@sveltejs/kit", "@angular/core", "@remix-run/react", "@react-router/dev", "@tanstack/react-start", "@tanstack/solid-start", "@solidjs/start"]
@@ -14,23 +16,14 @@ const canRender = new Set(["express", "@nestjs/core", "@hapi/hapi", "rocket", "g
 const isTemplate = (path) => /(^|\/)(templates|views)\/(.+\/)?[^/]+\.(html?|jinja2?|j2|ejs|pug|hbs|handlebars|njk|eta|mustache|tmpl|gohtml|tera)$/i.test(path)
 const queueClients = ["bullmq", "kafkajs", "amqplib"]
 const argumentParsers = ["clap", "argh", "pico-args", "lexopt", "structopt", "bpaf"]
-const bundles = { deb: "linux", rpm: "linux", appimage: "linux", nsis: "windows", msi: "windows", app: "macos", dmg: "macos" }
-
-/** The keys of each table of a TOML file, without the values that take more than one line. */
-function toml(text) {
-  const tables = []
-  let current = { name: "", keys: new Map() }
-  tables.push(current)
-  for (const line of text.split(/\r?\n/)) {
-    const table = line.match(/^\s*\[\[?([^\]]+(?:\][^\]]+)*)\]\]?\s*(?:#.*)?$/)
-    if (table) tables.push((current = { name: table[1].trim(), keys: new Map() }))
-    else {
-      const pair = line.match(/^\s*["']?([\w.-]+)["']?\s*=\s*(.*)$/)
-      if (pair && !current.keys.has(pair[1])) current.keys.set(pair[1], pair[2].trim())
-    }
-  }
-  return tables
+/** Other tools whose app is a page in a window. What each one builds for is not in a field that this reads. */
+const windowTools = {
+  node: ["electrobun", "@neutralinojs/lib", "@webviewjs/webview"],
+  go: ["github.com/wailsapp/wails", "github.com/webview/webview_go", "github.com/webview/webview"],
+  python: ["pywebview"],
+  dotnet: ["Microsoft.Web.WebView2", "Photino.NET", "Photino.Blazor", "Microsoft.AspNetCore.Components.WebView"],
 }
+const bundles = { deb: "linux", rpm: "linux", appimage: "linux", nsis: "windows", msi: "windows", app: "macos", dmg: "macos" }
 
 const own = (record, key) => (isRecord(record) && Object.hasOwn(record, key) ? record[key] : undefined)
 
@@ -73,6 +66,11 @@ export function detect(project) {
   // ---- apps that carry their own window: the page inside them is not a web page of the product ----
 
   const pages = [] // folders whose page is the interface of an app: { folder, by }
+  const unclear = [] // apps with a window that a person has to complete: { folder, text }
+  const lost = [] // apps whose page was not found: { folder, by }
+  const isPage = (folder) => ["index.html", "public/index.html"].some((name) => has.has(under(folder, name))) || isOwnVite(folder) || pageFrameworks.some((name) => field(manifests.get(folder) ?? {}, name))
+  const isOwnVite = (folder) => ["js", "ts", "mjs", "mts", "cjs", "cts"].some((ext) => has.has(under(folder, "vite.config." + ext)))
+  const pagesOf = pageFinder(project, manifests, isPage)
 
   const tauriFiles = named((name) => /^(tauri\.conf\.json5?|Tauri\.toml)$/.test(name))
   for (const path of tauriFiles.sort((a, b) => depthOf(a) - depthOf(b))) {
@@ -101,9 +99,12 @@ export function detect(project) {
       if (folders.has(under(folder, generated))) add("tauri-" + system, folder, under(folder, generated))
       if (has.has(under(folder, "tauri." + system + ".conf.json"))) add("tauri-" + system, folder, under(folder, "tauri." + system + ".conf.json"))
     }
-    const built = follow(folder, own(own(config, "build"), "frontendDist"))
-    const page = built === undefined ? folderOf(folder) : skipped.has(nameOf(built)) ? folderOf(built) : built
-    pages.push({ folder: page, by: path })
+    const build = own(config, "build")
+    const built = follow(folder, own(build, "frontendDist"))
+    // Its commands run in the folder of the page, which has the package.json; `cwd` is from the folder of the config.
+    const inner = pagesOf(built, folderOf(folder), [own(build, "beforeBuildCommand"), own(build, "beforeDevCommand")], folder, nearest(folderOf(folder), manifests) ?? folderOf(folder))
+    for (const page of inner.folders) pages.push({ folder: page, by: path })
+    if (inner.isDoubt || (!inner.isFound && built !== undefined)) lost.push({ folder, by: path, isDoubt: inner.isDoubt })
     claim(folder, ["gen"])
   }
 
@@ -163,6 +164,37 @@ export function detect(project) {
     return systems.length ? { systems, from: forge ?? file, at: () => (forge ? "makers" : "config.forge.makers") } : { systems: systemsOfDesktop }
   }
 
+  const shellFolders = [...new Set([...found.values()].map(({ folder }) => folder))]
+  const windows = windowApps(project, named((name) => name === "Cargo.toml"), shellFolders)
+  for (const { folder, file, systems, pages: embedded } of windows.apps) {
+    for (const [system, evidence] of systems) for (const { file: from, field } of evidence) add("webview-" + system, folder, from, field)
+    for (const { file: page, folder: at } of embedded) {
+      const inner = pagesOf(at, folder)
+      for (const one of inner.folders) pages.push({ folder: one, by: file })
+      if (page !== undefined && nameOf(page) !== "index.html" && has.has(page)) interfaces.push({ file: page, folder: at, by: file })
+      if (inner.isDoubt || (!inner.isFound && !has.has(page))) lost.push({ folder, by: file, isDoubt: inner.isDoubt })
+    }
+    if (!embedded.length) lost.push({ folder, by: file })
+  }
+  const teach = (folder, missing) => "; declare " + ["macos", "windows", "linux"].filter((system) => missing.includes(system)).map((system) => "webview-" + system).join(", ").replace(/, ([^,]*)$/, " or $1") + " in ux.destinations" + (folder === "." ? "" : ", with the path " + folder)
+  const inside = ", and web with applies: false if its page is only the inside of the app"
+  const ask = (folder, missing, text) => unclear.push({ folder, missing, text })
+  for (const { folder, file, name, known, missing, isLibrary, isByLibrary, isWindowOnly, isElsewhere } of windows.unclear) ask(folder, missing, file + ": " + (
+    isLibrary ? "a library that uses " + name + ", and the app that is made with it was not found" + teach(folder, missing) + ", when there is one"
+      : isByLibrary ? "a program that uses a library of the project with a window (" + name + "): whether it opens one, and on which systems, could not be told" + teach(folder, missing) + ", or with applies: false and the reason"
+      : isWindowOnly ? "an app with a window of its own (" + name + "), taken as a web view although wry is not in its dependencies; if it draws its window without one, declare windows, macos or linux in ux.destinations, and the webview- ones with applies: false"
+      : isElsewhere ? name + " is also used on " + missing.join(", ") + ", where wry is not: what the window is there could not be told" + teach(folder, missing) + ", or windows, macos or linux when it is not a web view"
+      : known?.length ? name + " is used on every system, and the project shows the app only on " + known.join(", ") + "; whether it is also for " + missing.join(", ") + " could not be told" + teach(folder, missing) + ", or with applies: false and the reason"
+      : "an app with a window of its own (" + name + "), and the systems it is for could not be told" + teach(folder, missing) + inside))
+  const saw = (file, name) => ask(folderOf(file), systemsOfDesktop, file + ": an app whose window is a web view (" + name + "), made with a tool that this check does not know; the systems it is for could not be told" + teach(folderOf(file), systemsOfDesktop) + inside)
+  for (const [folder, manifest] of manifests) for (const name of windowTools.node) if (field(manifest, name)) { saw(under(folder, "package.json"), name); break }
+  for (const path of named((name) => name === "neutralino.config.json")) saw(path, "Neutralinojs")
+  for (const path of named((name) => /\.(cs|fs|vb)proj$/.test(name))) {
+    const content = text(path) ?? ""
+    const name = windowTools.dotnet.find((one) => new RegExp("<PackageReference\\s[^>]{0,200}[\"']" + one.replace(/\./g, "\\.") + "(\\.[\\w.]+)?[\"']", "i").test(content))
+    if (name) saw(path, name)
+  }
+
   const capacitors = new Map()
   for (const path of named((name) => /^capacitor\.config\.(json|ts|js)$/.test(name))) capacitors.set(folderOf(path), path)
   for (const [folder, manifest] of manifests) if (!capacitors.has(folder) && own(manifest.dependencies, "@capacitor/core") !== undefined && ["android", "ios"].some((system) => field(manifest, "@capacitor/" + system))) capacitors.set(folder, undefined)
@@ -196,7 +228,7 @@ export function detect(project) {
   }
   // ---- pages ----
 
-  const isOwnApp = (folder) => manifests.has(folder) || ["js", "ts", "mjs", "mts", "cjs", "cts"].some((ext) => has.has(under(folder, "vite.config." + ext)))
+  const isOwnApp = (folder) => manifests.has(folder) || isOwnVite(folder)
   const appOf = (folder) => {
     for (let at = folder; at !== "."; at = folderOf(at)) if (isOwnApp(at)) return at
     return "."
@@ -228,6 +260,11 @@ export function detect(project) {
     if (shell) interfaces.push({ file, folder, by: shell.by })
     else if (name !== "@angular/core" || has.has(under(folder, "angular.json"))) add("web", folder, file, group + "." + name)
   }
+
+  // Each page that is listed as web may be the one: the question is about all of them.
+  const listed = [...found.values()].filter(({ id }) => id === "web").map(({ folder }) => folder)
+  const shown = new Set(interfaces.map(({ by }) => by))
+  for (const { folder, by, isDoubt } of lost) if (isDoubt || !shown.has(by)) unclear.push({ folder, pages: listed, by, isTied: isDoubt && shown.has(by) })
 
   // ---- commands, operations, libraries and services ----
 
@@ -273,7 +310,10 @@ export function detect(project) {
   for (const path of named((name) => name === "go.mod")) {
     const folder = folderOf(path)
     const content = (text(path) ?? "").replace(/\/\/[^\n]*/g, "")
-    for (const name of apiFrameworks.go) if (new RegExp("^[ \\t]*(?:require[ \\t]+)?" + name.replace(/[.]/g, "\\.") + "(?:/v\\d+)?\\s+v", "m").test(content)) serve(folder, path, "require " + name, name)
+    const requires = (name) => new RegExp("^[ \\t]*(?:require[ \\t]+)?" + name.replace(/[.]/g, "\\.") + "(?:/v\\d+)?\\s+v", "m").test(content)
+    const window = windowTools.go.find(requires)
+    if (window) saw(path, window)
+    for (const name of apiFrameworks.go) if (requires(name)) serve(folder, path, "require " + name, name)
     const mains = mainsOf.get(folder)
     for (const file of mains) {
       const source = text(file) ?? ""
@@ -288,7 +328,9 @@ export function detect(project) {
     const folder = folderOf(path)
     const content = text(path) ?? ""
     const isList = path.endsWith(".txt")
-    for (const name of apiFrameworks.python) if (new RegExp(isList ? "^[ \\t]*" + name + "[ \\t]*(?:[\\[=<>~!;#]|$)" : "[\"']" + name + "\\s*(?:[\\[=<>~!;][^\"']*)?[\"']|^" + name + "[ \\t]*=", "mi").test(content)) serve(folder, path, name, name)
+    const requires = (name) => new RegExp(isList ? "^[ \\t]*" + name + "[ \\t]*(?:[\\[=<>~!;#]|$)" : "[\"']" + name + "\\s*(?:[\\[=<>~!;][^\"']*)?[\"']|^" + name + "[ \\t]*=", "mi").test(content)
+    for (const name of apiFrameworks.python) if (requires(name)) serve(folder, path, name, name)
+    for (const name of windowTools.python) if (requires(name)) saw(path, name)
     if (isList) continue
     const tables = toml(content)
     const scripts = tables.find((t) => t.name === "project.scripts" || t.name === "tool.poetry.scripts")
@@ -317,6 +359,7 @@ export function detect(project) {
     if (plugin("application")) add("android", folderOf(path), path, "com.android.application")
     else if (plugin("library")) add("library", folderOf(path), path, "com.android.library")
   }
+  const webKit = (folder, file) => unclear.push({ folder, missing: ["macos"], text: file + ": it links WebKit, so its window may be a web view, which @e2e-dev/desktop does not support; if it is, declare webview-macos in ux.destinations, and macos with applies: false" })
   for (const path of named((name) => name === "project.pbxproj")) {
     const bundle = folderOf(path)
     if (!bundle.endsWith(".xcodeproj")) continue
@@ -330,6 +373,7 @@ export function detect(project) {
       if (/\biphoneos/.test(value)) { seen.add("ios"); add("ios", folder, path, key + ": iphoneos") }
       if (/\bmacosx/.test(value)) { seen.add("macos"); add("macos", folder, path, key + ": macosx") }
     }
+    if (seen.has("macos") && content.includes("WebKit.framework")) webKit(folder, path)
     if (!seen.size) warn(path + ": an Apple app, and the system it is for could not be told; declare ios or macos in ux.destinations")
   }
   for (const path of named((name) => name === "Package.swift")) {
@@ -337,6 +381,7 @@ export function detect(project) {
     const content = (text(path) ?? "").replace(/^[ \t]*\/\/[^\n]*/gm, "")
     if (/\.executable(Target)?\s*\(/.test(content)) add("cli", folderOf(path), path, "executableTarget")
     if (/\.library\s*\(/.test(content)) add("library", folderOf(path), path, "library")
+    if (/\.linkedFramework\(\s{0,20}"WebKit"/.test(content)) webKit(folderOf(path), path)
   }
 
   // The description of an API is evidence of the API beside it. Alone, it is an API whose code is somewhere else.
@@ -355,6 +400,7 @@ export function detect(project) {
 
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   return {
+    unclear,
     mayRender: mayRender.sort((a, b) => order(a.folder, b.folder)),
     destinations: [...found.values()].map(({ seen: _, ...place }) => place).sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder)),
     interfaces: interfaces.sort((a, b) => order(a.file, b.file)),

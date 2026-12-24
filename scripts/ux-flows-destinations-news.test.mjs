@@ -13,14 +13,14 @@ afterEach(cleanUp)
 const script = join(SKILL, "scripts/destinations.mjs")
 const registry = "https://registry.npmjs.org/-/"
 const docs = "https://e2e.com/docs/llms.txt"
-const tags = (name) => (name === "e2e-tauri" ? "https://api.github.com/repos/djalmajr/e2e-tauri/releases/latest" : `${registry}package/${name.replace("/", "%2f")}/dist-tags`)
+const tags = (name) => `${registry}package/${name.replace("/", "%2f")}/dist-tags`
 const known = Object.keys(facts.packages)
 
 /** Every address the command may ask, answered as on the day of the facts. */
 function sameAsFacts() {
   const answers = { [docs]: { text: known.filter((name) => name.startsWith("@e2e-dev/")).join("\n") } }
   for (const scope of ["e2e-dev", "anomaly"]) answers[`${registry}org/${scope}/package`] = { json: Object.fromEntries(known.filter((name) => name.startsWith(`@${scope}/`)).map((name) => [name, "write"])) }
-  for (const name of known) answers[tags(name)] = { json: name === "e2e-tauri" ? { tag_name: `v${facts.packages[name].version}` } : { latest: facts.packages[name].version, beta: "99.0.0-beta.1" } }
+  for (const name of known) answers[tags(name)] = { json: { latest: facts.packages[name].version, beta: "99.0.0-beta.1" } }
   return answers
 }
 
@@ -59,6 +59,18 @@ test("a newer version is said with the facts, the project and the pages to read"
   assert.equal(result.status, 0)
   assert.deepEqual(result.lines("NEWS"), [`NEWS    @e2e-dev/web: 9.1.0 is published; the facts are of ${versionRead("@e2e-dev/web")}; the project has 0.1.0 to 0.2.0; read again https://e2e.com/docs/web and https://e2e.com/docs/reference/web`])
   assert.doesNotMatch(result.text, nothingNew)
+})
+
+test("e2e-tauri is found on npm, and one installed from the address of a release has its version read", () => {
+  const url = "https://github.com/djalmajr/e2e-tauri/releases/download/v0.4.1/e2e-tauri-0.4.1.tgz"
+  const project = { "package.json": { devDependencies: { "e2e-tauri": url } }, "node_modules/e2e-tauri/package.json": { name: "e2e-tauri", version: "0.4.1" } }
+  const same = news(sameAsFacts(), project)
+  assert.ok(same.asked.some((one) => one.url === "https://registry.npmjs.org/-/package/e2e-tauri/dist-tags"))
+  assert.ok(same.asked.every((one) => !one.url.includes("github.com")))
+  assert.ok(same.lines("INFO").includes("INFO    e2e-tauri: 0.5.0 is published and known; the project has 0.4.1"), same.text)
+  const answers = sameAsFacts()
+  answers[tags("e2e-tauri")].json.latest = "0.6.0"
+  assert.match(news(answers, project).lines("NEWS")[0], /^NEWS    e2e-tauri: 0\.6\.0 is published; the facts are of 0\.5\.0; the project has 0\.4\.1; read again https:\/\/github\.com\/djalmajr\/e2e-tauri\/blob\/v0\.5\.0\/README\.md/)
 })
 
 test("a published version older than the facts is said, and is not nothing new", () => {

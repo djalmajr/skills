@@ -13,7 +13,7 @@ const line = (result, id) => {
   assert.equal(lines.length, 1, `${id}: ${result.text}`)
   return lines[0]
 }
-const versions = { e2e: "0.26.1", "e2e-tauri": "0.4.1" }
+const versions = { e2e: "0.26.1", "e2e-tauri": "0.5.0" }
 const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name, version: versions[name] }]))
 const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({ app: { command: "src-tauri/target/release/bundle/macos/A.app/Contents/MacOS/a" } }) }] }'
 const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
@@ -28,7 +28,7 @@ test("a Tauri app for phones with only a desktop target: the phones and Windows 
     assert.match(said, /\[https:\/\/e2e\.com\/docs\/mobile, @e2e-dev\/mobile \d+\.\d+\.\d+, read on \d{4}-\d\d-\d\d; /)
     assert.ok(said.endsWith(`]; found by src-tauri/gen/${folder}`), said)
   }
-  assert.match(line(result, "tauri-windows"), /^WARN .*: no tool of this skill drives it: e2e-tauri is untested on Windows.*; use instead WebdriverIO/)
+  assert.match(line(result, "tauri-windows"), /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL/)
   assert.match(line(result, "tauri-macos"), /^OK .*: has a target: e2e\.config\.ts opens app\.command: src-tauri\/target\/release\/bundle\/macos\/A\.app\/Contents\/MacOS\/a; e2e-tauri/)
   assert.match(line(result, "tauri-linux"), /^WARN .*: available, not configured/)
   assert.match(result.text, /^INFO +destinations: a target is only a configuration, not proof of a test: compare what it opens with the destination/m)
@@ -37,17 +37,35 @@ test("a Tauri app for phones with only a desktop target: the phones and Windows 
 
 test("an installed package without a target covers nothing", () => {
   const result = doctor(fixture({ ...tauri, ...installed("e2e", "@e2e-dev/mobile", "e2e-tauri") }))
-  for (const id of ["tauri-android", "tauri-ios", "tauri-macos", "tauri-linux"]) assert.match(line(result, id), /^WARN .*: available, not configured: .*; its packages are installed: add its target to the e2e config/)
+  for (const id of ["tauri-android", "tauri-ios", "tauri-macos", "tauri-linux", "tauri-windows"]) assert.match(line(result, id), /^WARN .*: available, not configured: .*; its packages are installed: add its target to the e2e config/)
   assert.doesNotMatch(result.text, /has a target/)
 })
 
 test("only what is missing is asked for, with the package manager of the project", () => {
   const result = doctor(fixture({ ...tauri, "pnpm-lock.yaml": "", ...installed("e2e") }))
   assert.match(line(result, "tauri-ios"), /in \. run pnpm add -D @e2e-dev\/mobile, then/)
-  assert.match(line(result, "tauri-macos"), /in \. run pnpm add -D https:\/\/github\.com\/\S+\/e2e-tauri-[\d.]+\.tgz, then .*; pin e2e to exactly 0\.26\.1/)
+  assert.match(line(result, "tauri-macos"), /in \. run pnpm add -D e2e-tauri, then .*; pin e2e to exactly 0\.26\.1/)
 })
 
-const web = /@e2e-dev\/web|@playwright\/test|tear-browser|chromium/i
+test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was not tried", () => {
+  const app = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: ["nsis"] } } }
+  const said = line(doctor(fixture(app)), "tauri-windows")
+  assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
+  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; not tried by its author: an app on Windows ARM, and Ctrl-C or closing the terminal in the middle of a run/)
+  assert.match(said, /blob\/v0\.5\.0\/README\.md, .*releases\/tag\/v0\.5\.0, e2e-tauri 0\.5\.0, read on 2026-12-24/)
+  assert.doesNotMatch(said, /no tool|untested|\.tgz/)
+  const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
+  assert.match(line(doctor(fixture({ ...app, ...target })), "tauri-windows"), /^OK .*: has a target: .*a\.exe; e2e-tauri, from Windows/)
+  // The versions before 0.5.0 do not open the app there, and are enough for the other systems.
+  const old = { "node_modules/e2e/package.json": { name: "e2e", version: "0.26.1" }, "node_modules/e2e-tauri/package.json": { name: "e2e-tauri", version: "0.4.1" } }
+  assert.match(line(doctor(fixture({ ...app, ...old })), "tauri-windows"), /in \. run npm install --save-dev e2e-tauri@0\.5\.0, then/)
+  const both = doctor(fixture({ ...app, ...old, ...target })).about("destination tauri-windows ")
+  assert.equal(both.length, 2)
+  assert.match(both[0], /^WARN .*: the installed e2e-tauri is older than 0\.5\.0, the first version that works there: in \. run npm install --save-dev e2e-tauri@0\.5\.0$/)
+  assert.match(line(doctor(fixture({ ...app, ...old, "src-tauri/tauri.conf.json": { bundle: { targets: ["deb"] } } })), "tauri-linux"), /its packages are installed/)
+})
+
+const web = /@e2e-dev\/web|@playwright\/test|tear-browser|chromium/i // without an interface: Tear also runs the page of an app
 test("a project without a page gets no suggestion of a web package", () => {
   const projects = {
     api: { "openapi.json": {} },
@@ -55,14 +73,14 @@ test("a project without a page gets no suggestion of a web package", () => {
     library: { "package.json": { exports: "./a.mjs" } },
     service: { "Procfile": "" },
     phone: { "app/build.gradle": "com.android.application" },
-    tauri,
+    tauri: { "src-tauri/tauri.conf.json": {} },
   }
   for (const [what, files] of Object.entries(projects)) {
     const result = doctor(fixture(files))
     assert.equal(result.status, 0, what)
     assert.doesNotMatch(result.text, web, what)
     assert.match(result.about("regression: playwright")[0], /^INFO .*playwright drives pages, and no page was found/, what)
-    assert.match(result.about("races: tear")[0], /^WARN .*npm install --save-dev @anomaly\/tear$/, what)
+    assert.match(result.about("races: @anomaly/tear ")[0], /^WARN .*npm install --save-dev @anomaly\/tear$/, what)
   }
   assert.match(doctor(fixture(projects.command)).about("exploration")[0], /^INFO .*needs a screen, and none was found; explore in the session's terminal/)
   assert.match(doctor(fixture(projects.phone)).about("exploration")[0], /^WARN .*npm install --save-dev e2e ai @ai-sdk\/openai-compatible$/)
@@ -75,7 +93,7 @@ test("a project without a page gets no suggestion of a web package", () => {
 test("a tool that is required stays an error without a page", () => {
   const result = doctor(fixture({ "openapi.json": {}, ...settings({ regression: { requirement: "required" }, exploration: { requirement: "required" } }) }))
   assert.equal(result.status, 1)
-  for (const mode of ["regression: playwright", "exploration: e2e"]) assert.match(result.about(mode)[0], /^ERROR .*is missing \(required\)/)
+  for (const mode of ["regression: @playwright/test", "exploration: e2e"]) assert.match(result.about(mode)[0], /^ERROR .*is missing \(required\)/)
 })
 
 test("without a mode that uses e2e, nothing is suggested to install for it", () => {
@@ -157,10 +175,21 @@ test("the install step is for the package of the destination, with its manager",
 
 test("the general lines install in the same folder as the line of the only page", () => {
   const split = doctor(fixture({ "frontend/package.json": { private: true }, "frontend/pnpm-lock.yaml": "", "frontend/index.html": "" }))
-  for (const mode of ["exploration", "regression: playwright"]) assert.match(split.about(mode)[0], /in frontend run pnpm add -D /, mode)
+  for (const mode of ["exploration", "regression: @playwright/test"]) assert.match(split.about(mode)[0], /in frontend run pnpm add -D /, mode)
   const two = doctor(fixture({ "package.json": { private: true }, "a/package.json": {}, "a/index.html": "", "b/package.json": {}, "b/index.html": "" }))
-  assert.match(two.about("regression: playwright")[0], /npm install --save-dev @playwright\/test/)
-  assert.doesNotMatch(two.about("regression: playwright")[0], /in [ab] run/)
+  assert.match(two.about("regression: @playwright/test")[0], /npm install --save-dev @playwright\/test/)
+  assert.doesNotMatch(two.about("regression: @playwright/test")[0], /in [ab] run/)
+})
+
+test("without a package.json in the root, Tear goes in the only package with a page", () => {
+  const tear = (files) => doctor(fixture(files)).about("races: @anomaly/tear").map((text) => text.match(/ in (\S+) run (npm install --save-dev|pnpm add -D) @anomaly\/(tear(?:-browser)?)(?![\w-])/)?.slice(1))
+  const front = { "frontend/package.json": { private: true }, "frontend/pnpm-lock.yaml": "", "frontend/index.html": "" }
+  assert.deepEqual(tear(front), [["frontend", "pnpm add -D", "tear"], ["frontend", "pnpm add -D", "tear-browser"]])
+  // The page of an app counts too.
+  assert.deepEqual(tear({ ...front, "src-tauri/tauri.conf.json": { build: { frontendDist: "../frontend/dist" } } })[0], ["frontend", "pnpm add -D", "tear"])
+  // With a package in the root, or two with a page, it is the root.
+  assert.deepEqual(tear({ ...front, "package.json": { private: true } })[0], [".", "npm install --save-dev", "tear"])
+  assert.deepEqual(tear({ ...front, "other/package.json": {}, "other/index.html": "" })[0], [".", "npm install --save-dev", "tear"])
 })
 
 test("the exact version is asked for when another one is installed", () => {
@@ -173,7 +202,7 @@ test("a server that may send pages keeps the web suggestions, and says how to an
   const result = doctor(fixture(django))
   assert.equal(result.status, 0)
   assert.match(result.text, /^WARN +destinations: could not tell if there are pages in \.: django can send them \(app\/templates\/home\.html\); declare web in ux\.destinations with its path, or with applies: false and the reason$/m)
-  assert.match(result.about("regression: playwright")[0], /^WARN .*@playwright\/test/)
+  assert.match(result.about("regression: @playwright/test")[0], /^WARN .*@playwright\/test/)
   assert.match(result.about("exploration")[0], /^WARN .*@e2e-dev\/web/)
   const none = doctor(fixture({ ...django, ...settings({ destinations: [{ destination: "web", applies: false, reason: "only JSON" }] }) }))
   assert.doesNotMatch(none.text, web)

@@ -154,7 +154,7 @@ test("a declared Playwright config does not satisfy a required missing runner", 
   })
   const result = run(root, "/usr/bin:/bin")
   assert.equal(result.status, 1)
-  assert.match(output(result), /ERROR\s+regression: playwright is missing \(required\)/)
+  assert.match(output(result), /ERROR\s+regression: @playwright\/test is missing \(required\)/)
   assert.match(output(result), /configuration exists under e2e/)
 })
 
@@ -287,30 +287,26 @@ test("suggests tear for order and timing regressions when it is missing", () => 
   const root = fixture({ "e2e/flows/login.md": loginFlow })
   const result = run(root, "/usr/bin:/bin")
   assert.equal(result.status, 0)
-  assert.match(output(result), /WARN\s+races: tear is missing \(optional\);.*@anomaly\/tear @anomaly\/tear-browser/)
+  assert.match(output(result), /WARN\s+races: @anomaly\/tear is missing \(optional\); in \. run npm install --save-dev @anomaly\/tear\n/)
   assert.match(output(result), /chromium-headless-shell/)
 })
 
-test("reports tear as available only when both packages are installed", () => {
-  const half = fixture({
-    "e2e/flows/login.md": loginFlow,
-    "node_modules/@anomaly/tear/package.json": "{}",
-  })
-  assert.match(output(run(half, "/usr/bin:/bin")), /WARN\s+races: tear is missing/)
-  const root = fixture({
-    "e2e/flows/login.md": loginFlow,
-    "node_modules/@anomaly/tear/package.json": "{}",
-    "node_modules/@anomaly/tear-browser/package.json": "{}",
-  })
-  const result = run(root, "/usr/bin:/bin")
-  assert.equal(result.status, 0)
-  assert.match(output(result), /OK\s+races: tear is available/)
+test("reports tear as available with its own package, and tear-browser on a line of its own", () => {
+  const tear = { "e2e/flows/login.md": loginFlow, "node_modules/@anomaly/tear/package.json": "{}" }
+  const half = run(fixture(tear), "/usr/bin:/bin")
+  assert.equal(half.status, 0)
+  assert.match(output(half), /OK\s+races: tear is available/)
+  assert.match(output(half), /INFO\s+races: @anomaly\/tear-browser is not installed; it is optional, .*npm install --save-dev @anomaly\/tear-browser;/)
+  assert.doesNotMatch(output(half), /tear is missing/)
+  const both = run(fixture({ ...tear, "node_modules/@anomaly/tear-browser/package.json": "{}" }), "/usr/bin:/bin")
+  assert.match(output(both), /OK\s+races: @anomaly\/tear-browser is available/)
+  assert.doesNotMatch(output(both), /tear-browser is not installed/)
 })
 
 test("fails when tear is required and missing, and skips it when disabled", () => {
   const required = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "required" } } }) })
   assert.equal(run(required, "/usr/bin:/bin").status, 1)
-  assert.match(output(run(required, "/usr/bin:/bin")), /ERROR\s+races: tear is missing \(required\)/)
+  assert.match(output(run(required, "/usr/bin:/bin")), /ERROR\s+races: @anomaly\/tear is missing \(required\)/)
   const disabled = fixture({ "skills.config.json": JSON.stringify({ version: 1, ux: { races: { requirement: "disabled" } } }) })
   assert.match(output(run(disabled, "/usr/bin:/bin")), /SKIP\s+races: disabled by configuration/)
 })
