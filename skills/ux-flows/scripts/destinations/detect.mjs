@@ -104,7 +104,7 @@ export function detect(project) {
     // Its commands run in the folder of the page, which has the package.json; `cwd` is from the folder of the config.
     const inner = pagesOf(built, folderOf(folder), [own(build, "beforeBuildCommand"), own(build, "beforeDevCommand")], folder, nearest(folderOf(folder), manifests) ?? folderOf(folder))
     for (const page of inner.folders) pages.push({ folder: page, by: path })
-    if (!inner.isFound && built !== undefined) lost.push({ folder, by: path })
+    if (inner.isDoubt || (!inner.isFound && built !== undefined)) lost.push({ folder, by: path, isDoubt: inner.isDoubt })
     claim(folder, ["gen"])
   }
 
@@ -166,25 +166,27 @@ export function detect(project) {
 
   const shellFolders = [...new Set([...found.values()].map(({ folder }) => folder))]
   const windows = windowApps(project, named((name) => name === "Cargo.toml"), shellFolders)
-  const appCrates = new Set(windows.apps.map(({ folder }) => folder))
   for (const { folder, file, systems, pages: embedded } of windows.apps) {
     for (const [system, evidence] of systems) for (const { file: from, field } of evidence) add("webview-" + system, folder, from, field)
     for (const { file: page, folder: at } of embedded) {
       const inner = pagesOf(at, folder)
       for (const one of inner.folders) pages.push({ folder: one, by: file })
       if (page !== undefined && nameOf(page) !== "index.html" && has.has(page)) interfaces.push({ file: page, folder: at, by: file })
-      if (!inner.isFound && !has.has(page)) lost.push({ folder, by: file })
+      if (inner.isDoubt || (!inner.isFound && !has.has(page))) lost.push({ folder, by: file, isDoubt: inner.isDoubt })
     }
     if (!embedded.length) lost.push({ folder, by: file })
   }
-  const teach = "; declare webview-macos, webview-windows or webview-linux in ux.destinations"
+  const teach = (folder, missing) => "; declare " + ["macos", "windows", "linux"].filter((system) => missing.includes(system)).map((system) => "webview-" + system).join(", ").replace(/, ([^,]*)$/, " or $1") + " in ux.destinations" + (folder === "." ? "" : ", with the path " + folder)
   const inside = ", and web with applies: false if its page is only the inside of the app"
-  for (const { folder, file, name, isLibrary, isWindowOnly, more } of windows.unclear) unclear.push({ folder, text: file + ": " + (
-    isLibrary ? "a library that uses " + name + ", and the app that is made with it was not found" + teach + ", when there is one"
+  const ask = (folder, missing, text) => unclear.push({ folder, missing, text })
+  for (const { folder, file, name, known, missing, isLibrary, isByLibrary, isWindowOnly, isElsewhere } of windows.unclear) ask(folder, missing, file + ": " + (
+    isLibrary ? "a library that uses " + name + ", and the app that is made with it was not found" + teach(folder, missing) + ", when there is one"
+      : isByLibrary ? "a program that uses a library of the project with a window (" + name + "): whether it opens one, and on which systems, could not be told" + teach(folder, missing) + ", or with applies: false and the reason"
       : isWindowOnly ? "an app with a window of its own (" + name + "), taken as a web view although wry is not in its dependencies; if it draws its window without one, declare windows, macos or linux in ux.destinations, and the webview- ones with applies: false"
-      : more ? name + " is also used on " + more.join(", ") + ", where wry is not: what the window is there could not be told" + teach + ", or windows, macos or linux when it is not a web view"
-      : "an app with a window of its own (" + name + "), and the systems it is for could not be told" + teach + inside) })
-  const saw = (file, name) => unclear.push({ folder: folderOf(file), text: file + ": an app whose window is a web view (" + name + "), made with a tool that this check does not know; the systems it is for could not be told" + teach + inside })
+      : isElsewhere ? name + " is also used on " + missing.join(", ") + ", where wry is not: what the window is there could not be told" + teach(folder, missing) + ", or windows, macos or linux when it is not a web view"
+      : known?.length ? name + " is used on every system, and the project shows the app only on " + known.join(", ") + "; whether it is also for " + missing.join(", ") + " could not be told" + teach(folder, missing) + ", or with applies: false and the reason"
+      : "an app with a window of its own (" + name + "), and the systems it is for could not be told" + teach(folder, missing) + inside))
+  const saw = (file, name) => ask(folderOf(file), systemsOfDesktop, file + ": an app whose window is a web view (" + name + "), made with a tool that this check does not know; the systems it is for could not be told" + teach(folderOf(file), systemsOfDesktop) + inside)
   for (const [folder, manifest] of manifests) for (const name of windowTools.node) if (field(manifest, name)) { saw(under(folder, "package.json"), name); break }
   for (const path of named((name) => name === "neutralino.config.json")) saw(path, "Neutralinojs")
   for (const path of named((name) => /\.(cs|fs|vb)proj$/.test(name))) {
@@ -259,7 +261,10 @@ export function detect(project) {
     else if (name !== "@angular/core" || has.has(under(folder, "angular.json"))) add("web", folder, file, group + "." + name)
   }
 
-  if ([...found.values()].some(({ id }) => id === "web")) for (const { folder, by } of lost) if (!interfaces.some((other) => other.by === by)) unclear.push({ folder, isPage: true, text: by + ": which page this app shows could not be told; if one that is listed as web is only the inside of the app, declare web in ux.destinations with its path, applies: false and the reason" })
+  // Each page that is listed as web may be the one: the question is about all of them.
+  const listed = [...found.values()].filter(({ id }) => id === "web").map(({ folder }) => folder)
+  const shown = new Set(interfaces.map(({ by }) => by))
+  for (const { folder, by, isDoubt } of lost) if (isDoubt || !shown.has(by)) unclear.push({ folder, pages: listed, by, isTied: isDoubt && shown.has(by) })
 
   // ---- commands, operations, libraries and services ----
 
@@ -285,22 +290,18 @@ export function detect(project) {
     const dependency = (name) => tables.some((t) => /^(target\..*\.)?dependencies$/.test(t.name) ? t.keys.has(name) || [...t.keys.keys()].some((key) => key.startsWith(name + ".")) : new RegExp("^(target\\..*\\.)?dependencies\\." + name + "$").test(t.name))
     if (!table("package")) continue // only a workspace
     const isTauri = dependency("tauri")
-    const isWindow = appCrates.has(folder)
     const api = apiFrameworks.cargo.filter(dependency)
     const hasMain = has.has(under(folder, "src/main.rs"))
     for (const name of api) if (!isTauri) serve(folder, path, "dependencies." + name, name)
     const bins = tables.filter((t) => t.name === "bin").map((t) => ({ name: t.keys.get("name")?.match(/["']([^"']+)["']/)?.[1] ?? "?", path: t.keys.get("path")?.match(/["']([^"']+)["']/)?.[1] }))
     const others = bins.filter((bin) => bin.path !== "src/main.rs" && (bin.path !== undefined || bins.length > 1 || !hasMain))
     const parser = argumentParsers.find(dependency)
-    // The program of the app is not a command. The ones beside src/main.rs are.
-    const isShell = isTauri || isWindow
-    const isBeside = isWindow && hasMain
-    if (isShell || api.length) {
-      if (parser || isBeside) for (const bin of others) add("cli", folder, path, "bin: " + bin.name)
+    if (isTauri || api.length) {
+      if (parser) for (const bin of others) add("cli", folder, path, "bin: " + bin.name)
     } else if (bins.length) for (const bin of bins) add("cli", folder, path, "bin: " + bin.name)
     else if (hasMain) add("cli", folder, under(folder, "src/main.rs"))
-    if (parser || isBeside || !(isShell || api.length)) for (const file of programs.get(under(folder, "src/bin")) ?? []) add("cli", folder, file)
-    if (!isShell && table("package").get("publish") !== "false" && (table("lib") || has.has(under(folder, "src/lib.rs")))) add("library", folder, table("lib") ? path : under(folder, "src/lib.rs"), table("lib") ? "lib" : undefined)
+    if (parser || !(isTauri || api.length)) for (const file of programs.get(under(folder, "src/bin")) ?? []) add("cli", folder, file)
+    if (!isTauri && table("package").get("publish") !== "false" && (table("lib") || has.has(under(folder, "src/lib.rs")))) add("library", folder, table("lib") ? path : under(folder, "src/lib.rs"), table("lib") ? "lib" : undefined)
   }
 
   const modules = new Set(named((name) => name === "go.mod").map(folderOf))
@@ -358,7 +359,7 @@ export function detect(project) {
     if (plugin("application")) add("android", folderOf(path), path, "com.android.application")
     else if (plugin("library")) add("library", folderOf(path), path, "com.android.library")
   }
-  const webKit = (folder, file) => unclear.push({ folder, text: file + ": it links WebKit, so its window may be a web view, which @e2e-dev/desktop does not support; if it is, declare webview-macos in ux.destinations, and macos with applies: false" })
+  const webKit = (folder, file) => unclear.push({ folder, missing: ["macos"], text: file + ": it links WebKit, so its window may be a web view, which @e2e-dev/desktop does not support; if it is, declare webview-macos in ux.destinations, and macos with applies: false" })
   for (const path of named((name) => name === "project.pbxproj")) {
     const bundle = folderOf(path)
     if (!bundle.endsWith(".xcodeproj")) continue

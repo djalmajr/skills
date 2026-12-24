@@ -154,9 +154,18 @@ export function inspect(top, declared = [], limits) {
     if (!item.applies) for (const place of same) place.reason = item.reason
     if (!same.length) destinations.push({ id: item.id, folder: item.folder ?? ".", evidence: [{ file: "skills.config.json", field: item.field }], isAssumed: false, isDeclared: true, ...(item.applies ? {} : { reason: item.reason }) })
   }
-  // What the project declared about an app answers the question about it.
-  const isAnswered = ({ folder, isPage }) => declared.some((item) => (isPage ? item.id === "web" : /^webview-/.test(item.id) || (/^(macos|windows|linux)$/.test(item.id))) && (item.folder === undefined || isPage || isInside(item.folder, folder) || isInside(folder, item.folder)))
-  for (const one of unclear) if (!isAnswered(one)) project.warn(one.text)
+  // A declaration answers for its own folder, or for all when it has none: never for another one.
+  const said = (folder, ...ids) => declared.filter((item) => ids.includes(item.id) && (item.folder === undefined || item.folder === folder))
+  for (const { folder, text, missing, pages, by, isTied } of unclear) {
+    if (pages) {
+      const open = pages.filter((page) => !said(page, "web").length)
+      if (open.length) project.warn(by + ": which page this app shows could not be told" + (isTied ? ", because more than one could be" : "") + "; if one of these, listed as web, is only the inside of the app, declare web in ux.destinations with its path, applies: false and the reason, and declare the others as web: " + open.slice(0, 5).join(", ") + (open.length > 5 ? " and " + (open.length - 5) + " more" : ""))
+      continue
+    }
+    // To declare one of the systems in question says which ones the app is for; what does not apply is said one by one.
+    const answers = missing.map((system) => said(folder, "webview-" + system, system))
+    if (!answers.some((list) => list.some(({ applies }) => applies)) && !answers.every((list) => list.length)) project.warn(text)
+  }
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   destinations.sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder))
   const configs = readConfigs(project)

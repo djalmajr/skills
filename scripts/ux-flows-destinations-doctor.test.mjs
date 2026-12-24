@@ -51,7 +51,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const app = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: ["nsis"] } } }
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
-  assert.match(said, /the app is ended at once, without a chance to save; not tried by its author: an app on Windows ARM, and Ctrl-C or closing the terminal in the middle of a run/)
+  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; not tried by its author: an app on Windows ARM, and Ctrl-C or closing the terminal in the middle of a run/)
   assert.match(said, /blob\/v0\.5\.0\/README\.md, .*releases\/tag\/v0\.5\.0, e2e-tauri 0\.5\.0, read on 2026-12-24/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
@@ -179,6 +179,17 @@ test("the general lines install in the same folder as the line of the only page"
   const two = doctor(fixture({ "package.json": { private: true }, "a/package.json": {}, "a/index.html": "", "b/package.json": {}, "b/index.html": "" }))
   assert.match(two.about("regression: @playwright/test")[0], /npm install --save-dev @playwright\/test/)
   assert.doesNotMatch(two.about("regression: @playwright/test")[0], /in [ab] run/)
+})
+
+test("without a package.json in the root, Tear goes in the only package with a page", () => {
+  const tear = (files) => doctor(fixture(files)).about("races: @anomaly/tear").map((text) => text.match(/ in (\S+) run (npm install --save-dev|pnpm add -D) @anomaly\/(tear(?:-browser)?)(?![\w-])/)?.slice(1))
+  const front = { "frontend/package.json": { private: true }, "frontend/pnpm-lock.yaml": "", "frontend/index.html": "" }
+  assert.deepEqual(tear(front), [["frontend", "pnpm add -D", "tear"], ["frontend", "pnpm add -D", "tear-browser"]])
+  // The page of an app counts too.
+  assert.deepEqual(tear({ ...front, "src-tauri/tauri.conf.json": { build: { frontendDist: "../frontend/dist" } } })[0], ["frontend", "pnpm add -D", "tear"])
+  // With a package in the root, or two with a page, it is the root.
+  assert.deepEqual(tear({ ...front, "package.json": { private: true } })[0], [".", "npm install --save-dev", "tear"])
+  assert.deepEqual(tear({ ...front, "other/package.json": {}, "other/index.html": "" })[0], [".", "npm install --save-dev", "tear"])
 })
 
 test("the exact version is asked for when another one is installed", () => {
