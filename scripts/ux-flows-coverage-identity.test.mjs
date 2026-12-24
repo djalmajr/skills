@@ -79,6 +79,12 @@ test("branches of two functions on one line never add up above the truth", () =>
   assert.deepEqual(branchSum(piece([[1, "outer"]], ["3,0,0,1", "3,0,1,0"]), piece([[1, "outer"], [2, "inner"]], ["3,0,0,0", "3,0,1,1"])), { hit: 1, total: 2 })
 })
 
+test("branches below two functions of one line never add up above the truth", () => {
+  // Each binary has one of the two functions that start on line 2: the truth is 2 of 4.
+  assert.deepEqual(branchSum(piece([[2, "one"]], ["3,0,0,1", "3,0,1,0"]), piece([[2, "two"]], ["3,0,0,0", "3,0,1,1"])), { hit: 1, total: 2 })
+  assert.deepEqual(branchSum(piece([[2, "one"]], ["3,0,0,1", "3,0,1,0"]), piece([[2, "one"]], ["3,0,0,0", "3,0,1,1"])), { hit: 2, total: 2 })
+})
+
 test("branches of one function add up, on its line, below it, and outside every function", () => {
   assert.deepEqual(branchSum(piece([[2, "one"]], ["2,0,0,1", "2,0,1,0"]), piece([[2, "one"]], ["2,0,0,0", "2,0,1,1"])), { hit: 2, total: 2 })
   // Another function elsewhere in the file does not matter.

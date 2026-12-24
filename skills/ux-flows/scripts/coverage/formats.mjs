@@ -265,8 +265,8 @@ function parseLcov(text, { locate }) {
 /**
  * The number of an LCOV branch only counts the branches of its line, and a
  * piece may lack a function another piece has there. So a branch is also named
- * by the functions of its line, or else by where the function before it
- * starts. Without that, null: nobody knows whose branch it is.
+ * by the functions of its line, or else by the ones that start last before it,
+ * and where. Without that, null: nobody knows whose branch it is.
  */
 function branchOwner(functions) {
   const known = new Map()
@@ -275,7 +275,7 @@ function branchOwner(functions) {
     if (here.length > 0) return here.includes(undefined) ? null : JSON.stringify(here.sort())
     if (functions.length === 0) return null
     const start = functions.reduce((last, fn) => (fn.line < line ? Math.max(last, fn.line) : last), 0)
-    return `${start} ${functions.filter((fn) => fn.line === start).length}`
+    return `${start} ${JSON.stringify(functions.filter((fn) => fn.line === start).map((fn) => identityOf(fn.name) ?? "").sort())}`
   }
   return (line) => {
     if (!known.has(line)) known.set(line, find(line))

@@ -68,7 +68,7 @@ export function withTurn(file, work, refuse) {
 }
 
 /** Removes the file of a writer that is gone, and only that one: another process may have been faster. */
-function takeAway(file, text) {
+export function takeAway(file, text) {
   const aside = `${file}.${process.pid}`
   try {
     renameSync(file, aside)

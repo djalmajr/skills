@@ -2,11 +2,12 @@
 // that are never counted as files of the project.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { existsSync, readdirSync, rmSync, utimesSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs"
 import { hostname } from "node:os"
 import { join } from "node:path"
 import { afterEach, test } from "node:test"
 import { cleanUp, collect, coverage, git, project, readJson, report, start, write } from "./ux-flows-coverage-fixture.test.mjs"
+import { takeAway } from "../skills/ux-flows/scripts/coverage/turn.mjs"
 
 afterEach(cleanUp)
 
@@ -89,6 +90,15 @@ test("a live process keeps its turn, however old it is", async () => {
   assert.equal(await writesSoon(root), false)
   assert.equal(existsSync(join(root, "coverage-records")), false)
   assert.equal(existsSync(join(root, LOCK)), true)
+})
+
+test("only the file of the process that is gone is removed", () => {
+  const root = project({ "a.lock": "of a live process" })
+  const file = join(root, "a.lock")
+  takeAway(file, "of the one that died")
+  assert.equal(readFileSync(file, "utf8"), "of a live process")
+  takeAway(file, "of a live process")
+  assert.deepEqual(readdirSync(root).filter((name) => name.startsWith("a.lock")), [])
 })
 
 test("a process number that another program has now does not keep the turn", async () => {
