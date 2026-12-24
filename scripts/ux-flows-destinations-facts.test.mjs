@@ -1,0 +1,142 @@
+// The facts about the tools, and the kinds of test that each destination gets from them.
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { afterEach, test } from "node:test"
+import { compareVersions, facts, kindTables, problemsOf } from "../skills/ux-flows/scripts/destinations/facts.mjs"
+import { cleanUp, fixture, SKILL } from "./ux-flows-doctor-fixture.test.mjs"
+
+afterEach(cleanUp)
+
+const script = join(SKILL, "scripts/destinations.mjs")
+function look(files) {
+  const result = spawnSync(process.execPath, [script, fixture(files)], { encoding: "utf8", timeout: 60_000 })
+  assert.equal(result.status, 0, result.stderr)
+  return JSON.parse(result.stdout)
+}
+const kindsOf = (files, id) => look(files).destinations.find((place) => place.id === id).kinds
+const names = (kinds) => kinds.map(({ id }) => id)
+
+test("the facts are complete, and one without a source, a day or a version is refused", () => {
+  assert.deepEqual(problemsOf(facts), [])
+  const changed = (change) => { const copy = structuredClone(facts); change(copy); return problemsOf(copy) }
+  const row = (group, id) => (copy) => copy[group].find((other) => (other.id ?? other.name ?? other.language) === id)
+  for (const [change, expected] of [
+    [(copy) => delete row("kinds", "visual")(copy).sources, "kinds visual has no source for proves"],
+    [(copy) => { row("kinds", "visual")(copy).sources.limits = "a page that is not listed" }, "kinds visual has no source for limits"],
+    [(copy) => { row("kinds", "visual")(copy).sources.limits = [] }, "kinds visual has no source for limits"],
+    [(copy) => delete row("drivers", "e2e-web")(copy).sources.from, "drivers e2e-web has no source for from"],
+    [(copy) => delete row("tear", "kotlin")(copy).sources.races, "tear kotlin has no source for races"],
+    [(copy) => delete row("notStated", "Load")(copy).sources.why, "notStated Load has no source for why"],
+    [(copy) => delete copy.withoutDriver[0].sources.instead, "withoutDriver 0 has no source for instead"],
+    [(copy) => delete copy.sources["e2e-web"].read, "source e2e-web has no day"],
+    [(copy) => delete copy.sources["e2e-web"].version, "source e2e-web has no version of a package"],
+    [(copy) => delete copy.sources["e2e-web"].package, "source e2e-web has no version of a package"],
+    [(copy) => { copy.sources["e2e-web"].url = "docs/web" }, "source e2e-web has no page"],
+    [(copy) => { row("kinds", "visual")(copy).drivers.push("e2e-watch") }, "kinds visual names no known driver: e2e-watch"],
+    [(copy) => { row("kinds", "tear-app")(copy).destinations = [] }, "kinds tear-app fits nowhere"],
+  ]) assert.ok(changed(change).includes(expected), `${expected}\n${changed(change)}`)
+})
+
+test("each destination has an answer, and what is not stated is written so", () => {
+  for (const id of Object.keys(facts.destinations)) {
+    const drivers = facts.drivers.filter((row) => row.destinations.includes(id)).length
+    const without = facts.withoutDriver.filter((row) => row.destinations.includes(id)).length
+    assert.ok(drivers ? !without : without === 1, id)
+  }
+  for (const row of facts.drivers) if (!row.stated) assert.match(row.reach, /not stated by the docs; try one screen first$/)
+  assert.deepEqual(look({}).destinations, [])
+})
+
+test("a fact that comes from another page has that page", () => {
+  const [web] = look({ "index.html": "" }).destinations[0].tools
+  assert.deepEqual(web.sources.map(({ url, facts: which }) => [url, which]), [["https://e2e.com/docs/web", ["reach", "install"]], ["https://e2e.com/docs/quickstart", ["from"]], ["https://e2e.com/docs/visual-testing", ["screenshots"]]])
+  for (const source of web.sources) { assert.match(source.version, /^\d+\.\d+/); assert.match(source.read, /^\d{4}-\d\d-\d\d$/) }
+})
+
+test("an Android app gets what Tear offers in Kotlin", () => {
+  const seen = look({ "app/build.gradle.kts": 'plugins { id("com.android.application") }' })
+  assert.deepEqual(seen.languages, ["kotlin"])
+  assert.deepEqual(seen.tear.map(({ language }) => language), ["kotlin", "any"])
+  assert.match(seen.tear[0].races, /tear-host-android/)
+  assert.equal(seen.tear[0].properties, "not stated")
+  const kinds = names(seen.destinations[0].kinds)
+  assert.ok(kinds.includes("tear-app"))
+  assert.ok(!kinds.includes("tear-properties")) // Tear has no property tests in Kotlin
+})
+
+// ---- the kinds of each destination ----
+
+const ofPage = ["network-answered", "network-observed", "sessions", "widths", "browser-offline", "accessibility", "tear-component", "tear-page-server"]
+const ofPhone = ["device-offline", "device-permissions", "device-fold"]
+const js = { "package.json": { private: true } }
+
+test("a kind that needs a page is not offered for an API", () => {
+  const api = names(kindsOf({ ...js, "openapi.json": {} }, "api"))
+  assert.deepEqual(api, ["api-contract", "api-refusal", "tear-properties", "tear-model", "tear-processes", "tear-service", "tear-database", "tear-queue", "tear-host"])
+  const page = names(kindsOf({ ...js, "index.html": "" }, "web")) // the control
+  for (const kind of [...ofPage.filter((id) => id !== "tear-page-server"), "locators", "visual", "exploration"]) { assert.ok(page.includes(kind), kind); assert.ok(!api.includes(kind), kind) }
+  for (const kind of ["api-contract", "api-refusal"]) assert.ok(!page.includes(kind), kind)
+})
+
+test("a test of the page with its server is offered only when the project has both", () => {
+  const both = { ...js, "site/index.html": "", "server/openapi.json": {} }
+  for (const id of ["web", "api"]) assert.ok(names(kindsOf(both, id)).includes("tear-page-server"), id)
+  const off = { ...both, "skills.config.json": { ux: { destinations: [{ destination: "web", applies: false, reason: "a sample" }] } } }
+  assert.ok(!names(kindsOf(off, "api")).includes("tear-page-server"))
+})
+
+test("a kind for phones is not offered for a desktop app", () => {
+  const app = { ...js, "tauri.conf.json": {}, "gen/android/a": "", "gen/apple/a": "" }
+  const electron = { "package.json": { private: true, devDependencies: { electron: "39" } } }
+  for (const [files, id] of [[app, "tauri-macos"], [app, "tauri-linux"], [app, "tauri-windows"], [electron, "electron-macos"], [electron, "electron-windows"]]) for (const kind of ofPhone) assert.ok(!names(kindsOf(files, id)).includes(kind), `${id} ${kind}`)
+  assert.deepEqual(names(kindsOf(app, "tauri-android")).filter((kind) => ofPhone.includes(kind)), ofPhone)
+  assert.deepEqual(names(kindsOf(app, "tauri-ios")).filter((kind) => ofPhone.includes(kind)), ["device-permissions", "device-fold"]) // iOS cannot go offline
+})
+
+test("the visual comparison is offered only where the driver has screenshots", () => {
+  const app = { ...js, "index.html": "", "tauri.conf.json": {}, "gen/android/a": "", "site/index.html": "", "openapi.json": {} }
+  const offered = look(app).destinations.filter(({ kinds }) => names(kinds).includes("visual")).map(({ id }) => id)
+  assert.deepEqual(offered, ["tauri-android", "web"])
+  for (const id of Object.keys(facts.destinations)) {
+    const has = facts.drivers.some((row) => row.destinations.includes(id) && row.screenshots === "yes")
+    const kind = facts.kinds.find((row) => row.id === "visual")
+    assert.equal(facts.drivers.some((row) => row.destinations.includes(id) && kind.drivers.includes(row.id)), has, id)
+  }
+})
+
+test("a kind that no page describes for a destination is an attempt", () => {
+  const kinds = kindsOf({ ...js, "tauri.conf.json": {}, "gen/android/a": "" }, "tauri-macos")
+  assert.deepEqual(kinds.filter(({ stated }) => !stated).map(({ id }) => id), ["api-then-screen", "agent-steps", "agent-assertions", "exploration", "bug-bash"])
+  assert.equal(kinds.find(({ id }) => id === "locators").stated, true)
+  assert.ok(kindsOf({ ...js, "tauri.conf.json": {}, "gen/android/a": "" }, "tauri-android").filter(({ tool }) => tool === "e2e").every(({ stated }) => !stated))
+})
+
+test("a kind of Tear asks for a language of the project", () => {
+  const rust = names(kindsOf({ "Cargo.toml": "[package]\n[dependencies]\naxum = \"0.8\"\n" }, "api"))
+  assert.ok(rust.includes("tear-properties"))
+  for (const kind of ["tear-processes", "tear-database", "tear-queue"]) assert.ok(!rust.includes(kind), kind)
+})
+
+test("both sides are said, and what no page describes comes with what to use", () => {
+  const seen = look({ ...js, "site/index.html": "", "server/openapi.json": {} })
+  const sides = (id) => new Set(seen.destinations.find((place) => place.id === id).kinds.map(({ side }) => side))
+  assert.ok(sides("web").has("front"))
+  assert.ok(sides("api").has("back") && !sides("api").has("front"))
+  assert.deepEqual(seen.destinations.find(({ id }) => id === "web").notStated.map(({ name }) => name), ["Performance", "Component tests in e2e"])
+})
+
+test("the tables of the reference are the facts", () => {
+  const text = readFileSync(join(SKILL, "references/kinds.md"), "utf8").replace(/\r\n/g, "\n")
+  const written = text.match(/<!-- kinds:start[^\n]*\n\n([\s\S]*)\n<!-- kinds:end/)[1]
+  assert.equal(written, kindTables())
+  const printed = spawnSync(process.execPath, [script, "--kinds"], { encoding: "utf8" })
+  assert.equal(printed.stdout, kindTables())
+  for (const kind of facts.kinds) assert.ok(written.includes(`| ${kind.name} | `), kind.id)
+})
+
+test("versions are ordered as npm orders them", () => {
+  const list = ["0.9.0", "0.10.0-beta.2", "0.10.0-beta.11", "0.10.0-rc", "0.10.0", "0.10.1", "1.0.0"]
+  assert.deepEqual([...list].reverse().sort(compareVersions), list)
+})

@@ -13,7 +13,8 @@ const line = (result, id) => {
   assert.equal(lines.length, 1, `${id}: ${result.text}`)
   return lines[0]
 }
-const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name }]))
+const versions = { e2e: "0.26.1", "e2e-tauri": "0.4.1" }
+const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name, version: versions[name] }]))
 const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({}) }] }'
 const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
 
@@ -24,7 +25,8 @@ test("a Tauri app for phones with only a desktop target: the phones and Windows 
     const said = line(result, id)
     assert.match(said, /^WARN .*: available, not configured: @e2e-dev\/mobile/)
     assert.match(said, /an app made of a web view is not stated by the docs; try one screen first; in \. run npm install --save-dev e2e @e2e-dev\/mobile, then add its target/)
-    assert.ok(said.endsWith(`[https://e2e.com/docs/mobile, read on 2026-12-23]; found by src-tauri/gen/${folder}`), said)
+    assert.match(said, /\[https:\/\/e2e\.com\/docs\/mobile, @e2e-dev\/mobile \d+\.\d+\.\d+, read on \d{4}-\d\d-\d\d; /)
+    assert.ok(said.endsWith(`]; found by src-tauri/gen/${folder}`), said)
   }
   assert.match(line(result, "tauri-windows"), /^WARN .*: not driven by any configured target, and no tool of this skill drives it: e2e-tauri is untested on Windows.*; use instead WebdriverIO/)
   for (const id of ["tauri-macos", "tauri-linux"]) assert.match(line(result, id), /^OK .*: covered by a configured target \(e2e\.config\.ts\), not proof that it was tested; e2e-tauri/)
@@ -40,7 +42,7 @@ test("an installed package without a target covers nothing", () => {
 test("only what is missing is asked for, with the package manager of the project", () => {
   const result = doctor(fixture({ ...tauri, "pnpm-lock.yaml": "", ...installed("e2e") }))
   assert.match(line(result, "tauri-ios"), /in \. run pnpm add -D @e2e-dev\/mobile, then/)
-  assert.match(line(result, "tauri-macos"), /in \. run pnpm add -D https:\/\/github\.com\/\S+\/e2e-tauri-[\d.]+\.tgz, then .*; pin the exact version of e2e/)
+  assert.match(line(result, "tauri-macos"), /in \. run pnpm add -D https:\/\/github\.com\/\S+\/e2e-tauri-[\d.]+\.tgz, then .*; pin e2e to exactly 0\.26\.1/)
 })
 
 const web = /@e2e-dev\/web|@playwright\/test|tear-browser|chromium/i
@@ -140,4 +142,40 @@ test("the example of the reference is accepted as written", () => {
   assert.equal(result.status, 0, result.text)
   assert.match(line(result, "web"), /^WARN +destination web \(apps\/site\)/)
   assert.match(line(result, "tauri-ios"), /^SKIP .*not published yet/)
+})
+
+test("the install step is for the package of the destination, with its manager", () => {
+  const split = doctor(fixture({ "frontend/package.json": { private: true }, "frontend/pnpm-lock.yaml": "", "frontend/index.html": "", "backend/openapi.json": {} }))
+  assert.match(line(split, "web"), /; in frontend run pnpm add -D e2e @e2e-dev\/web, then/)
+  assert.match(line(split, "api"), /; in backend run npm install --save-dev e2e, then/)
+  // An app of a workspace: its own package, and the lock of the workspace.
+  const workspace = doctor(fixture({ "package.json": { private: true }, "yarn.lock": "", "apps/shop/package.json": { private: true }, "apps/shop/index.html": "" }))
+  assert.match(line(workspace, "web"), /; in apps\/shop run yarn add --dev e2e @e2e-dev\/web, then/)
+})
+
+test("the exact version is asked for when another one is installed", () => {
+  const other = doctor(fixture({ ...tauri, ...installed("e2e-tauri"), "node_modules/e2e/package.json": { name: "e2e", version: "0.27.0" } }))
+  assert.match(line(other, "tauri-macos"), /in \. run npm install --save-dev e2e@0\.26\.1, then .*; pin e2e to exactly 0\.26\.1 \[/)
+})
+
+test("a server that may send pages keeps the web suggestions, and says how to answer", () => {
+  const django = { "requirements.txt": "Django==5\n", "app/templates/home.html": "" }
+  const result = doctor(fixture(django))
+  assert.equal(result.status, 0)
+  assert.match(result.text, /^WARN +destinations: could not tell if there are pages in \.: django can send them \(app\/templates\/home\.html\); declare web in ux\.destinations with its path, or with applies: false and the reason$/m)
+  assert.match(result.about("regression: playwright")[0], /^WARN .*@playwright\/test/)
+  assert.match(result.about("exploration")[0], /^WARN .*@e2e-dev\/web/)
+  const none = doctor(fixture({ ...django, ...settings({ destinations: [{ destination: "web", applies: false, reason: "only JSON" }] }) }))
+  assert.doesNotMatch(none.text, web)
+})
+
+test("an assumed system and what was left out are said", () => {
+  const result = doctor(fixture({ "tauri.conf.json": {}, "examples/a/index.html": "" }))
+  assert.match(line(result, "tauri-linux"), /; the system is assumed, because the project does not declare which ones it is built for$/)
+  assert.match(result.text, /^INFO +destinations: 1 more in folders of tests, examples, demos or reports were left out/m)
+})
+
+test("broken settings do not show their text", () => {
+  const root = fixture({ "skills.config.json": "SECRET=abcdef" })
+  for (const text of [doctor(root).text, spawnSync(process.execPath, [join(SKILL, "scripts/destinations.mjs"), root], { encoding: "utf8" }).stderr]) assert.equal(text, "ERROR   skills.config.json: broken JSON\n")
 })

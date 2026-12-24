@@ -4,13 +4,14 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, test } from "node:test"
+import { limits } from "../skills/ux-flows/scripts/destinations/scan.mjs"
 import { inspect } from "../skills/ux-flows/scripts/destinations.mjs"
 import { cleanUp, doctor, fixture, SKILL } from "./ux-flows-doctor-fixture.test.mjs"
 
 afterEach(cleanUp)
 
 const script = join(SKILL, "scripts/destinations.mjs")
-const run = (root, ...node) => spawnSync(process.execPath, [...node, script, root], { encoding: "utf8", timeout: 60_000 })
+const run = (root, ...node) => spawnSync(process.execPath, [...node, script, root], { encoding: "utf8", timeout: 60_000, maxBuffer: 256 * 1024 * 1024 })
 const look = (root) => {
   const result = run(root)
   assert.equal(result.status, 0, result.stderr)
@@ -64,6 +65,7 @@ test("the depth, the number of entries and the sum of what is read have limits, 
   assert.deepEqual(found(seen), ["api ."])
   assert.match(seen.warnings[0], /^folders below level 10 were not looked at, for example (a\/){10}a$/)
 
+  assert.equal(limits.totalBytes, 64 * 1024 * 1024) // more would hold the memory of the computer
   const max = { entries: 50_000, depth: 10, fileBytes: 1000, totalBytes: 1000 }
   const wide = fixture({ "a/index.html": "", "b/index.html": "", "z.txt": "" })
   assert.deepEqual(found(inspect(wide, [], { ...max, entries: 5 })), ["web a", "web b"])
@@ -95,6 +97,20 @@ test("a name with control characters does not reach the terminal", { skip: proce
   const { text } = doctor(fixture({ "a\n\u001b[2JERROR   b\u202e/index.html": "" }))
   assert.ok(text.includes("destination web (a?[2JERROR   b?): "), text)
   assert.doesNotMatch(text, /[\u001b\u202e]|^\S*\[2J/m)
+  assert.doesNotMatch(doctor(fixture({ "docs/ux/flows/a\n\u001b[2JERROR.md": "" })).text, /\u001b|^\?\[2J/m)
+})
+
+test("the settings are not read through a link that leaves the project, and nothing raw is printed", () => {
+  const root = fixture({ "index.html": "" })
+  writeFileSync(join(root, "../secret.txt"), "SECRET=abcdef")
+  try { symlinkSync(join(root, "../secret.txt"), join(root, "skills.config.json")) } catch (error) { if (error.code !== "EPERM") throw error; return }
+  const result = run(root)
+  assert.equal(result.status, 1)
+  assert.equal(result.stderr, "ERROR   skills.config.json is a link that leaves the project; it was not read\n")
+  const wild = run(fixture({ "skills.config.json": { ux: { destinations: [{ destination: "\u001b[2Jweb", applies: false }] } } }))
+  assert.equal(wild.status, 1)
+  assert.doesNotMatch(wild.stderr, /\u001b/)
+  assert.match(wild.stderr, /say why \?\[2Jweb does not apply/)
 })
 
 test("the answer does not depend on the order of the folders", () => {
@@ -129,4 +145,14 @@ test("a large file made to be slow is read in little time", () => {
   const start = Date.now()
   look(root)
   assert.ok(Date.now() - start < 15_000, `${Date.now() - start} ms`)
+})
+
+test("thousands of manifests are read in little time", () => {
+  const many = (count, name, contents) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`m${i}/${name}`, contents]))
+  const root = fixture({ ...many(8000, "go.mod", "module a\n"), ...many(500, "app/package.json", { dependencies: { expo: "54" } }), ...many(500, "page/index.html", ""), "e2e.config.ts": 'import { web } from "@e2e-dev/web"; export default { targets: [{ engine: web(), app: {} }] }' })
+  const start = Date.now()
+  const { destinations } = look(root)
+  const spent = Date.now() - start
+  assert.equal(destinations.length, 8000 + 2 * 500 + 500)
+  assert.ok(spent < 15_000, `${spent} ms`)
 })

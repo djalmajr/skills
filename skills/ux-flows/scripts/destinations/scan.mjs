@@ -5,11 +5,19 @@ import { lex } from "./code.mjs"
 
 export const limits = { entries: 50_000, depth: 10, fileBytes: 2 * 1024 * 1024, totalBytes: 64 * 1024 * 1024 }
 
-/** Dependencies, build output and examples for tests: the product is not there. */
+/** Dependencies and build output: nobody looks for the product there. */
 export const skipped = new Set([
   "node_modules", "bower_components", "vendor", "Pods", "Carthage", "DerivedData", "dist", "build", "out", "target",
-  "coverage", "tmp", "temp", "venv", "__pycache__", "fixtures", "__fixtures__", "testdata",
+  "coverage", "tmp", "temp", "venv", "__pycache__",
 ])
+
+const testFolders = new Set(["test", "tests", "__tests__", "spec", "specs", "e2e"])
+const sampleFolder = /^(fixtures?|__fixtures__|testdata|examples?|demos?|samples?|playground|htmlcov|test-results|storybook-static|.+-reports?)$/i
+
+/** Whether a path is in an example, a sample or a report. */
+export const isSample = (path) => path.split("/").some((part) => sampleFolder.test(part))
+/** The same, or in the tests: what is there serves the product, and is not a place where it runs. */
+export const isAside = (path) => isSample(path) || path.split("/").some((part) => testFolders.has(part.toLowerCase()))
 
 const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -130,4 +138,12 @@ export function follow(folder, path) {
     else if (part !== "" && part !== ".") parts.push(part)
   }
   return parts.join("/") || "."
+}
+
+/** The nearest folder of a set, from one up to the root. */
+export function nearest(folder, set) {
+  for (let at = folder; ; at = folderOf(at)) {
+    if (set.has(at)) return at
+    if (at === ".") return undefined
+  }
 }

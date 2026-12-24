@@ -58,89 +58,168 @@ export function closes(code, from) {
   return -1
 }
 
+const maxConfig = 256 * 1024
+const maxTargets = 200
 const plain = (name) => name.replace(/\$/g, "\\$")
 
-const maxConfig = 256 * 1024
-const maxCalls = 200
-
-/** The engines a config calls, by the package each one is imported from. */
-export function readConfig(source, packages) {
-  if (source.length > maxConfig) return { calls: [], isFree: false, doubts: ["it has more than " + maxConfig + " characters"] }
-  const { text, code, isWhole } = lex(source)
-  const calls = [] // { package, options }
-  const doubts = []
-  if (!isWhole) doubts.push("its text could not be read to the end")
-  const known = new Set() // names that hold a known engine
-  for (const { package: name, export: exported } of packages) {
-    const quoted = "[\"']" + name.replace(/[/.]/g, "\\$&") + "[\"']"
-    const names = new Set()
-    let isImported = false
-    // With limits: a file written to be slow must not be. What does not fit ends as a doubt.
-    const patterns = [
-      new RegExp("\\bimport\\s{1,20}(type\\s{1,20})?([\\w$*{][\\w$*{},\\s]{0,400}?)\\s{0,20}from\\s{0,20}" + quoted, "g"),
-      new RegExp("\\b(?:const|let|var)\\s{1,20}()([\\w${][\\w${},:\\s]{0,400}?)\\s{0,20}=\\s{0,20}(?:await\\s{1,20}import|require)\\s{0,20}\\(\\s{0,20}" + quoted, "g"),
-    ]
-    for (const pattern of patterns) for (const match of text.matchAll(pattern)) {
-      if (code[match.index] === " " || match[1]) continue // inside a string, or only a type
-      isImported = true
-      const braces = match[2].match(/\{([^}]*)\}/)?.[1]
-      for (const item of (braces ?? "").split(",")) {
-        const m = item.trim().match(/^([\w$]+)(?:\s*(?:\bas\b|:)\s*([\w$]+))?$/)
-        if (m && m[1] === exported) names.add(plain(m[2] ?? m[1]))
-      }
-      const whole = match[2].replace(/\{[^}]*\}/, "").match(/(?:\*\s*as\s+)?([\w$]+)/)?.[1]
-      if (whole) names.add(plain(whole) + "\\s*\\.\\s*" + exported)
-    }
-    let count = 0
-    for (const local of names) for (const match of code.matchAll(new RegExp("(?<![\\w$.])" + local + "\\s*\\(", "g"))) {
-      const open = match.index + match[0].length - 1
-      const end = closes(code, open)
-      if (end < 0) { doubts.push("a call of " + exported + "() does not end"); break }
-      if (++count > maxCalls) { doubts.push("it calls " + exported + "() too many times"); break }
-      const inside = code.slice(open + 1, end)
-      const at = inside.search(/\bplatform\s*:/)
-      const platform = at < 0 ? undefined : text.slice(open + 1 + at, end).match(/^platform\s*:\s*(["'])(\w+)\1\s*(?=[,}]|$)/)?.[2]
-      calls.push({ package: name, platform })
-      const holder = code.slice(Math.max(0, match.index - 200), match.index).match(/\b(?:const|let|var)\s+([\w$]+)\s*(?::[^=;\n]*)?=\s*$/)?.[1]
-      if (holder) known.add(holder)
-    }
-    if (isImported && !count) doubts.push(name + " is imported, and no call of " + exported + "() was found")
-    for (const local of names) known.add(local)
+/** What a value written at `from` is: an object, a list, a call, a name, or something this does not read. */
+function valueAt(code, from) {
+  const at = from + code.slice(from).match(/^\s*/)[0].length
+  const other = { kind: "other", at }
+  let node
+  if (code[at] === "{" || code[at] === "[") node = { kind: code[at] === "{" ? "object" : "list", at, open: at, end: closes(code, at) }
+  else {
+    const name = code.slice(at, at + 200).match(/^[A-Za-z_$][\w$]*(?:\s{0,20}\.\s{0,20}[\w$]+)*/)?.[0]
+    if (!name || /^(new|await|async|function|typeof|void)$/.test(name)) return other
+    const call = code.slice(at + name.length, at + name.length + 20).match(/^\s*\(/)
+    const open = at + name.length + (call ? call[0].length - 1 : 0)
+    node = { kind: call ? "call" : "name", at, name: name.replace(/\s/g, ""), open, end: call ? closes(code, open) : at + name.length - 1 }
   }
-  for (const match of code.matchAll(/\bengine\b\s*(:\s*([\w$]+(?:\s*\.\s*[\w$]+)?)?|(?=[,}]))/g)) {
-    const value = match[2] ?? (match[1] ? "" : "engine")
-    if (![...known].some((name) => new RegExp("^" + name + "$").test(value))) { doubts.push("it has an engine this check does not know"); break }
-  }
-  return { calls, isFree: hasFreeTarget(code, doubts), doubts }
+  if (node.end < 0) return other
+  // Something after the value changes it: `a ? b : c`, `[...].filter(...)`, `a && b`.
+  const rest = code.slice(node.end + 1, node.end + 400).replace(/^\s*as\s+const\b/, "").replace(/^\s*(as|satisfies)\s+[\w$.]+(<[\w$.,\s]*>)?/, "")
+  if (/^\s*([,;)\]}]|$)/.test(rest) || (/^[^\S\n]*\n/.test(rest) && !/^\s*[.?(&|[+]/.test(rest))) return node
+  return other
 }
 
-/** Whether a target is written without an engine: only the request fixture drives it. */
-function hasFreeTarget(code, doubts) {
-  const start = code.match(/\btargets\b\s*(?::\s*(?!\s))?/)
-  let from = start ? start.index + start[0].length : -1
-  if (from >= 0 && code[from] !== "[") {
-    // The list may have a name of its own in this file.
-    const name = code.slice(from, from + 100).match(/^[\w$]+(?=\s*[,}\n])/)?.[0] ?? "targets"
-    const list = code.match(new RegExp("\\b(?:const|let|var)\\s+" + plain(name) + "\\s*(?::[^=;\\n]{0,200})?=\\s*(?=\\[)"))
-    from = list ? list.index + list[0].length : -1
+/** The fields of an object, or the items of a list, at its own level. */
+function partsOf(code, { open, end }, isObject) {
+  const parts = []
+  for (let i = open + 1; i < end && parts.length < maxTargets; ) {
+    if (/[\s,]/.test(code[i])) { i++; continue }
+    const part = { from: i, isSpread: code.startsWith("...", i) }
+    if (isObject && !part.isSpread) {
+      const key = code.slice(i, i + 200).match(/^([\w$]+)\s*(:)?/)
+      part.key = key?.[1]
+      part.value = key?.[2] ? i + key[0].length : i
+    } else part.value = part.isSpread ? i + 3 : i
+    while (i < end && code[i] !== ",") i = "([{".includes(code[i]) ? closes(code, i) + 1 : i + 1
+    part.to = i
+    parts.push(part)
   }
-  const end = code[from] === "[" ? closes(code, from) : -1
-  if (end < 0) {
-    doubts.push(start ? "its targets are not written as a list" : "it has no list of targets")
-    return false
+  return parts
+}
+
+/** Follows a name to its only `const` in the same file. */
+function resolve(code, node, isKnown = () => false) {
+  for (let step = 0; node.kind === "name" && step < 5; step++) {
+    if (isKnown(node.name)) return node
+    if (node.name.includes(".")) return { ...node, kind: "other" }
+    const found = [...code.matchAll(new RegExp("\\b(const|let|var)\\s{1,20}" + plain(node.name) + "\\s{0,20}(?::[^=;\\n]{0,200})?=(?!=)", "g"))]
+    if (found.length !== 1 || found[0][1] !== "const") return { ...node, kind: "other" }
+    node = valueAt(code, found[0].index + found[0][0].length)
   }
-  let isFree = false
-  for (let i = from + 1; i < end; i++) {
-    if (/[\s,]/.test(code[i])) continue
-    if (code[i] !== "{") { doubts.push("one of its targets is not written in the list"); return isFree }
-    const to = closes(code, i)
-    let own = ""
-    for (let j = i + 1; j < to; j++) {
-      if ("([{".includes(code[j])) { j = closes(code, j); own += " " } else own += code[j]
+  return node
+}
+
+/** The names under which a file imports what a package exports; a namespace gives `name.exported`. */
+function importedNames(text, code, name, exported) {
+  const quoted = "[\"']" + name.replace(/[/.]/g, "\\$&") + "[\"']"
+  const names = new Set()
+  // With limits: a file written to be slow must not be. What does not fit ends as a doubt.
+  const patterns = [
+    new RegExp("\\bimport\\s{1,20}(type\\s{1,20})?([\\w$*{][\\w$*{},\\s]{0,400}?)\\s{0,20}from\\s{0,20}" + quoted, "g"),
+    new RegExp("\\b(?:const|let|var)\\s{1,20}()([\\w${][\\w${},:\\s]{0,400}?)\\s{0,20}=\\s{0,20}(?:await\\s{1,20}import|require)\\s{0,20}\\(\\s{0,20}" + quoted, "g"),
+  ]
+  for (const pattern of patterns) for (const match of text.matchAll(pattern)) {
+    if (code[match.index] === " " || match[1]) continue // inside a string, or only a type
+    const braces = match[2].match(/\{([^}]*)\}/)?.[1]
+    for (const item of (braces ?? "").split(",")) {
+      const m = item.trim().match(/^([\w$]+)(?:\s*(?:\bas\b|:)\s*([\w$]+))?$/)
+      if (m && m[1] === exported) names.add(m[2] ?? m[1])
     }
-    if (own.includes("...")) doubts.push("one of its targets takes fields from another place")
-    else if (own.trim() && !/\bengine\b/.test(own)) isFree = true
-    i = to
+    const whole = match[2].replace(/\{[^}]*\}/, "").match(/(?:\*\s*as\s+)?([\w$]+)/)?.[1]
+    if (whole) names.add(whole + "." + exported)
   }
-  return isFree
+  return names
+}
+
+/** The object that a config exports, or a reason why it was not found. */
+function exported(source) {
+  if (source.length > maxConfig) return { why: "it has more than " + maxConfig + " characters" }
+  const { text, code, isWhole } = lex(source)
+  if (!code.trim()) return { why: "it is empty" }
+  let open = 0
+  for (const c of code) if ("([{".includes(c)) open++; else if (")]}".includes(c) && --open < 0) break
+  if (!isWhole || open !== 0) return { why: "its text could not be read to the end" }
+  const start = [...code.matchAll(/\bexport\s{1,20}default\b|\bmodule\s{0,5}\.\s{0,5}exports\s{0,20}=(?!=)/g)]
+  if (start.length !== 1) return { why: "it does not export one configuration" }
+  let node = resolve(code, valueAt(code, start[0].index + start[0][0].length))
+  if (node.kind === "call" && node.name === "defineConfig") node = resolve(code, valueAt(code, node.open + 1))
+  if (node.kind !== "object") return { why: "its configuration is not written in the file" }
+  return { text, code, node, fields: partsOf(code, node, true) }
+}
+
+/**
+ * The targets of an e2e config, each with the engine it calls. A target counts
+ * only when the exported configuration has it: an engine that is called
+ * anywhere else is a doubt about its own destinations.
+ */
+export function readConfig(source, packages) {
+  const read = exported(source)
+  if (read.why) return { targets: [], doubts: [{ why: read.why }] }
+  const { text, code, fields } = read
+  const doubts = []
+  const targets = []
+  const engines = new Map()
+  for (const { package: name, export: what } of packages) for (const local of importedNames(text, code, name, what)) engines.set(local, name)
+  const used = new Set()
+  const stringsOf = (parts, key) => { const part = parts.findLast((other) => other.key === key); return part ? stringsIn(text, code, resolve(code, valueAt(code, part.value))) : [] }
+
+  const field = fields.findLast((part) => part.key === "targets")
+  // A spread after the list can replace it, and one without a list can bring it.
+  if (fields.some((part) => part.isSpread && (!field || part.from > field.from))) return { targets: [], doubts: [{ why: "its targets may come from another place" }] }
+  const list = field ? resolve(code, valueAt(code, field.value)) : undefined
+  if (!field) doubts.push({ why: "it has no list of targets" })
+  else if (list.kind !== "list") doubts.push({ why: "its targets are not written as a plain list" })
+  else for (const item of partsOf(code, list, false)) {
+    const node = resolve(code, valueAt(code, item.value))
+    if (item.isSpread || node.kind !== "object") { doubts.push({ why: "one of its targets is not written in the list" }); continue }
+    const parts = partsOf(code, node, true)
+    if (parts.some((part) => part.isSpread || part.key === undefined)) { doubts.push({ why: "one of its targets takes fields from another place" }); continue }
+    const engine = parts.findLast((part) => part.key === "engine")
+    if (!engine) { if (parts.length) targets.push({ isFree: true, strings: stringsOf(parts, "app") }); continue }
+    const call = resolve(code, valueAt(code, engine.value), (name) => engines.has(name))
+    if (call.kind !== "call" || !engines.has(call.name)) { doubts.push({ why: "it has an engine this check does not know" }); continue }
+    used.add(call.at)
+    const options = valueAt(code, call.open + 1)
+    const platform = options.kind === "object" ? partsOf(code, options, true).findLast((part) => part.key === "platform") : undefined
+    const isKept = options.kind !== "object" || !partsOf(code, options, true).some((part) => part.isSpread && (!platform || part.from > platform.from))
+    targets.push({
+      package: engines.get(call.name),
+      platform: platform && isKept ? text.slice(platform.value, platform.to).match(/^\s*(["'])(\w+)\1\s*$/)?.[2] : undefined,
+      hasApp: parts.some((part) => part.key === "app"),
+      strings: stringsOf(parts, "app"),
+    })
+  }
+  for (const [local, name] of engines) {
+    const calls = [...code.matchAll(new RegExp("(?<![\\w$.])" + plain(local).replace(".", "\\s{0,20}\\.\\s{0,20}") + "\\s{0,20}\\(", "g"))]
+    if (!calls.length) doubts.push({ package: name, why: name + " is imported, and no target calls it" })
+    else if (calls.some((call) => !used.has(call.index))) doubts.push({ package: name, why: "it calls the engine of " + name + " outside its list of targets" })
+  }
+  return { targets, doubts }
+}
+
+/** The short strings of an object, such as the address and the command of an app: one may name its folder. */
+function stringsIn(text, code, { kind, open, end }) {
+  const out = []
+  if (kind !== "object" && kind !== "list") return out
+  for (const match of text.slice(open, Math.min(end, open + 20_000)).matchAll(/(["'`])([^"'`\n]{1,200})\1/g)) if (code[open + match.index] === match[1]) out.push(match[2])
+  return out
+}
+
+/** Whether the text of a Playwright config shows that it opens a page. */
+export function readPlaywright(source) {
+  const read = exported(source)
+  if (read.why) return { targets: [], doubts: [{ why: read.why }] }
+  const { text, code, fields } = read
+  const own = (key) => fields.findLast((part) => part.key === key)
+  const use = own("use") && resolve(code, valueAt(code, own("use").value))
+  const opens = own("webServer") || (use?.kind === "object" && partsOf(code, use, true).some((part) => part.key === "baseURL"))
+  if (!opens) return { targets: [], doubts: [{ why: "it shows no page that it opens: it has no `use.baseURL` and no `webServer`" }] }
+  // Its tests may use only requests, or open an app: the names of their files are the only sign.
+  const files = ["testDir", "testMatch"].map(own).filter(Boolean).map((part) => text.slice(part.value, part.to)).join(" ")
+  const other = files.match(/(?<![a-z])(api|electron|tauri|component)s?(?![a-z])/i)?.[1]
+  if (other) return { targets: [], doubts: [{ why: "the names of its tests say " + other.toLowerCase() + ", and not a page" }] }
+  return { targets: [{ hasApp: true, strings: own("webServer") ? stringsIn(text, code, resolve(code, valueAt(code, own("webServer").value))) : [] }], doubts: [] }
 }

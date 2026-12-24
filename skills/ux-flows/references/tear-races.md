@@ -107,12 +107,12 @@ Keep model state only where it is the oracle — idempotency keys already applie
 
 ### A back end in another language
 
-Tear ships host helpers for TypeScript, Rust and Swift, and property tests for the same languages (`@anomaly/tear/pbt`, `tear-pbt`, `TearPBT`); check the installed guide, since later versions add languages. A service in another language (Go, Python, Java, …) has two paths:
+Tear ships host helpers for TypeScript, Rust, Swift and Kotlin, and property tests for the first three (`@anomaly/tear/pbt`, `tear-pbt`, `TearPBT`); check the installed guide, since later versions add languages. A service in another language (Go, Python, Java, …) has two paths:
 
 - **A process host** (`tear test --host '<cmd>'`), a process that speaks Tear's JSON-lines host protocol (`reference/host-protocol.mdx` in the book). An adapter process can start the service and turn each action into a request. This gives sequences of actions, concurrent rounds, shrinking and a replay token. Time is Tear's: every step request (`open`, `act`, `choices`, `check`, …) carries Tear's clock (`nowNs`), but only code that reads that clock runs on it. A server binary keeps its own timers and wall clock unless the service takes an injected clock, and `--twice` reports the divergence. Use this path for races between processes: several instances, failover, admission under concurrent clients.
 - **The language's own deterministic tools** for what lives inside one process: a virtual clock (in Go, `testing/synctest`), property tests (in Go, `testing/quick` or a property library) and native fuzzing for parsers. These are not Tear, but they follow the same rules here: a planted defect that the test catches, and a recorded seed or counterexample pinned as a regression.
 
-Pick by where the race lives. Queue deadlines and timers inside one service go to the virtual clock. Sequences across processes go to the process host, with timing kept out of the invariants unless the service reads Tear's clock.
+Pick by where the race lives. The kinds of Tear test, one line each with where they work, are in [the kinds of test](kinds.md#tear). Queue deadlines and timers inside one service go to the virtual clock. Sequences across processes go to the process host, with timing kept out of the invariants unless the service reads Tear's clock.
 
 ## CI on Linux: the sandbox needs `unshare()`
 

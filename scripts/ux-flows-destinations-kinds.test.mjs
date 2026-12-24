@@ -70,6 +70,7 @@ test("several products in one repository, without its dependencies, its build ou
     ...at("apps/desk", { ...page, "src-tauri/tauri.conf.json": { bundle: { targets: ["msi"] } } }),
     ...at("services/orders", { "Cargo.toml": "[dependencies.axum]\nversion = \"0.8\"\n[package]\n" }),
     ...at("tools/say", { "package.json": { private: true, bin: "say.mjs" } }),
+    ...at("examples/basic", page), ...at("apps/shop/tests", { "openapi.json": {} }),
     ...at("node_modules/a", page), ...at("apps/shop/dist", page), ...at("vendor/b", page), ...at(".hidden", page),
     ...at("copy", { ".git": "gitdir: /elsewhere/.git/worktrees/copy\n", ...page, "deep/index.html": "" }),
     ...at("module", { ".git": "gitdir: ../.git/modules/module\n", ...page, "package.json": {} }),
@@ -81,14 +82,61 @@ test("several products in one repository, without its dependencies, its build ou
     ["web", "apps/shop", "apps/shop/index.html"],
     ["web", "module", "module/index.html"],
   ])
-  assert.deepEqual(seen.interfaces, [{ file: "apps/desk/index.html", by: "apps/desk/src-tauri/tauri.conf.json" }])
+  assert.deepEqual(seen.interfaces, [{ file: "apps/desk/index.html", folder: "apps/desk", by: "apps/desk/src-tauri/tauri.conf.json" }])
   assert.deepEqual(seen.languages, ["rust", "typescript"])
+  assert.equal(seen.leftOut, 2)
+})
+
+test("folders of tests, examples, demos and reports are left out and counted, unless one is declared", () => {
+  const folders = ["test", "e2e", "examples/basic", "demo", "samples/a", "fixtures/b", "coverage-report", "playwright-report"]
+  const files = { "package.json": { exports: "./a.js" }, ...Object.fromEntries(folders.map((folder) => [`${folder}/index.html`, ""])) }
+  const seen = look(files)
+  assert.deepEqual(where(seen), [["library", ".", "package.json (exports)"]])
+  assert.equal(seen.leftOut, folders.length)
+  assert.equal(look({ "index.html": "", "reports/index.html": "" }).leftOut, 0) // a product may be called reports
+  const declared = look({ ...files, "skills.config.json": { ux: { destinations: [{ destination: "web", path: "demo" }] } } })
+  assert.deepEqual(where(declared), [["library", ".", "package.json (exports)"], ["web", "demo", "demo/index.html"]])
+  assert.equal(declared.leftOut, folders.length - 1)
+})
+
+test("the description of an API beside its code is the same API", () => {
+  const express = { private: true, dependencies: { express: "5" } }
+  const api = (files) => where(look(files)).filter(([id]) => id === "api")
+  assert.deepEqual(api({ "package.json": express, "docs/openapi.yaml": "" }), [["api", ".", "package.json (dependencies.express), docs/openapi.yaml"]])
+  assert.deepEqual(api({ "server/package.json": express, "docs/openapi.yaml": "" }), [["api", "server", "server/package.json (dependencies.express), docs/openapi.yaml"]])
+  // With two, the one that has the file; a file outside both is of neither.
+  assert.deepEqual(api({ "a/package.json": express, "b/package.json": express, "b/docs/openapi.yaml": "", "docs/swagger.json": {} }), [["api", "a", "a/package.json (dependencies.express)"], ["api", "b", "b/package.json (dependencies.express), b/docs/openapi.yaml"], ["api", "docs", "docs/swagger.json"]])
+})
+
+test("a server that can send pages is said, and one that cannot is not", () => {
+  const pages = (files) => look(files).mayRender
+  assert.deepEqual(pages({ "requirements.txt": "Django==5\n" }), [{ folder: ".", file: "requirements.txt", field: "django", name: "django" }])
+  assert.deepEqual(pages({ "package.json": { private: true, dependencies: { fastify: "5" } }, "views/home.ejs": "" }), [{ folder: ".", file: "views/home.ejs", name: "fastify" }])
+  assert.deepEqual(pages({ "package.json": { private: true, dependencies: { fastify: "5" } } }), [])
+  assert.deepEqual(pages({ "package.json": { private: true, dependencies: { express: "5" } }, "index.html": "" }), [])
+  const said = { ux: { destinations: [{ destination: "web", applies: false, reason: "only JSON" }] } }
+  assert.deepEqual(pages({ "requirements.txt": "Django==5\n", "skills.config.json": said }), [])
+})
+
+test("what one app says about itself changes where it runs", () => {
+  const conf = "src-tauri/tauri.conf.json"
+  const old = look({ [conf]: { package: {}, tauri: { bundle: { targets: "all" } } }, "index.html": "" })
+  assert.deepEqual(old.destinations, []) // Tauri 1
+  assert.match(old.warnings[0], /^src-tauri\/tauri\.conf\.json: this is a Tauri 1 app/)
+  const idle = look({ [conf]: { bundle: { active: false, targets: ["deb"] } } }).destinations
+  assert.deepEqual(idle.map(({ id, isAssumed }) => [id, isAssumed]), [["tauri-linux", true], ["tauri-macos", true], ["tauri-windows", true]])
+  // The page of the app is where the app says, and the other one is a site.
+  const seen = look({ [conf]: { build: { frontendDist: "../ui/dist" }, bundle: { targets: ["deb"] } }, "ui/index.html": "", "index.html": "" })
+  assert.deepEqual(where(seen).at(-1), ["web", ".", "index.html"])
+  assert.deepEqual(seen.interfaces.map(({ file }) => file), ["ui/index.html"])
+  const native = look({ "package.json": { private: true, dependencies: { "react-native": "0.81", "react-native-web": "0.21" } } })
+  assert.deepEqual(where(native).at(-1), ["web", ".", "package.json (dependencies.react-native-web)"])
 })
 
 // ---- what a config drives ----
 
 const status = (config, files, name = "e2e.config.ts") => Object.fromEntries(look({ ...files, [name]: config }).destinations.map((d) => [d.id, d.status]))
-const phone = { "capacitor.config.json": {} }
+const phone = { "capacitor.config.json": {}, "package.json": { private: true } }
 const both = (android, ios) => ({ "capacitor-android": android, "capacitor-ios": ios })
 const no = "available, not configured"
 const doubt = "could not tell"
@@ -103,6 +151,8 @@ test("the engine is recognised by its import and its call, in the forms people w
     ['const { mobile } = require("@e2e-dev/mobile");\nconst engine = mobile({ platform: "ios" });\nmodule.exports = { targets: [{ engine }] }', both(no, "covered")],
     [`${mobile}const p = process.env.P;\nexport default { targets: [{ engine: mobile({ platform: p }) }] }`, both(doubt, doubt)],
     [`${mobile}export default { targets: [] }`, both(doubt, doubt)],
+    [`${mobile}const config: E2EConfig = { targets: [{ engine: mobile({ platform: "ios" }), app: { appPath: "a" } }] as const };\nexport default config`, both(no, "covered")],
+    [`import { defineConfig } from "e2e";\n${mobile}export default defineConfig({ targets: [{ engine: mobile({ platform: "ios" }) }] } satisfies E2EConfig)`, both(no, "covered")],
     ['import { phones } from "./engines";\nexport default { targets: [{ engine: phones() }] }', both(doubt, doubt)],
     ['import { base } from "./base";\nexport default base', both(doubt, doubt)],
     ['import { all } from "./targets";\nexport default { targets: [...all] }', both(doubt, doubt)],
@@ -116,30 +166,4 @@ test("a target without an engine drives the API, and one with an engine does not
   const api = { "openapi.json": {} }
   assert.deepEqual(status('export default { targets: [{ name: "api", app: { url: "http://localhost:1" } }] }', api), { api: "covered" })
   assert.deepEqual(status('import { web } from "@e2e-dev/web";\nexport default { targets: [{ engine: web(), app: {} }] }', api), { api: no })
-})
-
-test("with two pages, a config inside one of them drives that one, and one outside them is a doubt", () => {
-  const pages = { "a/index.html": "", "b/index.html": "" }
-  const config = 'import { web } from "@e2e-dev/web";\nexport default { targets: [{ engine: web() }] }'
-  const each = (name) => look({ ...pages, [name]: config }).destinations.map(({ folder, status }) => [folder, status])
-  assert.deepEqual(each("a/e2e.config.ts"), [["a", "covered"], ["b", no]])
-  assert.deepEqual(each("e2e/e2e.explore.config.mjs"), [["a", doubt], ["b", doubt]])
-  assert.deepEqual(status("", { "index.html": "" }, "playwright.config.ts"), { web: "covered" })
-})
-
-test("each fact of the matrix has its source and its day, and each destination has an answer", async () => {
-  const { matrix } = await import(join(SKILL, "scripts/destinations.mjs"))
-  const rows = [...matrix.drivers, ...matrix.withoutDriver]
-  for (const row of [...rows, ...matrix.tear]) {
-    assert.match(row.read, /^\d{4}-\d\d-\d\d$/)
-    assert.match(row.source, /^(https:\/\/|references\/)/)
-  }
-  for (const row of matrix.drivers) if (!row.stated) assert.match(row.reach, /not stated by the docs; try one screen first$/)
-  for (const id of Object.keys(matrix.destinations)) {
-    const drivers = matrix.drivers.filter((row) => row.destinations.includes(id)).length
-    const without = matrix.withoutDriver.filter((row) => row.destinations.includes(id)).length
-    assert.ok(drivers ? !without : without === 1, id)
-  }
-  assert.deepEqual(rows.flatMap((row) => row.destinations).filter((id) => !matrix.destinations[id]), [])
-  assert.deepEqual(ids(look({})), [])
 })

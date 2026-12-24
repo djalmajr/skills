@@ -1,5 +1,5 @@
 // Says where a product runs from the files it has. Each answer carries the file, and the field, that gave it.
-import { follow, folderOf, isInside, isRecord, json, nameOf, skipped, under } from "./scan.mjs"
+import { follow, folderOf, isInside, isRecord, json, nameOf, nearest, skipped, under } from "./scan.mjs"
 
 const systemsOfDesktop = ["windows", "macos", "linux"]
 const pageFrameworks = ["next", "nuxt", "astro", "gatsby", "@sveltejs/kit", "@angular/core", "@remix-run/react", "@react-router/dev", "@tanstack/react-start", "@tanstack/solid-start", "@solidjs/start"]
@@ -9,6 +9,9 @@ const apiFrameworks = {
   go: ["github.com/gin-gonic/gin", "github.com/labstack/echo", "github.com/go-chi/chi", "github.com/gofiber/fiber", "github.com/gorilla/mux"],
   python: ["fastapi", "flask", "django", "starlette", "litestar"],
 }
+/** The ones whose own documentation renders pages with templates. */
+const canRender = new Set(["express", "@nestjs/core", "@hapi/hapi", "rocket", "github.com/gin-gonic/gin", "github.com/labstack/echo", "github.com/gofiber/fiber", "flask", "django", "starlette", "fastapi", "litestar"])
+const isTemplate = (path) => /(^|\/)(templates|views)\/(.+\/)?[^/]+\.(html?|jinja2?|j2|ejs|pug|hbs|handlebars|njk|eta|mustache|tmpl|gohtml|tera)$/i.test(path)
 const queueClients = ["bullmq", "kafkajs", "amqplib"]
 const argumentParsers = ["clap", "argh", "pico-args", "lexopt", "structopt", "bpaf"]
 const bundles = { deb: "linux", rpm: "linux", appimage: "linux", nsis: "windows", msi: "windows", app: "macos", dmg: "macos" }
@@ -37,18 +40,26 @@ export function detect(project) {
   const found = new Map() // id and folder -> { id, folder, evidence, assumed }
   const interfaces = []
   const languages = new Set()
+  const servers = [] // frameworks that answer requests: { folder, file, field, name }
 
   function add(id, folder, file, field, isAssumed = false) {
     const key = id + "\n" + folder
-    if (!found.has(key)) found.set(key, { id, folder, evidence: [], isAssumed })
+    if (!found.has(key)) found.set(key, { id, folder, evidence: [], isAssumed, seen: new Set() })
     const place = found.get(key)
     place.isAssumed &&= isAssumed
-    if (!place.evidence.some((e) => e.file === file && e.field === field)) place.evidence.push(field === undefined ? { file } : { file, field })
+    if (place.seen.has(file + "\n" + field)) return
+    place.seen.add(file + "\n" + field)
+    place.evidence.push(field === undefined ? { file } : { file, field })
   }
+  function serve(folder, file, field, name) {
+    add("api", folder, file, field)
+    servers.push({ folder, file, field, name })
+  }
+
   // What an app generates for a system is part of that app: its files are not a product of their own.
-  const claimed = []
-  const isClaimed = (path) => claimed.some((folder) => isInside(path, folder))
-  const claim = (folder, names) => { for (const name of names) claimed.push(under(folder, name)) }
+  const claimed = new Set()
+  const isClaimed = (path) => claimed.size > 0 && nearest(path, claimed) !== undefined
+  const claim = (folder, names) => { for (const name of names) claimed.add(under(folder, name)) }
   const depthOf = (path) => path.split("/").length
   const named = (test) => files.filter((path) => test(nameOf(path)) && !isClaimed(path))
   const manifests = new Map()
@@ -190,16 +201,23 @@ export function detect(project) {
     for (let at = folder; at !== "."; at = folderOf(at)) if (isOwnApp(at)) return at
     return "."
   }
-  const shellOf = (folder) => pages.find((page) => (page.isWhole ? isInside(folder, page.folder) && appOf(folder) === appOf(page.folder) : folder === page.folder))
+  const shells = new Map(pages.map((page) => [page.folder, page]))
+  const wholes = new Map(pages.filter((page) => page.isWhole).map((page) => [page.folder, page]))
+  const shellOf = (folder) => {
+    if (shells.has(folder)) return shells.get(folder)
+    const above = nearest(folder, wholes)
+    return above !== undefined && appOf(folder) === appOf(above) ? wholes.get(above) : undefined
+  }
   const html = named((name) => name === "index.html")
-  const roots = []
+  const roots = new Set()
   for (const path of html.sort((a, b) => depthOf(a) - depthOf(b) || (a < b ? -1 : 1))) {
     const folder = nameOf(folderOf(path)) === "public" ? folderOf(folderOf(path)) : folderOf(path)
     const shell = shellOf(folder)
-    if (shell) { interfaces.push({ file: path, by: shell.by }); continue }
+    if (shell) { interfaces.push({ file: path, folder, by: shell.by }); continue }
     // Pages below another page are the same site, unless they are an app of their own.
-    const above = isOwnApp(folder) ? undefined : roots.find((root) => isInside(folder, root) && appOf(folder) === appOf(root))
-    if (above === undefined) roots.push(folder)
+    let above = isOwnApp(folder) ? undefined : nearest(folder, roots)
+    if (above !== undefined && appOf(folder) !== appOf(above)) above = undefined
+    if (above === undefined) roots.add(folder)
     add("web", above ?? folder, path)
   }
   for (const [folder, manifest] of manifests) for (const name of pageFrameworks) {
@@ -207,16 +225,15 @@ export function detect(project) {
     if (!group) continue
     const file = under(folder, "package.json")
     const shell = shellOf(folder)
-    if (shell) interfaces.push({ file, by: shell.by })
+    if (shell) interfaces.push({ file, folder, by: shell.by })
     else if (name !== "@angular/core" || has.has(under(folder, "angular.json"))) add("web", folder, file, group + "." + name)
   }
 
   // ---- commands, operations, libraries and services ----
 
-  for (const path of named((name) => /^(openapi|swagger)\.(json|ya?ml)$/.test(name))) add("api", folderOf(path), path)
   for (const [folder, manifest] of manifests) {
     const file = under(folder, "package.json")
-    for (const name of apiFrameworks.node) if (own(manifest.dependencies, name) !== undefined) add("api", folder, file, "dependencies." + name)
+    for (const name of apiFrameworks.node) if (own(manifest.dependencies, name) !== undefined) serve(folder, file, "dependencies." + name, name)
     for (const name of queueClients) if (own(manifest.dependencies, name) !== undefined) add("service", folder, file, "dependencies." + name)
     const bin = own(manifest, "bin")
     if (typeof bin === "string" || (isRecord(bin) && Object.keys(bin).length)) add("cli", folder, file, "bin")
@@ -226,6 +243,8 @@ export function detect(project) {
     if (entry && manifest.private !== true && !field(manifest, "electron")) add("library", folder, file, entry)
   }
 
+  const programs = new Map() // src/bin of a crate -> its files
+  for (const path of files) if (path.endsWith(".rs") && nameOf(folderOf(path)) === "bin") programs.set(folderOf(path), [...(programs.get(folderOf(path)) ?? []), path])
   for (const path of named((name) => name === "Cargo.toml")) {
     languages.add("rust")
     const folder = folderOf(path)
@@ -236,7 +255,7 @@ export function detect(project) {
     const isTauri = dependency("tauri")
     const api = apiFrameworks.cargo.filter(dependency)
     const hasMain = has.has(under(folder, "src/main.rs"))
-    for (const name of api) if (!isTauri) add("api", folder, path, "dependencies." + name)
+    for (const name of api) if (!isTauri) serve(folder, path, "dependencies." + name, name)
     const bins = tables.filter((t) => t.name === "bin").map((t) => ({ name: t.keys.get("name")?.match(/["']([^"']+)["']/)?.[1] ?? "?", path: t.keys.get("path")?.match(/["']([^"']+)["']/)?.[1] }))
     const others = bins.filter((bin) => bin.path !== "src/main.rs" && (bin.path !== undefined || bins.length > 1 || !hasMain))
     const parser = argumentParsers.find(dependency)
@@ -244,19 +263,21 @@ export function detect(project) {
       if (parser) for (const bin of others) add("cli", folder, path, "bin: " + bin.name)
     } else if (bins.length) for (const bin of bins) add("cli", folder, path, "bin: " + bin.name)
     else if (hasMain) add("cli", folder, under(folder, "src/main.rs"))
-    for (const file of files) if (folderOf(file) === under(folder, "src/bin") && file.endsWith(".rs") && (parser || !(isTauri || api.length))) add("cli", folder, file)
+    if (parser || !(isTauri || api.length)) for (const file of programs.get(under(folder, "src/bin")) ?? []) add("cli", folder, file)
     if (!isTauri && table("package").get("publish") !== "false" && (table("lib") || has.has(under(folder, "src/lib.rs")))) add("library", folder, table("lib") ? path : under(folder, "src/lib.rs"), table("lib") ? "lib" : undefined)
   }
 
+  const modules = new Set(named((name) => name === "go.mod").map(folderOf))
+  const mainsOf = new Map([...modules].map((folder) => [folder, []]))
+  if (modules.size) for (const path of files) if (nameOf(path) === "main.go") mainsOf.get(nearest(folderOf(path), modules))?.push(path)
   for (const path of named((name) => name === "go.mod")) {
     const folder = folderOf(path)
     const content = (text(path) ?? "").replace(/\/\/[^\n]*/g, "")
-    for (const name of apiFrameworks.go) if (new RegExp("^[ \\t]*(?:require[ \\t]+)?" + name.replace(/[.]/g, "\\.") + "(?:/v\\d+)?\\s+v", "m").test(content)) add("api", folder, path, "require " + name)
-    const inner = named((name) => name === "go.mod").map(folderOf).filter((other) => other !== folder && isInside(other, folder))
-    const mains = files.filter((file) => nameOf(file) === "main.go" && isInside(file, folder) && !inner.some((other) => isInside(file, other)))
+    for (const name of apiFrameworks.go) if (new RegExp("^[ \\t]*(?:require[ \\t]+)?" + name.replace(/[.]/g, "\\.") + "(?:/v\\d+)?\\s+v", "m").test(content)) serve(folder, path, "require " + name, name)
+    const mains = mainsOf.get(folder)
     for (const file of mains) {
       const source = text(file) ?? ""
-      if (/"net\/http"/.test(source) && /\bListenAndServe/.test(source)) add("api", folder, file, "net/http ListenAndServe")
+      if (/"net\/http"/.test(source) && /\bListenAndServe/.test(source)) serve(folder, file, "net/http ListenAndServe", "net/http")
       else if (!/^[ \t]*package[ \t]+main\b/m.test(source)) continue
       else if (!apiFrameworks.go.some((name) => source.includes('"' + name))) add("cli", folder, file)
     }
@@ -267,7 +288,7 @@ export function detect(project) {
     const folder = folderOf(path)
     const content = text(path) ?? ""
     const isList = path.endsWith(".txt")
-    for (const name of apiFrameworks.python) if (new RegExp(isList ? "^[ \\t]*" + name + "[ \\t]*(?:[\\[=<>~!;#]|$)" : "[\"']" + name + "\\s*(?:[\\[=<>~!;][^\"']*)?[\"']|^" + name + "[ \\t]*=", "mi").test(content)) add("api", folder, path, name)
+    for (const name of apiFrameworks.python) if (new RegExp(isList ? "^[ \\t]*" + name + "[ \\t]*(?:[\\[=<>~!;#]|$)" : "[\"']" + name + "\\s*(?:[\\[=<>~!;][^\"']*)?[\"']|^" + name + "[ \\t]*=", "mi").test(content)) serve(folder, path, name, name)
     if (isList) continue
     const tables = toml(content)
     const scripts = tables.find((t) => t.name === "project.scripts" || t.name === "tool.poetry.scripts")
@@ -290,6 +311,7 @@ export function detect(project) {
   // ---- native apps ----
 
   for (const path of named((name) => /^build\.gradle(\.kts)?$/.test(name))) {
+    if (/kotlin|com\.android\./i.test(text(path) ?? "")) languages.add("kotlin")
     const lines = (text(path) ?? "").split("\n").filter((line) => !/\bapply\s*\(?\s*false|^\s*\/\//.test(line))
     const plugin = (name) => lines.some((line) => line.includes("com.android." + name) || new RegExp("libs\\.plugins\\.[\\w.]*android\\.?" + name + "\\b", "i").test(line))
     if (plugin("application")) add("android", folderOf(path), path, "com.android.application")
@@ -317,9 +339,24 @@ export function detect(project) {
     if (/\.library\s*\(/.test(content)) add("library", folderOf(path), path, "library")
   }
 
+  // The description of an API is evidence of the API beside it. Alone, it is an API whose code is somewhere else.
+  const apis = new Set([...found.values()].filter(({ id }) => id === "api").map(({ folder }) => folder))
+  for (const path of named((name) => /^(openapi|swagger)\.(json|ya?ml)$/.test(name))) add("api", nearest(folderOf(path), apis) ?? (apis.size === 1 ? [...apis][0] : folderOf(path)), path)
+
+  // A server can also send pages, and its manifest does not say it.
+  const templates = files.filter(isTemplate)
+  const mayRender = []
+  for (const { folder, file, field, name } of servers) {
+    if (mayRender.some((other) => other.folder === folder) || found.has("web\n" + folder)) continue
+    const template = templates.find((path) => isInside(path, folder))
+    if (template) mayRender.push({ folder, file: template, name })
+    else if (canRender.has(name)) mayRender.push({ folder, file, field, name })
+  }
+
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   return {
-    destinations: [...found.values()].sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder)),
+    mayRender: mayRender.sort((a, b) => order(a.folder, b.folder)),
+    destinations: [...found.values()].map(({ seen: _, ...place }) => place).sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder)),
     interfaces: interfaces.sort((a, b) => order(a.file, b.file)),
     languages: [...languages].sort(),
   }
