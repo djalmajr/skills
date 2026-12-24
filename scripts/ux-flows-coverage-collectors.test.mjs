@@ -2,6 +2,7 @@
 // stand-ins have only the calls the templates use. go-cover.mjs runs over the
 // real Go in ux-flows-coverage-formats.test.mjs.
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { afterEach, test } from "node:test"
 import { cleanUp, coverage, project, report } from "./ux-flows-coverage-fixture.test.mjs"
 
@@ -132,4 +133,49 @@ finish()
   assert.equal(run.status, 0, run.all)
   assert.match(run.stdout, /src\/page\.js\?v=1 counted globalThis false true\nsrc\/page\.test\.js left as it is\nsrc\/types\.d\.ts left as it is\nother\/page\.js left as it is\n/)
   assert.deepEqual(report(root).total["platform:page"].sum.functions, { hit: 1, total: 2 })
+})
+
+// Runs the plugin in a project of its own, with a stand-in that writes the
+// counters of a branch as istanbul-lib-instrument does.
+const instrumented = (steps) => {
+  const root = project({
+    "package.json": { type: "module" },
+    "suite.mjs": `
+import { countCoverage } from "./tools/coverage/vite-istanbul.mjs"
+const plugin = countCoverage()
+const transform = (file, code = "") => plugin.transform(code, process.cwd() + "/" + file)
+${steps}
+`,
+    ...module("istanbul-lib-instrument", `exports.createInstrumenter = () => ({ lastSourceMap: () => null, instrumentSync: (code) =>
+  "function cov_1a() { return globalThis.counters }\\nexport const pick = (on) => on ? (cov_1a().b[12][0]++, 'yes') : (cov_1a().b[12][1]++, 'no');" + code })`),
+  })
+  const run = spawnSync(process.execPath, ["suite.mjs"], { cwd: root, encoding: "utf8", timeout: 60_000 })
+  assert.equal(run.status, 0, run.stderr)
+  return JSON.parse(run.stdout)
+}
+
+test("the counter of a branch in a JSX file is not a call, and adds to the same place", () => {
+  const seen = instrumented(`
+const seen = {}
+for (const file of ["src/page.tsx", "src/page.jsx?v=1", "src/page.ts"]) {
+  // A file can hold text that looks like a counter, and end in a comment.
+  const { code } = await transform(file, "\\nexport const text = 'cov_2b().b[1][0]++'\\n// the end")
+  globalThis.counters = { b: { 12: [0, 0] } }
+  const { pick, text } = await import("data:text/javascript," + encodeURIComponent(code))
+  const said = [pick(true), pick(false), pick(false)]
+  seen[file] = { calls: code.split("export const pick")[1].split("\\n")[0].includes("cov_1a()"), said, text, counted: globalThis.counters.b[12] }
+}
+console.log(JSON.stringify(seen))
+`)
+  const same = { said: ["yes", "no", "no"], text: "cov_2b().b[1][0]++", counted: [1, 2] }
+  assert.deepEqual(seen, { "src/page.tsx": { calls: false, ...same }, "src/page.jsx?v=1": { calls: false, ...same }, "src/page.ts": { calls: true, ...same } })
+})
+
+test("a module that Vite writes about a file is not counted as the file", () => {
+  const counted = instrumented(`
+const counted = {}
+for (const query of ["", "?v=1", "?worker_file&type=module", "?url=1", "?worker", "?worker&url", "?worker&inline", "?sharedworker", "?import&raw", "?raw", "?url"]) counted[query] = (await transform("src/job.ts" + query)) !== null
+console.log(JSON.stringify(counted))
+`)
+  assert.deepEqual(counted, { "": true, "?v=1": true, "?worker_file&type=module": true, "?url=1": true, "?worker": false, "?worker&url": false, "?worker&inline": false, "?sharedworker": false, "?import&raw": false, "?raw": false, "?url": false })
 })
