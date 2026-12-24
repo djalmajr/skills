@@ -353,7 +353,8 @@ function besideConfig(text, code, value) {
 /**
  * The folder of the page of a Vite config, and the folder it writes to, as they
  * are written. A value that is computed is undefined: it is not guessed. The one
- * exception is a root that starts at the address of the config itself.
+ * exception is a root that starts at the address of the config itself, in a
+ * configuration written as an object: in a function, a `root` may be of something else.
  */
 export function readVite(source) {
   const read = exported(source)
@@ -361,9 +362,10 @@ export function readVite(source) {
     const { text, code, node } = read
     const config = record(text, code, node.at)
     const build = record(text, code, config.at("build"))
-    const plainOf = (fields, key, usual) => { const value = fields.value(key); return value ? (value.isPlain ? value.text : undefined) : fields.isWhole ? usual : undefined }
+    const plainOf = (fields, key, usual, value = fields.value(key)) => (value ? (value.isPlain ? value.text : undefined) : fields.isWhole ? usual : undefined)
+    const at = config.value("root")
     // A spread may bring another root.
-    const root = plainOf(config, "root", ".") ?? (config.isWhole ? besideConfig(text, code, config.value("root")) : undefined)
+    const root = plainOf(config, "root", ".", at) ?? (config.isWhole ? besideConfig(text, code, at) : undefined)
     return { root, outDir: config.has("build") || config.isWhole ? plainOf(build, "outDir", "dist") : undefined }
   }
   // The configuration is what a function gives back: a field that is written once has one value.
@@ -374,7 +376,7 @@ export function readVite(source) {
     const all = [...code.matchAll(new RegExp("(?<![\\w$.])" + key + "\\b\\s{0,20}([:,}])", "g"))]
     if (!all.length) return usual
     const value = all.length === 1 && all[0][1] === ":" ? written(text, code, all[0].index + all[0][0].length) : undefined
-    return value?.isPlain ? value.text : key === "root" ? besideConfig(text, code, value) : undefined
+    return value?.isPlain ? value.text : undefined
   }
   return { root: only("root", "."), outDir: only("outDir", "dist") }
 }

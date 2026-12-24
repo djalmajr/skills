@@ -354,7 +354,6 @@ test("a root that a config takes from its own address is a folder that is known"
     rooted("page", `${node}const page: string = fileURLToPath(\n  new URL(".", import.meta.url),\n)\n`),
     rooted(here('"."').replace("fileURLToPath", "toPath"), 'import { fileURLToPath as toPath } from "url"\n'),
     rooted("url." + here('"."'), 'import * as url from "node:url"\n'),
-    `${node}export default defineConfig(({ mode }) => ({ root: ${here('"."')}, build: { outDir: "../dist" } }))`,
   ]) {
     const { root, outDir } = readVite(config)
     assert.deepEqual([root?.replace("/", ""), outDir], [".", "../dist"], config)
@@ -385,7 +384,16 @@ test("a root that only looks like the address of the config is not guessed", () 
     rooted(here('"."'), ""),
     rooted(here('"."'), node, ", ...shared"),
     rooted("page", `${node}let page = ${here('"."')}\n`),
+    // In a function, the `root` that is found may be of something else.
+    `${node}const paths = { root: ${here('".."')} }\nexport default defineConfig(({ mode }) => ({ build: { outDir: "../dist" } }))`,
+    `${node}export default defineConfig(({ mode }) => ({ test: { root: ${here('"./tests"')} } }))`,
   ]) assert.equal(readVite(config).root, undefined, config)
+  // In an object, only its own field counts.
+  assert.equal(readVite(`${node}export default defineConfig({ test: { root: ${here('"./tests"')} } })`).root, ".")
+  // The folder of the build starts at the root, and not at the config.
+  for (const wrap of [(fields) => `defineConfig(${fields})`, (fields) => `defineConfig(() => (${fields}))`]) {
+    assert.equal(readVite(`${node}export default ${wrap(`{ root: "web", build: { outDir: ${here('"../dist"')} } }`)}`).outDir, undefined)
+  }
 })
 
 const site = { "site/index.html": "", "site/package.json": {}, "site/vite.config.ts": 'export default { build: { outDir: "../dist" } }' }
