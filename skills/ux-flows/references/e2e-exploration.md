@@ -59,13 +59,16 @@ Node trap: the CLI requires Node 22.22.3 or newer on the 22 line, or 24.8.0 or n
 
 ### Targets
 
-Configure each target that applies to the project; a target that does not apply stays recorded with the surface that was evaluated and the reason, so a later run does not silently assume the default covers it. Install the package each non-web target uses, beside the runner in [Install](#install).
+Configure a target for each destination of the project. `/ux-flows doctor` lists them, with the engine, the computer it runs from, how far it goes and the packages to install, beside the runner in [Install](#install): the facts are in one place, explained in [the destinations reference](destinations.md). A destination that does not apply stays recorded in `ux.destinations` with its reason, so a later run does not silently assume the default covers it.
 
-- **web** — the default (`@e2e-dev/web`).
-- **API HTTP** — uses the `request` fixture; an API-only target omits `engine`.
-- **mobile** — `@e2e-dev/mobile`, with `engine: mobile({ platform: 'ios' | 'android' })`; it needs Xcode (iOS) or the Android SDK (Android), and `npx e2e doctor` diagnoses that setup.
-- **desktop macOS** — `@e2e-dev/desktop` (experimental: pin the exact version, without `^`), on macOS 13 or later, with the Accessibility and Screen Recording permissions granted.
-- **Electron** — `@e2e-dev/electron`.
+The form of each target in the config:
+
+- **web**: `engine: web()`.
+- **API HTTP**: no `engine`; the tests use the `request` fixture.
+- **mobile**: `engine: mobile({ platform: 'ios' })` or `'android'`, one target per platform. Write the platform as text: `doctor` does not run the config, and a computed value reads as "could not tell".
+- **desktop macOS**: `engine: desktop()`.
+- **Electron**: `engine: electron()`.
+- **Tauri 2, desktop window**: `engine: tauri({ ... })` of `e2e-tauri`, with the options in its README.
 
 After the skill, the MCP server and the targets are in place, run the checks in [Verify the setup](#verify-the-setup) and confirm the MCP server is connected before the first run against each target.
 

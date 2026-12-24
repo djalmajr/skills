@@ -3,6 +3,7 @@ import { accessSync, constants, readFileSync, readdirSync, realpathSync, statSyn
 import { homedir } from "node:os"
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { askServer, documentedForm, installedE2E, launcherProblem, registrations, upwards, userPlaces } from "./doctor-mcp.mjs"
+import { declarations, inspect, printable } from "./destinations.mjs"
 
 const defaults = {
   walkthrough: { tool: "session-browser", requirement: "required" },
@@ -20,6 +21,7 @@ const toolsByMode = {
 }
 const e2ePackages = ["e2e", "@e2e-dev/web", "ai", "@ai-sdk/openai-compatible"]
 const packagesByTool = { playwright: ["@playwright/test"], e2e: e2ePackages, tear: ["@anomaly/tear", "@anomaly/tear-browser"] }
+const webPackages = ["@e2e-dev/web", "@anomaly/tear-browser"]
 const tearBrowserHint = "; then install the headless Chromium for the playwright-core version that @anomaly/tear-browser pins in its package.json: npx playwright-core@<that version> install chromium-headless-shell (without the version, it installs the project's own Playwright build)"
 const levels = ["required", "optional", "disabled"]
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
@@ -81,6 +83,9 @@ function loadSettings(root) {
       if ("hint" in item && typeof item.hint !== "string") errors.push(label + ".hint must be a string")
     }
   }
+  const { errors: wrong, declared } = declarations(ux.destinations, root)
+  errors.push(...wrong.map(printable))
+  settings.destinations = declared
   if (errors.length) throw new Error(errors.join("\n"))
   return settings
 }
@@ -149,9 +154,9 @@ function packageInfo(dir) {
 }
 
 function setupHint(root, dir, packages, declared) {
-  const manifest = packageInfo(dir)
+  const manifest = otherPackage(dir)
   const locks = { pnpm: ["pnpm-lock.yaml"], yarn: ["yarn.lock"], bun: ["bun.lock", "bun.lockb"], npm: ["package-lock.json"] }
-  const manager = manifest.packageManager?.split("@")[0] ??
+  const manager = (typeof manifest.packageManager === "string" ? manifest.packageManager.split("@")[0] : undefined) ??
     Object.keys(locks).find((key) => locks[key].some((file) => isFile(join(dir, file)) || isFile(join(root, file)))) ?? "npm"
   const install = declared ? manager + " install" :
     ({ npm: "npm install --save-dev", pnpm: "pnpm add -D", yarn: "yarn add --dev", bun: "bun add -d" }[manager] ?? "npm install --save-dev") + " " + packages.join(" ")
@@ -301,6 +306,36 @@ async function inspectCoverage(root, { config, requirement }) {
   }
 }
 
+/** One line for each place the product runs. A missing target never changes the exit code. */
+function inspectDestinations(root, { destinations, interfaces, links, warnings }, manifestDir, dirs, isE2EOn) {
+  const say = (level, text) => report(level, printable(text))
+  for (const text of warnings) say("WARN", "destinations: " + text)
+  if (links) say("INFO", "destinations: " + links + " links were not followed")
+  if (!destinations.length) return say("INFO", "destinations: none was recognised; the suggestions above assume a page. Declare what the project offers in ux.destinations")
+  say("INFO", "destinations: covered means that a configured target drives it, not that it was tested; /ux-flows plan proposes the tests for each one")
+  for (const { file, by } of interfaces) say("INFO", "destinations: " + file + " is taken as the interface of the app of " + by + "; declare web in ux.destinations if it is also published as a page")
+  for (const place of destinations) {
+    const label = "destination " + place.id + " (" + place.folder + "): "
+    const evidence = "; found by " + place.evidence.map(({ file, field }) => file + (field === undefined ? "" : " (" + field + ")")).join(", ") + (place.isAssumed ? "; the system is assumed, because the project does not declare which ones it is built for" : "")
+    const fact = ({ source, read }) => " [" + source + ", read on " + read + "]"
+    if (place.status === "not applicable") say("SKIP", label + "declared not applicable: " + place.reason + evidence)
+    else if (place.status === "no tool known") say(place.screen ? "WARN" : "INFO", label + "not driven by any configured target, and no tool of this skill drives it: " + place.why + "; use instead " + place.instead + fact(place) + evidence)
+    else if (place.status === "covered") {
+      const used = place.tools.filter(({ id }) => place.targets.some((target) => target.driver === id))
+      say("OK", label + "covered by a configured target (" + place.targets.map(({ config }) => config).filter((path, index, all) => all.indexOf(path) === index).join(", ") + "), not proof that it was tested; " + used.map((row) => row.tool + ", from " + row.from + (row.stated ? "" : "; " + row.reach) + fact(row)).join("; ") + evidence)
+    } else {
+      const isUnknown = place.status === "could not tell"
+      // One tool is enough: the first row of the matrix is the one to suggest.
+      const [row] = place.tools
+      const packages = row.install.filter((name) => packageDir(name.replace(/(?<=.)@[\d.]+$/, "").replace(/^https:.*\/([\w-]+?)-[\d.]+\.tgz$/, "$1"), dirs) === undefined)
+      const step = !isE2EOn ? "the modes that use e2e are disabled or use another tool"
+        : (packages.length ? setupHint(root, manifestDir, packages, false) + ", then add its target to the e2e config" : "its packages are installed: add its target to the e2e config") + (row.exact ? "; pin the exact version of " + row.exact.join(", ") : "")
+      say(isE2EOn ? "WARN" : "INFO", label + (isUnknown ? "could not tell whether a configured target drives it: " + place.doubts.join("; ") + "; if none does, " : "available, not configured: ") +
+        row.tool + (row.experimental ? " (experimental)" : "") + ", from " + row.from + ": " + row.reach + "; " + step + fact(row) + evidence)
+    }
+  }
+}
+
 async function doctor(root, start) {
   if (!isDirectory(root)) throw new Error("project root is not a directory: " + root)
   const settings = loadSettings(root)
@@ -309,6 +344,11 @@ async function doctor(root, start) {
   const roots = [...new Set([runnerRoot, root])]
   const manifestDir = roots.find((dir) => isFile(join(dir, "package.json"))) ?? root
   const withTools = new Set(roots) // and the apps of a monorepo that have a tool
+  const known = inspect(root, settings.destinations)
+  const applied = known.destinations.filter(({ status }) => status !== "not applicable")
+  // With nothing recognised there is no reason to leave the page out: the general suggestion stays.
+  const hasPage = !known.destinations.length || applied.some(({ id }) => id === "web" || id === "flutter-web")
+  const hasScreen = !known.destinations.length || applied.some(({ screen }) => screen)
   const inUse = new Map() // tool -> the strongest requirement of the enabled modes that use it
 
   for (const mode of Object.keys(defaults)) {
@@ -318,10 +358,10 @@ async function doctor(root, start) {
       report("INFO", mode + ": session-browser selected; verify the live browser in the agent session; a journey without a screen needs only the terminal")
       continue
     }
-    const packages = packagesByTool[tool]
+    const packages = hasPage ? packagesByTool[tool] : packagesByTool[tool].filter((name) => !webPackages.includes(name))
     const packageName = packages[0]
     const declares = (dir) => {
-      const manifest = roots.includes(dir) ? packageInfo(dir) : otherPackage(dir)
+      const manifest = otherPackage(dir)
       return manifest.dependencies?.[packageName] || manifest.devDependencies?.[packageName]
     }
     const isReady = (dirs) => (tool === "tear" ? packages : [packageName]).every((name) => packageDir(name, dirs) !== undefined)
@@ -339,9 +379,13 @@ async function doctor(root, start) {
     const dirs = [...withTools]
     const configDir = dirs.find((dir) => ["ts", "js", "mts", "mjs", "cts", "cjs"].some((ext) => isFile(join(dir, tool + ".config." + ext))))
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
-    const extraHint = tool === "tear" ? tearBrowserHint : ""
+    const extraHint = tool === "tear" && hasPage ? tearBrowserHint : ""
     const other = tool === "e2e" && !available && findExecutable(tool, roots) !== undefined
     if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
+    else if (!available && !declaringDir && !configDir && requirement === "optional" && tool === "playwright" && !hasPage)
+      report("INFO", mode + ": playwright drives pages, and no page was found; for each destination, see below")
+    else if (!available && !declaringDir && !configDir && requirement === "optional" && mode === "exploration" && !hasScreen)
+      report("INFO", mode + ": e2e explore needs a screen, and none was found; explore in the session's terminal (references/e2e-exploration.md#journeys-without-a-screen)")
     else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
     const present = available || packages.some((name) => packageDir(name, dirs) !== undefined)
     if ((tool === "e2e" || tool === "tear") && (present || declaringDir || configDir || requirement === "required"))
@@ -351,6 +395,8 @@ async function doctor(root, start) {
     else if (heavyRuns === "ci") report("INFO", mode + ": heavy runs go to CI" + (heavyRunsDeclared ? " (ux." + mode + ".heavyRuns)" : " by default; set ux." + mode + ".heavyRuns to local if the developer prefers to run them locally"))
   }
   const dirs = [...withTools]
+  const isE2EOn = ["walkthrough", "exploration", "regression"].some((mode) => settings[mode].requirement !== "disabled" && settings[mode].tool === "e2e")
+  inspectDestinations(root, known, manifestDir, dirs, isE2EOn)
   const folders = [...new Set(dirs.flatMap(upwards))]
   for (const [tool, requirement] of inUse) {
     inspectSkill(tool, folders, tool === "e2e" ? "e2e-inc/e2e" : "anomalyco/tear")

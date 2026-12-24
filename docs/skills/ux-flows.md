@@ -17,11 +17,12 @@ Open the consumer project in the assistant and choose an operation.
 /ux-flows run <id-or-path>
 /ux-flows all
 /ux-flows explore <id-or-path>
+/ux-flows plan
 /ux-flows coverage [adopt|run|report|record]
 /ux-flows doctor
 ```
 
-Use `new` when a feature introduces a new user goal. Use `discover` when no catalog exists yet or when a migration left the list out of date.
+Use `plan` to see where the product runs (web, API, desktop, phones, command line), which tool drives each place and which tests are missing there. It proposes; you decide what to do. Use `new` when a feature introduces a new user goal. Use `discover` when no catalog exists yet or when a migration left the list out of date.
 
 A flow starts at the application's entry point. Describe the links a person follows, the fields they fill in, and the options they select. If they can reach the next screen only by typing its URL, record where navigation broke down.
 

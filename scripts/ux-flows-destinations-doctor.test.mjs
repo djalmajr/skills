@@ -1,0 +1,143 @@
+// What /ux-flows doctor says for each destination, and what it suggests to install.
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { afterEach, test } from "node:test"
+import { cleanUp, doctor, fixture, settings, SKILL } from "./ux-flows-doctor-fixture.test.mjs"
+
+afterEach(cleanUp)
+
+const line = (result, id) => {
+  const lines = result.about(`destination ${id} `)
+  assert.equal(lines.length, 1, `${id}: ${result.text}`)
+  return lines[0]
+}
+const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name }]))
+const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({}) }] }'
+const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
+
+test("a Tauri app for phones with only a desktop target: the phones and Windows are said", () => {
+  const result = doctor(fixture({ ...tauri, "e2e.config.ts": desktopTarget }))
+  assert.equal(result.status, 0)
+  for (const [id, folder] of [["tauri-android", "android"], ["tauri-ios", "apple"]]) {
+    const said = line(result, id)
+    assert.match(said, /^WARN .*: available, not configured: @e2e-dev\/mobile/)
+    assert.match(said, /an app made of a web view is not stated by the docs; try one screen first; in \. run npm install --save-dev e2e @e2e-dev\/mobile, then add its target/)
+    assert.ok(said.endsWith(`[https://e2e.com/docs/mobile, read on 2026-12-23]; found by src-tauri/gen/${folder}`), said)
+  }
+  assert.match(line(result, "tauri-windows"), /^WARN .*: not driven by any configured target, and no tool of this skill drives it: e2e-tauri is untested on Windows.*; use instead WebdriverIO/)
+  for (const id of ["tauri-macos", "tauri-linux"]) assert.match(line(result, id), /^OK .*: covered by a configured target \(e2e\.config\.ts\), not proof that it was tested; e2e-tauri/)
+  assert.match(result.text, /^INFO +destinations: covered means that a configured target drives it, not that it was tested/m)
+})
+
+test("an installed package without a target covers nothing", () => {
+  const result = doctor(fixture({ ...tauri, ...installed("e2e", "@e2e-dev/mobile", "e2e-tauri") }))
+  for (const id of ["tauri-android", "tauri-ios", "tauri-macos", "tauri-linux"]) assert.match(line(result, id), /^WARN .*: available, not configured: .*; its packages are installed: add its target to the e2e config/)
+  assert.doesNotMatch(result.text, /covered by a configured target/)
+})
+
+test("only what is missing is asked for, with the package manager of the project", () => {
+  const result = doctor(fixture({ ...tauri, "pnpm-lock.yaml": "", ...installed("e2e") }))
+  assert.match(line(result, "tauri-ios"), /in \. run pnpm add -D @e2e-dev\/mobile, then/)
+  assert.match(line(result, "tauri-macos"), /in \. run pnpm add -D https:\/\/github\.com\/\S+\/e2e-tauri-[\d.]+\.tgz, then .*; pin the exact version of e2e/)
+})
+
+const web = /@e2e-dev\/web|@playwright\/test|tear-browser|chromium/i
+test("a project without a page gets no suggestion of a web package", () => {
+  const projects = {
+    api: { "openapi.json": {} },
+    command: { "package.json": { private: true, bin: "a.mjs" } },
+    library: { "package.json": { exports: "./a.mjs" } },
+    service: { "Procfile": "" },
+    phone: { "app/build.gradle": "com.android.application" },
+    tauri,
+  }
+  for (const [what, files] of Object.entries(projects)) {
+    const result = doctor(fixture(files))
+    assert.equal(result.status, 0, what)
+    assert.doesNotMatch(result.text, web, what)
+    assert.match(result.about("regression: playwright")[0], /^INFO .*playwright drives pages, and no page was found/, what)
+    assert.match(result.about("races: tear")[0], /^WARN .*npm install --save-dev @anomaly\/tear$/, what)
+  }
+  assert.match(doctor(fixture(projects.command)).about("exploration")[0], /^INFO .*needs a screen, and none was found; explore in the session's terminal/)
+  assert.match(doctor(fixture(projects.phone)).about("exploration")[0], /^WARN .*npm install --save-dev e2e ai @ai-sdk\/openai-compatible$/)
+  // The control: with a page, each of them is suggested.
+  const page = doctor(fixture({ "index.html": "" }))
+  for (const name of ["@e2e-dev/web", "@playwright/test", "@anomaly/tear-browser"]) assert.ok(page.text.includes(name), name)
+  assert.match(line(page, "web"), /^WARN .*npm install --save-dev e2e @e2e-dev\/web, then/)
+})
+
+test("a tool that is required stays an error without a page", () => {
+  const result = doctor(fixture({ "openapi.json": {}, ...settings({ regression: { requirement: "required" }, exploration: { requirement: "required" } }) }))
+  assert.equal(result.status, 1)
+  for (const mode of ["regression: playwright", "exploration: e2e"]) assert.match(result.about(mode)[0], /^ERROR .*is missing \(required\)/)
+})
+
+test("without a mode that uses e2e, nothing is suggested to install for it", () => {
+  const off = { requirement: "disabled" }
+  const result = doctor(fixture({ "openapi.json": {}, ...settings({ exploration: off }) }))
+  assert.match(line(result, "api"), /^INFO .*the modes that use e2e are disabled or use another tool/)
+  assert.doesNotMatch(result.text, /npm install --save-dev e2e/)
+})
+
+test("a config in doubt is said as a doubt, with its path", () => {
+  const result = doctor(fixture({ "index.html": "", "e2e.config.ts": 'import { a } from "./a";\nexport default { targets: [{ engine: a }] }' }))
+  assert.equal(result.status, 0)
+  assert.match(line(result, "web"), /^WARN .*: could not tell whether a configured target drives it: e2e\.config\.ts: it has an engine this check does not know; if none does, @e2e-dev\/web/)
+})
+
+// ---- ux.destinations ----
+
+test("what does not apply is said with its reason, detected or not, and asks for nothing", () => {
+  const result = doctor(fixture({ ...tauri, ...settings({ destinations: [
+    { destination: "tauri-ios", applies: false, reason: "not published yet" },
+    { destination: "electron-linux", applies: false, reason: "src/ has no Electron" },
+    { destination: "web", path: "src-tauri" },
+  ] }) }))
+  assert.equal(result.status, 0)
+  assert.match(line(result, "tauri-ios"), /^SKIP .*: declared not applicable: not published yet; found by src-tauri\/gen\/apple$/)
+  assert.match(line(result, "electron-linux"), /^SKIP .*: declared not applicable: src\/ has no Electron; found by skills\.config\.json \(ux\.destinations\[1\]\)$/)
+  assert.match(line(result, "web"), /^WARN +destination web \(src-tauri\): available, not configured: .*found by skills\.config\.json \(ux\.destinations\[2\]\)$/)
+  assert.match(result.text, /@playwright\/test/) // the page was declared
+})
+
+test("a page that does not apply brings no web package", () => {
+  assert.doesNotMatch(doctor(fixture({ "index.html": "", ...settings({ destinations: [{ destination: "web", applies: false, reason: "a sample" }] }) })).text, web)
+})
+
+test("each wrong declaration has its own message, in the doctor and in the script", () => {
+  const wrong = [
+    [{ destination: "web", applies: false }, "ux.destinations[0].reason: say why web does not apply"],
+    [{ destination: "web", applies: false, reason: "  " }, "ux.destinations[0].reason: say why web does not apply"],
+    [{ destination: "web", reason: "a" }, "ux.destinations[0].reason goes with applies: false"],
+    [{ destination: "watch" }, 'ux.destinations[0].destination: there is no destination "watch"; use one of web, api, cli'],
+    [{ destination: "toString" }, 'ux.destinations[0].destination: there is no destination "toString"'],
+    [{ destination: "web", path: "gone" }, 'ux.destinations[0].path: there is no folder "gone" in the project'],
+    [{ destination: "web", path: "../a" }, "ux.destinations[0].path must be a non-empty project-relative path"],
+    [{ destination: "web", applies: "no" }, "ux.destinations[0].applies must be true or false"],
+    [{ destination: "web", aplies: false }, 'ux.destinations[0]: there is no field "aplies"'],
+    ["web", "ux.destinations[0] must contain an object"],
+  ]
+  for (const [item, message] of wrong) {
+    const root = fixture({ "index.html": "", ...settings({ destinations: [item] }) })
+    const result = doctor(root)
+    assert.equal(result.status, 1, message)
+    assert.ok(result.text.startsWith(`ERROR   ${message}`), `${message}\n${result.text}`)
+    const alone = spawnSync(process.execPath, [join(SKILL, "scripts/destinations.mjs"), root], { encoding: "utf8" })
+    assert.equal(alone.status, 1)
+    assert.ok(alone.stderr.startsWith(`ERROR   ${message}`), alone.stderr)
+    assert.equal(alone.stdout, "")
+  }
+  const twice = doctor(fixture(settings({ destinations: [{ destination: "web" }, { destination: "web", applies: false, reason: "a" }] })))
+  assert.match(twice.text, /^ERROR +ux\.destinations\[1\]: web is declared twice/)
+  assert.match(doctor(fixture(settings({ destinations: {} }))).text, /^ERROR +ux\.destinations must be an array/)
+})
+
+test("the example of the reference is accepted as written", () => {
+  const example = readFileSync(join(SKILL, "references/destinations.md"), "utf8").match(/```json\n([\s\S]*?)```/)[1]
+  const result = doctor(fixture({ "apps/site/a.txt": "", "skills.config.json": example }))
+  assert.equal(result.status, 0, result.text)
+  assert.match(line(result, "web"), /^WARN +destination web \(apps\/site\)/)
+  assert.match(line(result, "tauri-ios"), /^SKIP .*not published yet/)
+})
