@@ -342,8 +342,18 @@ export function readPlaywright(source) {
 }
 
 /**
+ * The path in `fileURLToPath(new URL("<path>", import.meta.url))`, which starts at the folder of the config, or
+ * nothing. Only a path that means the same in an address and on the disk: no escapes, no spaces, no query, no other start.
+ */
+function besideConfig(text, code, value) {
+  const [, call, , path] = value?.text.match(/^([\w$.]+)\(\s*new URL\(\s*(["'`])([\w@.-][\w@./-]*)\2\s*,\s*import\.meta\.url\s*,?\s*\)\s*,?\s*\)$/) ?? []
+  return call && ["node:url", "url"].some((name) => importedNames(text, code, name, "fileURLToPath").has(call)) ? path : undefined
+}
+
+/**
  * The folder of the page of a Vite config, and the folder it writes to, as they
- * are written. A value that is computed is undefined: it is not guessed.
+ * are written. A value that is computed is undefined: it is not guessed. The one
+ * exception is a root that starts at the address of the config itself.
  */
 export function readVite(source) {
   const read = exported(source)
@@ -352,7 +362,9 @@ export function readVite(source) {
     const config = record(text, code, node.at)
     const build = record(text, code, config.at("build"))
     const plainOf = (fields, key, usual) => { const value = fields.value(key); return value ? (value.isPlain ? value.text : undefined) : fields.isWhole ? usual : undefined }
-    return { root: plainOf(config, "root", "."), outDir: config.has("build") || config.isWhole ? plainOf(build, "outDir", "dist") : undefined }
+    // A spread may bring another root.
+    const root = plainOf(config, "root", ".") ?? (config.isWhole ? besideConfig(text, code, config.value("root")) : undefined)
+    return { root, outDir: config.has("build") || config.isWhole ? plainOf(build, "outDir", "dist") : undefined }
   }
   // The configuration is what a function gives back: a field that is written once has one value.
   if (source.length > maxConfig) return {}
@@ -362,7 +374,7 @@ export function readVite(source) {
     const all = [...code.matchAll(new RegExp("(?<![\\w$.])" + key + "\\b\\s{0,20}([:,}])", "g"))]
     if (!all.length) return usual
     const value = all.length === 1 && all[0][1] === ":" ? written(text, code, all[0].index + all[0][0].length) : undefined
-    return value?.isPlain ? value.text : undefined
+    return value?.isPlain ? value.text : key === "root" ? besideConfig(text, code, value) : undefined
   }
   return { root: only("root", "."), outDir: only("outDir", "dist") }
 }
