@@ -51,7 +51,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const app = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: ["nsis"] } } }
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
-  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; not tried by its author: closing Windows Terminal in the middle of a run/)
+  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; not tried by its author: Ctrl-C in Windows Terminal, or closing it, in the middle of a run/)
   assert.match(said, /blob\/v0\.5\.1\/README\.md, .*releases\/tag\/v0\.5\.1, e2e-tauri 0\.5\.1, read on 2026-12-24/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
