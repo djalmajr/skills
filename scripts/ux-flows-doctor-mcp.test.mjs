@@ -3,9 +3,10 @@
 // value of a registration is printed; what is not known is not called missing.
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, test } from "node:test"
+import { runsInGroup, waitSeconds } from "../skills/ux-flows/scripts/doctor-mcp.mjs"
 import { DOCTOR, TOKEN, cleanUp, doctor, e2e, envOf, fixture, isAlive, settings } from "./ux-flows-doctor-fixture.test.mjs"
 
 afterEach(cleanUp)
@@ -38,6 +39,16 @@ const run = (words) => {
   return { status, text: stdout }
 }
 
+/** A process that was killed can stay visible for a moment, and in a container for ever, as ended (Z). */
+const isRunning = (pid) => isAlive(pid) && !(process.platform === "linux" && existsSync(`/proc/${pid}/stat`) && /\) Z [^)]*$/.test(readFileSync(`/proc/${pid}/stat`, "utf8")))
+/** Fails when one of these processes of the test still runs after 2 seconds, and ends it. */
+function assertGone(pids) {
+  for (const end = Date.now() + 2000; pids.some(isRunning) && Date.now() < end; ) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+  const left = pids.filter(isRunning)
+  for (const pid of left) process.kill(pid, "SIGKILL")
+  assert.deepEqual(left, [])
+}
+
 /** The same registration in the file of every harness, of the project and of the user. */
 const openCode = ({ command, args = [], env, ...rest }) => ({ type: "local", command: [command, ...args], environment: env, ...rest })
 const toml = ({ command, args = [], env }) => `[mcp_servers.other]\ncommand = "sh"\n\n[mcp_servers.e2e]\ncommand = ${JSON.stringify(command)} # the launcher\nargs = [\n${args.map((arg) => `  ${JSON.stringify(arg)},\n`).join("")}]\n${env ? `\n[mcp_servers.e2e.env]\n${Object.entries(env).map(([k, v]) => `${k} = ${JSON.stringify(v)}\n`).join("")}` : ""}`
@@ -68,7 +79,7 @@ test("the default places keep working, and the option starts one same server onc
   assert.deepEqual(where(asked), Object.keys(places).sort())
   for (const text of asked) assert.match(text, /^OK .*: registered, and the installed e2e server answers$/)
   assert.equal(notes(root).length, 1)
-  assert.equal(isAlive(started(root).pid), false)
+  assertGone([started(root).pid])
 })
 
 // ---- what a hostile project registers ----
@@ -137,6 +148,17 @@ test("the Node that starts the server is never one of the project", () => {
   }
 })
 
+test("a Node or a launcher that is a link into the project is not used", () => {
+  const root = fixture({ ...answering, ".mcp.json": inJson(good), "tools/node": program, "tools/npx": program })
+  mkdirSync(join(root, "../links"))
+  for (const name of ["node", "npx"]) symlinkSync(join(root, "tools", name), join(root, "../links", name))
+  const links = join(root, "../links")
+  assert.match(line(root, { start: true, env: { PATH: `${links}:${envOf(root).PATH}` } }), /^OK /)
+  assert.equal(existsSync(join(root, "pwned")), false)
+  assert.match(line(root, { start: true, env: { PATH: links } }), /not checked: the only npx on the PATH is inside the project$/)
+  assert.equal(existsSync(join(root, "pwned")), false)
+})
+
 test("a home folder kept in Git does not make the programs of the user part of the project", () => {
   const files = Object.fromEntries(Object.entries({ ...answering, ".mcp.json": inJson(good) }).map(([path, text]) => [`home/work/${path}`, text]))
   const root = fixture({ ...files, "home/tools/npx": "#!/bin/sh\n", "home/.git/HEAD": "" })
@@ -196,7 +218,7 @@ for (const [what, [body, message]] of Object.entries(dead)) {
     assert.match(text, /^WARN /)
     assert.match(text, message)
     assert.doesNotMatch(text, /sk-secret/)
-    assert.equal(isAlive(started(root).pid), false)
+    assertGone([started(root).pid])
     // A walkthrough that needs the server makes it an error.
     const needed = fixture({ ...e2e(), ...server(body), ".mcp.json": inJson(good), ...settings({ walkthrough: { tool: "e2e" } }) })
     const result = doctor(needed, { start: true, env: { UX_FLOWS_MCP_TIMEOUT: "2" } })
@@ -235,9 +257,7 @@ const pids = (root) => notes(root).map((text) => JSON.parse(text).pid)
 const areGone = (root, count) => {
   const all = pids(root)
   assert.equal(all.length, count)
-  const left = all.filter(isAlive)
-  for (const pid of left) process.kill(pid, "SIGKILL")
-  assert.deepEqual(left, [])
+  assertGone(all)
 }
 
 test("a helper that ignores the signal ends, although the launcher ended first", () => {
@@ -261,7 +281,7 @@ test("the wait for a server that says nothing has a limit, and ends all of it", 
   areGone(root, 2)
 })
 
-for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) {
+for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129], ["SIGQUIT", 131]]) {
   test(`${signal} to the doctor ends what it started`, async () => {
     const root = fixture({ ...e2e(), ...withHelper("ignore", "setInterval(() => {}, 1000)\n"), ".mcp.json": inJson(good) })
     const child = spawn(process.execPath, [DOCTOR, root, "--start-mcp"], { env: envOf(root), stdio: "ignore" })
@@ -282,7 +302,54 @@ test("an interrupted doctor asks the server to end before it forces it", async (
   child.kill("SIGINT")
   assert.equal(await ended, 130)
   assert.equal(notes(root).at(-1), "asked")
-  assert.equal(isAlive(started(root).pid), false)
+  assertGone([started(root).pid])
+})
+
+test("the look for what stayed alive waits for a process that is ending, and fails for one that is not", async () => {
+  const start = async (code) => {
+    const child = spawn(process.execPath, ["-e", `${code}; console.log("in")`], { stdio: ["ignore", "pipe", "ignore"], detached: true })
+    await new Promise((done) => child.stdout.once("data", done))
+    return child
+  }
+  // It is of another process, which is gone: this one is busy looking and could not collect it.
+  const slow = spawnSync(process.execPath, ["-e", 'const c = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 700)"], { detached: true, stdio: "ignore" }); c.unref(); console.log(c.pid)'], { encoding: "utf8" })
+  assertGone([Number(slow.stdout)])
+  const stays = await start("setInterval(() => {}, 1000)")
+  assert.throws(() => assertGone([stays.pid]), { code: "ERR_ASSERTION" })
+})
+
+test("a process that ended and that nobody collected is not one that runs", () => {
+  const stat = (pid, name, state, group) => `${pid} (${name}) ${state} 1 ${group} ${group} 0 -1 4194304 0 0 0 0\n`
+  assert.equal(runsInGroup([stat(70, "node", "Z", 60)], 60), false)
+  assert.equal(runsInGroup([stat(70, "node", "Z", 60), stat(71, "node", "X", 60)], 60), false)
+  assert.equal(runsInGroup([stat(70, "node", "Z", 60), stat(71, "node", "S", 60)], 60), true)
+  // Of another group, or with a name that imitates the fields.
+  assert.equal(runsInGroup([stat(70, "node", "Z", 60), stat(80, "node", "S", 61)], 60), false)
+  assert.equal(runsInGroup([stat(70, "a) Z 1 60 (b", "R", 60)], 60), true)
+  assert.equal(runsInGroup([stat(70, "a) R 1 60 (b", "Z", 60)], 60), false)
+  // Nothing about the group: it is not known to have ended.
+  assert.equal(runsInGroup([], 60), true)
+  assert.equal(runsInGroup([stat(80, "node", "Z", 61)], 60), true)
+})
+
+test("the wait for an answer has a limit, whatever is asked", () => {
+  assert.deepEqual([undefined, "", "text", "5", "120", "121", "999999"].map(waitSeconds), [30, 30, 30, 5, 120, 120, 120])
+})
+
+test("no signal is sent to the group once it is over: its number may be of another program", async () => {
+  const spy = 'import { appendFileSync } from "node:fs"\nconst kill = process.kill\nprocess.kill = (pid, name) => {\n  let was = "sent"\n  try { return kill.call(process, pid, name) } catch (err) { was = "gone"; throw err } finally { appendFileSync("signals.txt", `${pid} ${name} ${was}\\n`) }\n}\n'
+  const root = fixture({ ...e2e(), ...server("setInterval(() => {}, 1000)\n"), ".mcp.json": inJson(good), "spy.mjs": spy })
+  const child = spawn(process.execPath, ["--import", join(root, "spy.mjs"), DOCTOR, root, "--start-mcp"], { cwd: root, env: envOf(root), stdio: "ignore" })
+  const ended = new Promise((done) => child.on("close", done))
+  await until(() => wasStarted(root))
+  child.kill("SIGTERM")
+  assert.equal(await ended, 143)
+  const { pid } = started(root)
+  assertGone([pid])
+  const signals = readFileSync(join(root, "signals.txt"), "utf8").trim().split("\n")
+  assert.ok(signals.every((text) => text.startsWith(`-${pid} `)), "only its own group")
+  assert.ok(signals.includes(`-${pid} SIGTERM sent`))
+  assert.equal(signals.some((text) => text.includes("SIGKILL")), false, signals.join())
 })
 
 // ---- where the harnesses keep their files ----
@@ -368,6 +435,17 @@ test("a server that is not registered is said with the command that registers it
 test("a launcher that is not on the PATH is said", () => {
   const root = fixture({ ...answering, ".mcp.json": inJson({ command: "bunx", args: ["e2e", "mcp"] }) })
   assert.match(line(root, { start: true, env: { PATH: `${dirname(process.execPath)}/none:/usr/bin:/bin` } }), /^WARN .*registered, but bunx is not on the PATH$/)
+})
+
+test("a launcher that is only inside the project was not checked, and is not called absent", () => {
+  const files = { ...answering, ".mcp.json": inJson(good), "tools/npx": program }
+  const root = fixture(files)
+  const only = (dir) => ({ start: true, env: { PATH: dir } })
+  assert.match(line(root, only(join(root, "tools"))), /^INFO .*registered; not checked: the only npx on the PATH is inside the project$/)
+  const needed = fixture({ ...files, ...settings({ walkthrough: { tool: "e2e" } }) })
+  const result = doctor(needed, only(join(needed, "tools")))
+  assert.deepEqual([result.status, result.about("e2e mcp")[0].slice(0, 4)], [0, "WARN"])
+  for (const dir of [root, needed]) assert.deepEqual([wasStarted(dir), existsSync(join(dir, "pwned"))], [false, false])
 })
 
 test("a wrong option is refused, and nothing is checked", () => {

@@ -4,9 +4,9 @@
 // printed. What is started is the installed e2e package, with the Node of the
 // PATH of this check, a short list of variables, and no value of the project.
 import { spawn } from "node:child_process"
-import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { delimiter, dirname, isAbsolute, join, relative, sep } from "node:path"
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile()
@@ -190,29 +190,65 @@ function trustedPath(top) {
   return (process.env.PATH ?? "").split(delimiter).filter((dir) => isAbsolute(dir) && !isInside(real(top), real(dir)))
 }
 
-function findTrusted(name, top) {
+function findIn(dirs, name) {
   const names = process.platform === "win32" ? [name + ".exe", name + ".cmd"] : [name]
-  return trustedPath(top).flatMap((dir) => names.map((file) => join(dir, file))).find((path) => {
+  return dirs.flatMap((dir) => names.map((file) => join(dir, file))).filter((path) => {
     try {
       accessSync(path, constants.X_OK)
-      return isFile(path) && !isInside(real(top), real(path))
+      return isFile(path)
     } catch { return false }
   })
 }
 
+/** A link in a folder outside may still lead into the project. */
+const findTrusted = (name, top) => findIn(trustedPath(top), name).find((path) => !isInside(real(top), real(path)))
+
+/** Where a launcher is: null when it can be trusted, else what to say of it. */
+export function launcherProblem(name, top) {
+  if (findTrusted(name, top)) return null
+  const [other] = findIn((process.env.PATH ?? "").split(delimiter).filter(Boolean).map((dir) => resolve(dir)), name)
+  if (!other) return { isKnown: true, text: "registered, but " + name + " is not on the PATH" }
+  return { isKnown: false, text: "registered; not checked: the only " + name + " on the PATH is " + (isInside(real(top), real(other)) ? "inside the project" : "in a folder given by a relative path") }
+}
+
 const PASSED = ["HOME", "USERPROFILE", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "SYSTEMROOT", "APPDATA", "LOCALAPPDATA"]
-const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }
+const SIGNALS = { SIGHUP: 1, SIGINT: 2, ...(process.platform === "win32" ? {} : { SIGQUIT: 3 }), SIGTERM: 15 }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+
+/** How long to wait for an answer, in seconds, with a limit whatever is asked. */
+export const waitSeconds = (asked) => Math.min(Number(asked) || 30, 120)
+
+/**
+ * Whether a process of the group still runs, from the texts of /proc/<pid>/stat.
+ * One that ended and that nobody collected (Z) does not. When no text is of the
+ * group, nothing is known, and it counts as running.
+ */
+export function runsInGroup(stats, group) {
+  // The name comes in parentheses and may have any character: the fields follow the last one.
+  const states = stats.map((text) => text.slice(text.lastIndexOf(")") + 1).trim().split(/\s+/)).filter((fields) => Number(fields[2]) === group).map(([state]) => state)
+  return states.length === 0 || states.some((state) => state !== "Z" && state !== "X")
+}
+
+function readStats() {
+  try {
+    return readdirSync("/proc").filter((name) => /^\d+$/.test(name)).flatMap((pid) => {
+      try { return [readFileSync("/proc/" + pid + "/stat", "utf8")] } catch { return [] } // it ended just now
+    })
+  } catch { return [] }
+}
 
 /** The server and all it starts are one process group: signal it, wait for all of it, then force it. */
 function group(child) {
   const alone = process.platform === "win32"
+  let isOver = false // its number may be of another program from then on: no more signals
   const signal = (name) => {
+    if (isOver) return false
     try { return alone ? child.kill(name) : process.kill(-child.pid, name) } catch { return false }
   }
-  const isEmpty = () => (alone ? child.exitCode !== null || child.signalCode !== null : !signal(0))
+  const isEmpty = () => (alone ? child.exitCode !== null || child.signalCode !== null : !signal(0) || (process.platform === "linux" && !runsInGroup(readStats(), child.pid)))
   const becomesEmpty = async (ms) => {
     for (const end = Date.now() + ms; !isEmpty(); await wait(25)) if (Date.now() > end) return false
+    isOver = true
     return true
   }
   return {
@@ -232,7 +268,7 @@ function group(child) {
  * which may quote a secret.
  */
 export async function askServer({ program, options }, cwd, top) {
-  const seconds = Math.min(Number(process.env.UX_FLOWS_MCP_TIMEOUT) || 30, 120)
+  const seconds = waitSeconds(process.env.UX_FLOWS_MCP_TIMEOUT)
   const env = { PATH: trustedPath(top).join(delimiter) }
   for (const name of PASSED) if (process.env[name] !== undefined) env[name] = process.env[name]
   const child = spawn(findTrusted("node", top) ?? process.execPath, [program, "mcp", ...options], { cwd, env, stdio: ["pipe", "pipe", "ignore"], detached: process.platform !== "win32" })
@@ -274,5 +310,3 @@ export async function askServer({ program, options }, cwd, top) {
   process.off("exit", last)
   return { reason, left: ended ? null : child.pid }
 }
-
-export const isOnPath = (name, top) => findTrusted(name, top) !== undefined

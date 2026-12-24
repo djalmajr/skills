@@ -49,7 +49,7 @@ The server command is `npx e2e mcp` in a project. It serves the current director
 - runs the installed package with the Node of your `PATH`, not the launcher, and downloads nothing;
 - ignores the variables of the registration and passes only `PATH`, the home and temporary folders and the language;
 - never shows the text of the server, nor a value of the registration;
-- ends what it started, also when you interrupt it. A process that leaves its group on purpose is not followed.
+- ends what it started, also when you interrupt it. A process that leaves its group on purpose is not followed. A doctor killed with SIGKILL cannot end anything: a server that ignores the end of its input then stays, and you have to end it.
 
 It looks in the project, in the folders above it up to the top of the repository, and in the folder of the user for each harness, also when `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR` moves it. A server that the user rejected or turned off stays untouched. A server that a plugin brings is not seen.
 

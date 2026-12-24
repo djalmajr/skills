@@ -2,7 +2,7 @@
 import { accessSync, constants, readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
-import { askServer, documentedForm, installedE2E, isOnPath, registrations, upwards, userPlaces } from "./doctor-mcp.mjs"
+import { askServer, documentedForm, installedE2E, launcherProblem, registrations, upwards, userPlaces } from "./doctor-mcp.mjs"
 
 const defaults = {
   walkthrough: { tool: "session-browser", requirement: "required" },
@@ -264,7 +264,8 @@ async function inspectServer(root, dirs, level, start) {
     const form = documentedForm(entry)
     if (!form) { say(notKnown(level), "registered with a command this check does not know; not checked"); continue }
     if (!start) { say("INFO", "registered; not started: " + form.text + ". To start it, when you trust this project (its own packages run), add --start-mcp to this check"); continue }
-    if (!isOnPath(form.launcher, top)) { say(level, "registered, but " + form.launcher + " is not on the PATH"); continue }
+    const problem = launcherProblem(form.launcher, top)
+    if (problem) { say(problem.isKnown ? level : notKnown(level), problem.text); continue }
     // The harness starts it in the folder of its file, or where the agent is.
     const cwd = entry.dir ?? dirs.find(installedE2E)
     const e2e = cwd && installedE2E(cwd)
