@@ -22,7 +22,9 @@ function fixture(files = {}) {
 }
 
 function run(root, pathEnv) {
-  const env = { ...process.env }
+  // The skills and servers of whoever runs the tests are not of the fixture.
+  const env = { ...process.env, HOME: join(root, "home"), USERPROFILE: join(root, "home") }
+  delete env.XDG_CONFIG_HOME
   if (pathEnv !== undefined) env.PATH = pathEnv
   return spawnSync(process.execPath, [script, root], { cwd: existsSync(root) ? root : tmpdir(), encoding: "utf8", env })
 }
@@ -160,6 +162,7 @@ test("local command wrapper is discovered without invoking it", () => {
   const root = fixture({
     "e2e/flows/login.md": loginFlow,
     "node_modules/.bin/e2e": "#!/bin/sh\ntouch ran-wrapper\n",
+    "node_modules/e2e/package.json": JSON.stringify({ name: "e2e" }),
     "skills.config.json": JSON.stringify({ version: 1, ux: { exploration: { requirement: "required" } } }),
   })
   chmodSync(join(root, "node_modules/.bin/e2e"), 0o755)
@@ -172,6 +175,7 @@ test("local command wrapper is discovered without invoking it", () => {
 test("finds e2e in a declared regression root", () => {
   const root = fixture({
     "e2e/node_modules/.bin/e2e": "#!/bin/sh\n",
+    "e2e/node_modules/e2e/package.json": JSON.stringify({ name: "e2e" }),
     "skills.config.json": JSON.stringify({
       version: 1,
       ux: { regression: { tool: "e2e", requirement: "required", root: "e2e" } },

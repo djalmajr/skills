@@ -1,6 +1,6 @@
 # e2e exploration: the recipe
 
-Use `e2e explore` to investigate one variation of a documented flow with a model-driven browser. This page carries the recipe and the instructions; confirm each value against the endpoint the project uses. It complements the [official exploration guide](https://e2e.com/docs/explore); it does not replace it.
+Use `e2e explore` to investigate one variation of a documented flow with a model-driven browser. This page carries the recipe and the instructions; confirm each value against the endpoint the project uses. It complements the [official exploration guide](https://e2e.com/docs/explore); it does not replace it. For a command line program, an API, a library or a service, go to [journeys without a screen](#journeys-without-a-screen).
 
 ## Operator policy
 
@@ -40,8 +40,18 @@ The server command is `npx e2e mcp` in a project. It serves the current director
 - **Claude Code, global:** `claude mcp add -s user e2e -- npx -y e2e mcp`.
 - **Claude Code, per project:** a `.mcp.json` in the project root whose `mcpServers` holds `"e2e": { "command": "npx", "args": ["e2e", "mcp"] }`.
 - **Codex:** a `[mcp_servers.e2e]` table in the `.codex/config.toml` file in the home directory, with `command = "npx"` and `args = ["-y", "e2e", "mcp"]`.
-- **OpenCode:** an entry under the `mcp` key in the project's `opencode.json`: `{"mcp": {"e2e": {"type": "local", "command": ["npx", "e2e", "mcp"]}}}`.
+- **OpenCode:** an entry in the project's `opencode.json` or `opencode.jsonc`: `{"mcp": {"servers": {"e2e": {"type": "local", "command": ["npx", "e2e", "mcp"]}}}}`. Older versions have it directly under `mcp`, without `servers`.
 - **Pi:** `mcpServers.e2e` in the `.pi/agent/mcp.json` file in the home directory, with `command: "npx"` and `args: ["-y", "e2e", "mcp"]`.
+
+`/ux-flows doctor` reads these registrations and starts nothing: it says `registered; not started`, with the command. Run it again with `--start-mcp` to know whether the server answers. Do that only in a project you trust, and ask the user first: the server is the `e2e` package in the project's own `node_modules`, and it runs with the user's rights. Even then the doctor:
+
+- starts only a registration in a documented form: `npx [-y] e2e[@<version>] mcp`, `pnpm exec e2e mcp`, `yarn exec e2e mcp` or `bunx e2e mcp`, with the options of `e2e mcp`. It says that any other form was not checked, which does not mean that it is wrong;
+- runs the installed package with the Node of your `PATH`, not the launcher, and downloads nothing;
+- ignores the variables of the registration and passes only `PATH`, the home and temporary folders and the language;
+- never shows the text of the server, nor a value of the registration;
+- ends what it started, also when you interrupt it. A process that leaves its group on purpose is not followed. A doctor killed with SIGKILL cannot end anything: a server that ignores the end of its input then stays, and you have to end it.
+
+It looks in the project, in the folders above it up to the top of the repository, and in the folder of the user for each harness, also when `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR` moves it. A server that the user rejected or turned off stays untouched. A server that a plugin brings is not seen.
 
 Check the registration with the harness's own listing — `claude mcp get e2e`, `codex mcp list` or `opencode mcp list` — and confirm the `e2e` server shows as connected; for Pi, confirm the `mcpServers.e2e` entry is present in that `.pi/agent/mcp.json` file.
 
@@ -49,7 +59,7 @@ Node trap: the CLI requires Node 22.22.3 or newer on the 22 line, or 24.8.0 or n
 
 ### Targets
 
-Configure each target that applies to the project; a target that does not apply stays recorded with its reason, so a later run does not silently assume the default covers it. Install the package each non-web target uses, beside the runner in [Install](#install).
+Configure each target that applies to the project; a target that does not apply stays recorded with the surface that was evaluated and the reason, so a later run does not silently assume the default covers it. Install the package each non-web target uses, beside the runner in [Install](#install).
 
 - **web** — the default (`@e2e-dev/web`).
 - **API HTTP** — uses the `request` fixture; an API-only target omits `engine`.
@@ -237,7 +247,7 @@ The objective of an `e2e explore` comes from a documented flow in the catalog, n
 
 ### Charter from the flow
 
-Assemble the charter from the flow file: its `id`, `name`, the "User goal", the persona, the `entry`, the `preconditions`, the steps with their expected results, and the final "Expected result". The persona is a lens, not decoration: it decides what counts as friction (a first-time visitor against a returning operator) and which account the run starts with. Add the starting state and the observable outcome the run must reach. Text template:
+Assemble the charter from the flow file: its `id`, `name`, the "User goal", the persona when the flow has one, the `entry`, the `preconditions`, the steps with their expected results, and the final "Expected result". The persona is a lens, not decoration: it decides what counts as friction (a first-time visitor against a returning operator) and which account the run starts with. A flow without a persona is enough with its goal, start state and observable result; leave the `Persona` line out. Add the starting state and the observable outcome the run must reach. Text template:
 
 ```text
 Explore flow {id} — {name}.
@@ -269,6 +279,49 @@ Pass `--session <persona>` with the session the flow's setup test saved under th
 ### Area sweep
 
 When part of the application has no flow, a free exploration per area finds the candidates: give it the area's entry point, the persona, the operator policy and the question "which user goals does this area serve, and which states, errors and variations are undocumented?". Its output is a list of candidate flows with entry, goal and preconditions, not a defect report. The candidates return through `/ux-flows new` as drafts for confirmation; an area sweep does not write a flow directly.
+
+## Journeys without a screen
+
+`e2e explore` needs an application that one of its engines opens. A command, an API operation, a library function, a message, a file or a deployment has none, so the agent of the session explores it from the terminal. The method is the same: one charter per journey, the operator policy, a limit, evidence for each finding, and the three [outputs](#outputs-in-this-order).
+
+- **Policy.** Nothing stops a command from writing. Name in the charter the folder, account and environment the run may change, and use disposable ones.
+- **Limit.** Say how many steps (20 is a good start) and how long. Say in the result which one ended the run.
+- **Evidence.** Quote the exact input, with the exit code or status and the output. Repeat a finding from the same start state before reporting it. Remove tokens and personal data.
+- **Variations worth trying.** The refusal of each input; the same step twice; an interruption in the middle; two at the same time; empty, very long and accented text; no permission; a dependency that is down.
+- **Regression.** One deterministic test in the project's own runner. For order and timing, [Tear](tear-races.md).
+
+A command line charter:
+
+```text
+Explore flow add-note — Keep a note.
+Goal: keep a note and see it again.
+Start: an empty folder; NOTES_FILE points inside it.
+Expected result: the list shows the note.
+Vary: no text, a text with quotes and accents, two adds at the same time, a file without write permission.
+May change: only this folder. At most 20 commands.
+For each command, report the exit code and the output.
+```
+
+An API charter:
+
+```text
+Explore flow remove-note — Remove a note.
+Goal: an administrator removes a note, and nobody else can.
+Start: a local server with one note; a token of a reader and one of an administrator, both read from the environment.
+Expected result: the note is gone for everyone.
+Vary: no token, a reader's token, an id that does not exist, the same request twice, a body that is not JSON.
+May change: only the local server. At most 20 requests.
+For each request, report the status and the body, without the token.
+```
+
+To count what it exercised, run it as the manual source of the [coverage](coverage.md). `record` takes one run, the last one, so **one `run` must hold the whole exploration**: explore first, then give every command that counts to a single `run`. Recording after a `run` with only the last command would say that the journey was explored with that command alone.
+
+```bash
+node tools/coverage/coverage.mjs run --only explore --journey add-note -- node test/walk.mjs "add milk" list
+node tools/coverage/coverage.mjs record --journey add-note
+```
+
+`test/walk.mjs` is a small program of the project: it runs each command it is given and reports its use, as the one in [the command line example](../templates/coverage/examples/cli/test/walk.mjs) does. For an API, it sends the requests in order. A command run without such a program is not counted, and `run` fails and says that it recorded nothing. A persona goes in both commands when the journey has one.
 
 ## Replaying agent steps in a regression run
 

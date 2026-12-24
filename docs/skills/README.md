@@ -64,4 +64,4 @@ as `herdr-soho`; see [herdr-agents.md](herdr-agents.md).
 
 | Skill | One-liner |
 |---|---|
-| [ux-flows](ux-flows.md) | Set up a project, walk a journey as a persona, explore it with e2e, and turn findings into regressions. |
+| [ux-flows](ux-flows.md) | Catalog the journeys of any kind of project, walk them, explore variations with e2e, measure what was exercised, and turn findings into regressions. |
