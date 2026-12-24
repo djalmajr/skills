@@ -78,7 +78,7 @@ function valueAt(code, from) {
   if (node.end < 0) return other
   // Something after the value changes it: `a ? b : c`, `[...].filter(...)`, `a && b`.
   const rest = code.slice(node.end + 1, node.end + 400).replace(/^\s*as\s+const\b/, "").replace(/^\s*(as|satisfies)\s+[\w$.]+(<[\w$.,\s]*>)?/, "")
-  if (/^\s*([,;)\]}]|$)/.test(rest) || (/^[^\S\n]*\n/.test(rest) && !/^\s*[.?(&|[+]/.test(rest))) return node
+  if (/^\s*([,;:)\]}]|$)/.test(rest) || (/^[^\S\n]*\n/.test(rest) && !/^\s*[.?(&|[+]/.test(rest))) return node
   return other
 }
 
@@ -153,7 +153,11 @@ function exported(source) {
 /** Where the expression at `at` ends: at a comma, at the bracket around it, or at the end of its statement. */
 function endOf(code, at) {
   let i = at
+  let choices = 0
   while (i < code.length && !",;)]}".includes(code[i])) {
+    // The first value of `a ? b : c` ends at its colon.
+    if (code[i] === "?" && !/[?.]/.test(code[i + 1] ?? "") && code[i - 1] !== "?") choices++
+    if (code[i] === ":" && --choices < 0) break
     if (code[i] === "\n" && !/^\s*[.?:&|+]/.test(code.slice(i, i + 200)) && !/[?:&|+(=]\s*$/.test(code.slice(Math.max(at, i - 20), i))) break
     if ("([{".includes(code[i])) { const end = closes(code, i); if (end < 0) return code.length; i = end }
     i++
@@ -168,8 +172,13 @@ function written(text, code, from) {
   const quoted = raw.replace(/\s+(as\s+const|satisfies\s+[\w$.]+)$/, "").match(/^(["'`])((?:\\.|(?!\1)[^\\])*)\1$/)
   if (quoted) return { text: quoted[2].replace(/\\(.)/g, "$1"), isPlain: true }
   if (/^\d+$/.test(raw)) return { text: raw, isPlain: true }
+  const other = raw.match(/^([A-Za-z_$][\w$]*(?:\.[\w$]+)*)(?:\[["'](\w+)["']\])?\s*(?:\?\?|\|\|)\s*(["'`])((?:\\.|(?!\3)[^\\])+)\3$/) ?? raw.match(/^([A-Za-z_$][\w$]*(?:\.[\w$]+)*)(?:\[["'](\w+)["']\])?\s*(?:\?\?|\|\|)\s*()(\d+)$/)
+  if (other) return { text: raw.replace(/\s+/g, " "), isPlain: false, variable: other[1] + (other[2] ? "." + other[2] : ""), fallback: other[4].replace(/\\(.)/g, "$1") }
   return { text: raw.replace(/\s+/g, " "), isPlain: false }
 }
+
+/** An address: `process.env.NAME ?? "<text>"` opens the text, unless the variable says another one. */
+const addressAt = (value) => (value?.fallback !== undefined && value.variable.startsWith("process.env.") ? { text: value.fallback, isPlain: true, variable: value.variable } : value)
 
 /** The fields of an object: `node(key)` and `value(key)`. A field that a spread may replace is not known. */
 function record(text, code, from) {
@@ -193,8 +202,28 @@ function wordsOf(text, code, from, depth = 0) {
   return node?.kind === "list" && depth < 3 ? partsOf(code, node, false).flatMap((part) => {
     if (part.isSpread) return wordsOf(text, code, part.value, depth + 1)
     const value = written(text, code, part.value)
-    return value.isPlain ? [value.text] : []
-  }) : []
+    return [value.isPlain ? value.text : "..."] // its place is kept: what follows is not the value of what precedes
+  }) : from === undefined ? [] : ["..."]
+}
+
+/** The two values of `a ? b : c`, or nothing. */
+function choiceAt(code, from) {
+  const { kind, at } = resolve(code, valueAt(code, from))
+  if (kind !== "other") return undefined
+  const end = endOf(code, at)
+  let first
+  for (let i = at; i < end; i++) {
+    if ("([{".includes(code[i])) { i = closes(code, i); if (i < 0) return undefined }
+    else if (first === undefined && code[i] === "?") { if (code[i + 1] === "?" || code[i + 1] === ".") i++; else first = i + 1 }
+    else if (first !== undefined && code[i] === "?") return undefined
+    else if (first !== undefined && code[i] === ":") return [first, i + 1]
+  }
+}
+
+/** The commands of a field: one, or the two that a condition chooses from, each with its `option`. */
+function commandsAt(text, code, field, from) {
+  const choice = from === undefined ? undefined : choiceAt(code, from)
+  return choice ? choice.map((at, option) => ({ ...commandAt(text, code, field, at), option })) : [commandAt(text, code, field, from)].filter(Boolean)
 }
 
 /** A command written as one string, or as a program with its arguments and its folder. */
@@ -203,20 +232,21 @@ function commandAt(text, code, field, from) {
   const parts = record(text, code, from)
   if (!parts.isObject) return { field, ...written(text, code, from) }
   const program = parts.value("executable") ?? parts.value("command")
-  const words = [program?.text, ...wordsOf(text, code, parts.at("args"))].filter(Boolean)
-  return { field, text: words.join(" "), isPlain: program?.isPlain === true, cwd: parts.value("cwd") }
+  const args = wordsOf(text, code, parts.at("args"))
+  return { field, text: [program?.text, ...args].filter(Boolean).join(" "), isPlain: program?.isPlain === true, program, args, cwd: parts.value("cwd") }
 }
 
 /** What a target says that it opens, field by field, as it is written. */
 function opensOf(text, code, app, options) {
   const opens = []
   const add = (field, value) => { if (value) opens.push({ field, ...value }) }
-  for (const key of ["url", "bundleId", "appPath"]) add("app." + key, app.value(key))
-  add("app.command", commandAt(text, code, "app.command", app.at("command")))
+  add("app.url", addressAt(app.value("url")))
+  for (const key of ["bundleId", "appPath"]) add("app." + key, app.value(key))
+  opens.push(...commandsAt(text, code, "app.command", app.at("command")))
   if (!options) return opens
   add("executablePath", options.value("executablePath"))
   const inner = record(text, code, options.at("app"))
-  add("app.command", commandAt(text, code, "app.command", inner.at("command")))
+  opens.push(...commandsAt(text, code, "app.command", inner.at("command")))
   const build = inner.at("build") === undefined ? undefined : resolve(code, valueAt(code, inner.at("build")))
   if (build?.kind === "list") for (const part of partsOf(code, build, false)) add("app.build", commandAt(text, code, "app.build", part.value))
   else if (build) add("app.build", commandAt(text, code, "app.build", inner.at("build")))
@@ -281,7 +311,7 @@ export function readPlaywright(source) {
   const config = record(text, code, node.at)
   const doubt = (why) => ({ targets: [], doubts: [{ why }] })
   const use = record(text, code, config.at("use"))
-  const base = use.value("baseURL")
+  const base = addressAt(use.value("baseURL"))
   if (!base && !config.has("webServer")) return doubt("it shows no page that it opens: it has no `use.baseURL` and no `webServer`")
   // Its tests may use only requests, or open an app: the names of their files are the only sign.
   const own = (key) => fields.findLast((part) => part.key === key)
@@ -298,13 +328,13 @@ export function readPlaywright(source) {
   let isWhole = config.isWhole && use.isWhole
   const portOf = (value) => value?.text.match(/:(\d+)(?=[/?#]|$)/)?.[1]
   const all = servers.map((from) => record(text, code, from))
-  const addressOf = (server) => server.value("url") ?? (server.value("port") && { ...server.value("port"), text: "http://localhost:" + server.value("port").text })
+  const portAt = (port) => port && { ...port, text: port.isPlain ? "http://localhost:" + port.text : port.text }
+  const addressOf = (server) => addressAt(server.value("url")) ?? portAt(addressAt(server.value("port")))
   // With several servers, the page is the one that answers at the port of the base address.
   const same = base ? all.filter((server) => portOf(base) !== undefined && portOf(addressOf(server)) === portOf(base)) : []
   for (const server of same.length ? same : all) {
     if (!server.isObject || !server.isWhole) isWhole = false
-    const command = server.value("command")
-    if (command) opens.push({ field: "webServer.command", ...command, cwd: server.value("cwd") })
+    for (const command of commandsAt(text, code, "webServer.command", server.at("command"))) opens.push({ ...command, cwd: server.value("cwd") })
     const address = addressOf(server)
     if (address && !base) opens.push({ field: "webServer.url", ...address })
   }

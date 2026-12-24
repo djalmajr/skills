@@ -127,7 +127,8 @@ test("a phone needs the identifier or a build of this app", () => {
     ["{ bundleId: 'Settings', appPath: './ios/build/App.app' }", doubt],
   ]) assert.equal(status(ios(app)), expected, app)
   for (const [id, expected] of [["com.example.droid", has], ["com.example.droid.debug", has], ["com.example.old", doubt], ["com.example.app", doubt]]) assert.equal(status(android(id), "react-native-android"), expected, id)
-  // Without an identifier in the files, there is nothing to compare with.
+  // Without an identifier in the files, there is nothing to compare with, and a build of the app does not change what is opened.
+  assert.match(doubtsOf({ "package.json": native["package.json"], ...ios("{ bundleId: 'Settings', appPath: 'ios/build/App.app' }") }, "react-native-ios")[1], /do not say its identifier as text/)
   assert.match(doubtsOf({ "package.json": native["package.json"], ...ios("{ bundleId: 'com.example.app' }") }, "react-native-ios")[1], /do not say its identifier as text/)
 })
 
@@ -163,7 +164,7 @@ test("a Tauri window is of the app that the command names, on the system of its 
   const said = (command, id) => doubtsOf({ ...app, "e2e.config.ts": `import { tauri } from "e2e-tauri";\nconst cargo = ["build", "--manifest-path", "src-tauri/Cargo.toml"];\nexport default { targets: [{ engine: tauri({ app: ${command} }) }] }` }, id)
   assert.deepEqual(said("{ command: 'src-tauri/target/release/bundle/macos/App.app/Contents/MacOS/app' }", "tauri-macos"), [has])
   assert.deepEqual(said("{ command: 'src-tauri/target/release/bundle/macos/App.app/Contents/MacOS/app' }", "tauri-linux"), [no])
-  assert.match(said("{ build: { command: 'cargo', args: [...cargo, '--features', 'e2e'] }, command: appPath }", "tauri-linux")[1], /it starts this app on the system of the computer that runs the tests, .* \(it opens app\.command: appPath, app\.build: cargo build --manifest-path src-tauri\/Cargo\.toml --features e2e\)$/)
+  assert.match(said("{ build: { command: 'cargo', args: [...cargo, '--features', 'e2e'] }, command: appPath }", "tauri-linux")[1], /it starts this app on the system of the computer that runs the tests, .*: look at the job that runs them \(it opens app\.command: appPath, app\.build: cargo build --manifest-path src-tauri\/Cargo\.toml --features \.\.\.\)$/)
   assert.match(said("{ command: 'other/app' }", "tauri-macos")[1], /it does not say which app it starts/)
 })
 
@@ -173,8 +174,16 @@ test("a page that is known but is no destination can be the one that opens", () 
   assert.equal(of({ ...front, ...local }, "web").status, has) // the control: nothing else can answer
   assert.equal(of({ ...front, ...local, "requirements.txt": "django==5\n" }, "web").status, doubt)
   assert.equal(of({ ...front, ...local, "examples/basic/index.html": "" }, "web").status, doubt)
+  assert.equal(of({ ...front, ...local, "examples/a/package.json": { dependencies: { express: "5" } } }, "web").status, doubt) // a server of an example can send pages
+  assert.equal(of({ ...front, ...local, "examples/b/tauri.conf.json": {}, "examples/index.html": "" }, "web").status, doubt) // the page inside the app of an example
   assert.equal(of({ ...front, ...local, "playwright-report/index.html": "" }, "web").status, has) // a report is not served
   assert.equal(of({ ...front, ...local, "old/index.html": "", "skills.config.json": { ux: { destinations: [{ destination: "web", path: "old", applies: false, reason: "gone" }] } } }, "web").status, doubt)
+})
+
+test("a script of the root that starts a page makes the root a place", () => {
+  const status = (script) => of({ "package.json": { private: true, scripts: { docs: script } }, "docs/index.md": "", "apps/site/index.html": "", "playwright.config.ts": "export default { use: { baseURL: 'http://localhost:5173' }, webServer: { command: 'npm run docs' } }" }, "web").status
+  for (const script of ["vitepress dev docs", "NODE_ENV=x npx vuepress dev", "tsc && mkdocs serve"]) assert.equal(status(script), doubt, script)
+  for (const script of ["vitepress build docs", "vite build", "tsc", "vite apps/site", "mkdocs build", "turbo run dev"]) assert.equal(status(script), has, script)
 })
 
 const shop = { "package.json": { private: true, workspaces: ["*/*"] }, "apps/site/package.json": { name: "@x/site", dependencies: { next: "15" } }, "packages/ui/package.json": { name: "@x/ui" } }
@@ -204,22 +213,15 @@ test("the package that a command starts decides", () => {
 test("an address of another computer, of an API or computed is a doubt", () => {
   const at = (url) => of({ ...page, "e2e.config.ts": opens("web()", `{ url: ${url} }`) }, "web").status
   for (const url of ["'http://localhost:3000'", "'http://127.0.0.1:0'", "`http://localhost:${port}/app`", "'localhost:3000'"]) assert.equal(at(url), has, url)
-  for (const url of ["'https://example.com'", "'http://localhost.example.com'", "'http://localhost:3000/api/v1'", "process.env.URL ?? 'http://localhost:3000'", "`${base}/`", "'file:./index.html'"]) assert.equal(at(url), doubt, url)
-  assert.match(doubtsOf({ ...page, "e2e.config.ts": opens("web()", "{ url: process.env.URL ?? 'http://localhost:3000' }") }, "web")[1], /its address is not written as text \(it opens app\.url: process\.env\.URL \?\? 'http:\/\/localhost:3000'\)$/)
+  for (const url of ["'https://example.com'", "'http://localhost.example.com'", "'http://localhost:3000/api/v1'", "process.env.URL", "`${base}/`", "'file:./index.html'"]) assert.equal(at(url), doubt, url)
+  assert.match(doubtsOf({ ...page, "e2e.config.ts": opens("web()", "{ url: process.env.URL }") }, "web")[1], /its address is not written as text \(it opens app\.url: process\.env\.URL\)$/)
   // The other fields may bring a command that starts something else.
   assert.match(doubtsOf({ ...page, "e2e.config.ts": opens("web()", "{ ...shared, url: 'http://localhost:3000' }") }, "web")[1], /what it opens takes fields from another place/)
+  assert.match(doubtsOf({ "openapi.json": {}, "e2e.config.ts": "export default { targets: [{ name: 'api' }] }" }, "api")[1], /it does not say what it opens: look at the addresses in its tests$/)
   const free = (url) => of({ "openapi.json": {}, "e2e.config.ts": `export default { targets: [{ name: 'a', app: { url: '${url}' } }] }` }, "api").status
   assert.equal(free("http://localhost:3000/api"), has)
   assert.equal(free("https://api.example.com"), doubt)
   assert.deepEqual(playwright("export default { use: { baseURL: 'http://localhost:1' }, projects: [{ use: { baseURL: 'http://localhost:2' } }] }"), [doubt, "its projects may open other addresses"])
-})
-
-test("what the target opens is given as it is written, without what may be a secret", () => {
-  const of1 = (config) => { const { targets, doubts } = of({ ...page, "playwright.config.ts": config }, "web"); return targets[0]?.opens ?? doubts[0].match(/\(it opens (.*)\)$/)[1] }
-  assert.equal(of1("export default { use: { baseURL: 'http://localhost:3000' }, webServer: { command: 'npm run dev', cwd: '.' } }"), "use.baseURL: http://localhost:3000, webServer.command: npm run dev in .")
-  const secret = of1("export default { use: { baseURL: 'http://me:hunter2@localhost:3000/a?token=hunter2' }, webServer: { command: 'API=hunter2 B=\"hunter2 hunter2\" npm run dev -- --api-token hunter2 --password=hunter2' } }")
-  assert.doesNotMatch(secret, /hunter2/)
-  assert.equal(secret, "use.baseURL: http://localhost:3000/a, webServer.command: API=... B=... npm run dev -- --api-token ... --password=...")
 })
 
 test("a config in the examples of a project says nothing about the project", () => {

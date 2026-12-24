@@ -30,9 +30,9 @@ Without `--news`, it reads the files of the project as text. It runs nothing, ca
 
 | `status` | Meaning |
 |---|---|
-| `has a target` | The text of an e2e or Playwright config ties a target to this destination. `targets[].opens` has what it opens, as the config writes it: compare it with the destination. It does not mean that a test exists, passed or checked something |
+| `has a target` | The text of an e2e or Playwright config ties a target to this destination. `targets[].opens` has what it opens, without what may be a secret: compare it with the destination. It does not mean that a test exists, passed or checked something |
 | `available, not configured` | A tool drives it and no target does. An installed package without a target is still this |
-| `could not tell` | A config exists and its text does not say, with the reason in `doubts`: and with what the target opens: the engine comes from another file or is called outside `targets`, the address is computed, the app is not the one of this destination, or several places could be the one it opens. Read the config |
+| `could not tell` | A config exists and its text does not say. `doubts` has the reason and what the target opens: the engine comes from another file or is called outside `targets`, the address is computed, the app is not the one of this destination, or several places could be the one it opens. Read the config |
 | `no tool known` | None of these tools drives it; `instead` says what to use |
 | `not applicable` | The project declared it, with the reason |
 
@@ -47,7 +47,7 @@ A text can say that a target exists and what it opens. It cannot prove more, so 
 | A Tauri window | The command or the build names the folder of the app, and the path of the program says the system |
 | A page or an API | An address of this computer, and one of: the command names the folder, the config is in the folder, or no other known place could answer |
 
-An app that starts from its source runs on the system of the computer that runs the tests: the answer is `could not tell` for each system, and the job that runs the tests has the answer. Pages inside an app, pages of a server, pages declared not applicable and pages of the examples are known places too. A config of another package needs the folder or the identifier. An address outside this computer, a computed one and a catalog of components are always a doubt. Secrets in what is shown (a user in an address, a query, a variable of a command) are taken out.
+An app that starts from its source runs on the system of the computer that runs the tests: the answer is `could not tell` for each system, and the job that runs the tests has the answer. Pages inside an app, pages of a server, pages declared not applicable and pages of the examples are known places too. A config of another package needs the folder or the identifier. `process.env.NAME ?? '<address>'` opens the address that is written, and is shown "by default". A command with two options (`ci ? {...} : {...}`) is a doubt only when they lead to different places. A `bundleId` that is not known to be of the app is a doubt also beside an `appPath`: it is what the engine opens. A script of the root package that starts a page makes the root a known place. An address outside this computer, a computed one and a catalog of components are always a doubt. What is shown is only what is on a short list, because a config may have a secret anywhere: of a command, the program, the scripts, the paths of the project and the names of the options, with the value of a few (`--port`, `--host`, `--filter`, `--workspace`, `--prefix`, `-C`, `--cwd`, `--manifest-path`, `--config`); of an address, the scheme, the host, the port and the path; of an expression, the name of the variable and the text it falls back to. The rest is `...` or `(computed)`: read the config.
 
 `mayRender` lists servers whose framework can send pages, or that have templates. The script does not know if they do: declare `web` with the path, or with `applies: false` and the reason. Until then the web suggestions stay.
 

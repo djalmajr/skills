@@ -8,7 +8,8 @@ import { readConfig, readPlaywright } from "./destinations/code.mjs"
 import { detect } from "./destinations/detect.mjs"
 import { facts, kindTables, kindsFor, sourcesOf } from "./destinations/facts.mjs"
 import { folderOf, follow, isAside, isInside, isRecord, isSample, nameOf, printable, scan, under } from "./destinations/scan.mjs"
-import { identifiersOf, identityFiles, isReport, judge, opened } from "./destinations/targets.mjs"
+import { opened, startsPage } from "./destinations/shown.mjs"
+import { identifiersOf, identityFiles, isReport, judge } from "./destinations/targets.mjs"
 
 export { printable }
 const engines = [...new Map(facts.drivers.filter((row) => row.engine.package).map((row) => [row.engine.package, row.engine])).values()]
@@ -85,8 +86,17 @@ function surroundings(project, all) {
   const packages = manifests.map(folderOf)
   const names = new Map() // of a package, or of its folder -> the folder
   for (const folder of packages) if (folder !== ".") for (const name of [nameOf(folder), folder]) names.set(name, folder)
-  for (const path of manifests) { try { const { name } = JSON.parse(project.text(path)); if (typeof name === "string") names.set(name, folderOf(path)) } catch { /* said when it was read */ } }
-  const known = { places: new Set([...places.map(({ folder }) => folder), ...inner]), packages: new Set([".", ...packages]), names, folders: project.folders, files: new Set(project.files), named: new WeakMap() }
+  const scripts = new Set()
+  let ofRoot = []
+  for (const path of manifests) {
+    let manifest
+    try { manifest = JSON.parse(project.text(path)) } catch { continue } // said when it was read
+    if (typeof manifest?.name === "string") names.set(manifest.name, folderOf(path))
+    if (!isRecord(manifest?.scripts)) continue
+    for (const name of Object.keys(manifest.scripts)) scripts.add(name)
+    if (path === "package.json") ofRoot = Object.values(manifest.scripts)
+  }
+  const known = { places: new Set([...places.map(({ folder }) => folder), ...inner]), packages: new Set([".", ...packages]), names, scripts, folders: project.folders, files: new Set(project.files), named: new WeakMap(), shown: new WeakMap() }
 
   // Only a target of a phone or of a Mac asks for these: they are read then, once.
   const systems = new Map()
@@ -107,7 +117,9 @@ function surroundings(project, all) {
   }
   known.identifiers = (folder, system) => ofSystem(system).ids.get(folder) ?? new Set()
   known.isShared = (name, system) => ofSystem(system).owners.get(name) > 1
-  return { known, pages: new Set([...of("web", "flutter-web"), ...inner]), apis: new Set(of("api")) }
+  // A script of the root can start a page that no file shows, such as a site of documents.
+  const root = ofRoot.some((script) => startsPage(script, known)) ? ["."] : []
+  return { known, pages: new Set([...of("web", "flutter-web"), ...inner, ...root]), apis: new Set(of("api")) }
 }
 
 /** What a config says about one destination and one row of the matrix: the targets that open it, and the doubts. */
@@ -118,7 +130,7 @@ function drives(config, row, place, { known, pages, apis }) {
   const doubts = config.doubts.filter((doubt) => doubt.package === undefined || doubt.package === engine.package).map(({ why }) => why)
   for (const target of config.targets) {
     if (!engine.config && (engine.free ? !target.isFree : target.package !== engine.package)) continue
-    const opens = opened(target)
+    const opens = opened(target, known)
     const answer = engine.platform && target.platform === undefined ? { why: "the platform of its " + row.tool + " target could not be read" }
       : engine.platform && target.platform !== engine.platform ? {}
       : judge(target, folderOf(config.path), place, engine, known, engine.free ? apis : pages)

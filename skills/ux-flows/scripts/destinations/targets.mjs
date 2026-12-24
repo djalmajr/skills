@@ -2,18 +2,6 @@
 import { lex } from "./code.mjs"
 import { folderOf, follow, isAside, isInside, isRecord, json, nameOf, nearest } from "./scan.mjs"
 
-/** Text of a config as it can be shown: short, and without what may be a secret. */
-export function shown(text) {
-  const clean = String(text).slice(0, 2000)
-    .replace(/\/\/[^\s/@"'`]*@/g, "//")
-    .replace(/([a-z][\w+.-]*:\/\/[^\s?#"'`]*)[?#][^\s"'`]*/gi, "$1")
-    .replace(/(^|[\s;&(])([A-Za-z_]\w*)=(?:"[^"]*"?|'[^']*'?|\S*)/g, "$1$2=...")
-    .replace(/(--?[\w-]*(?:token|secret|passw|key|auth)[\w-]*)(=|\s+)(?:"[^"]*"?|'[^']*'?|\S+)/gi, "$1$2...")
-  return clean.length > 120 ? clean.slice(0, 120) + "..." : clean
-}
-
-export const opened = ({ opens }) => opens.map(({ field, text, cwd }) => field + ": " + (shown(text) || "(not written)") + (cwd ? " in " + shown(cwd.text) : "")).join(", ")
-
 const isLocal = (address) => /^(https?:\/\/)?(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\]|[\w-]+\.localhost)(?=[:/?#]|$)/i.test(address)
 const isOfApi = (address) => /^(https?:\/\/)?[^/]*\/(.*\/)?(api|graphql|rest|rpc|v\d+)(\/|$)/i.test(address)
 const isOfComponents = (text) => /storybook|histoire|ladle|styleguid|localhost:6006/i.test(text)
@@ -86,8 +74,8 @@ function namedBy(target, base, known) {
 }
 
 function namesIn(target, base, known) {
-  const places = new Set()
-  const others = new Set()
+  let places = new Set()
+  let others = new Set()
   let isUnknown = false
   const look = (folder, path) => {
     const at = follow(folder, path)
@@ -103,7 +91,11 @@ function namesIn(target, base, known) {
     if (place !== undefined && place !== "." && (owner === undefined || isInside(place, owner))) places.add(place)
     else if (owner !== undefined && owner !== ".") (known.places.has(owner) ? places : others).add(owner)
   }
-  for (const { text, isPlain, cwd } of target.opens.filter(({ field }) => field.endsWith("command") || field === "app.build")) {
+  const all = { places, others }
+  const options = new Map() // the two commands of a condition -> what each one names
+  for (const { text, isPlain, cwd, option } of target.opens.filter(({ field }) => field.endsWith("command") || field === "app.build")) {
+    ;({ places, others } = option === undefined ? all : { places: new Set(), others: new Set() })
+    if (option !== undefined) options.set(option, { places, others })
     let from = base
     if (!isPlain) isUnknown = true
     if (cwd) {
@@ -125,7 +117,9 @@ function namesIn(target, base, known) {
       else look(from, value)
     }
   }
-  return { places, others, isUnknown }
+  const keys = new Set([...options.values()].map((one) => JSON.stringify([[...one.places].sort(), [...one.others].sort()])))
+  for (const one of options.values()) { for (const place of one.places) all.places.add(place); for (const other of one.others) all.others.add(other) }
+  return { ...all, isUnknown, isSplit: keys.size > 1 }
 }
 
 /**
@@ -140,12 +134,14 @@ export function judge(target, base, place, engine, known, group) {
   const isNamed = names.places.size === 1 && names.places.has(place.folder) && !names.others.size
   const isOther = (names.places.size > 0 || names.others.size > 0) && !names.places.has(place.folder)
 
+  if (names.isSplit) return { why: "its two commands lead to different places" }
+
   if (engine.package === "@e2e-dev/mobile" || engine.package === "@e2e-dev/desktop") return ofDevice(at, base, place, engine.platform ?? "macos", known)
   if (engine.package === "@e2e-dev/electron") {
     const program = at("executablePath")
     if (!program) {
       const folder = at("app.appPath")?.isPlain ? nearest(follow(base, at("app.appPath").text) ?? "", known.places) : undefined
-      return folder !== undefined && folder !== place.folder && known.places.has(place.folder) ? {} : { why: "it starts the app on the system of the computer that runs the tests, and the config does not say which one" }
+      return folder !== undefined && folder !== place.folder && known.places.has(place.folder) ? {} : { why: "it starts the app on the system of the computer that runs the tests, and the config does not say which one: look at the job that runs them" }
     }
     if (!program.isPlain) return { why: "the path of its program is not written as text" }
     const path = follow(base, program.text)
@@ -159,15 +155,16 @@ export function judge(target, base, place, engine, known, group) {
   if (engine.package === "e2e-tauri") {
     if (isOther) return {}
     if (!isNamed) return { why: "it does not say which app it starts" }
-    const system = systemOf(at("app.command")?.isPlain ? at("app.command").text : "")
-    if (system === undefined) return { why: "it starts this app on the system of the computer that runs the tests, and the config does not say which one" }
+    const systems = new Set(target.opens.filter(({ field }) => field === "app.command").map(({ isPlain, text }) => (isPlain ? systemOf(text) : undefined)))
+    const [system] = systems
+    if (system === undefined || systems.size > 1) return { why: "it starts this app on the system of the computer that runs the tests, and the config does not say which one: look at the job that runs them" }
     return "tauri-" + system === place.id ? { isTarget: true } : {}
   }
 
   // ---- an address: a page, or an API ----
 
   const address = at("app.url") ?? at("use.baseURL") ?? at("webServer.url")
-  if (!address && !target.opens.length) return { why: "it does not say what it opens" }
+  if (!address && !target.opens.length) return { why: "it does not say what it opens" + (engine.free ? ": look at the addresses in its tests" : "") }
   if (isOther && !names.others.size && !names.isUnknown && [...names.places].every((folder) => group.has(folder))) return {}
   if (names.others.size) return { why: "it starts " + [...names.others].slice(0, 3).join(", ") + ", which is not this destination" }
   if (names.isUnknown) return { why: "what it starts is not written as text" }
@@ -195,9 +192,9 @@ function ofDevice(at, base, place, system, known) {
   if (id && !id.isPlain) return { why: "the identifier of its app is not written as text" }
   const mine = id && known.identifiers(place.folder, system)
   if (id && mine.size && !mine.has(id.text)) return { why: "its app is not the one of this destination, which is " + [...mine].slice(0, 5).join(", ") }
-  if (id && !mine.size && !build) return { why: "the files of this app do not say its identifier as text" }
-  if (id && mine.size && known.isShared(id.text, system)) return { why: "several apps of the project have this identifier" }
-  if (id && mine.size) return { isTarget: true }
+  if (id && !mine.size) return { why: "the files of this app do not say its identifier as text" }
+  if (id && known.isShared(id.text, system)) return { why: "several apps of the project have this identifier" }
+  if (id) return { isTarget: true }
   if (!build.isPlain) return { why: "the path of its build is not written as text" }
   const path = follow(base, build.text)
   const isOfSystem = (system === "android" ? /\.(apk|aab)$/i : system === "ios" ? /\.(app|ipa)$/i : /\.app$/i).test(build.text.replace(/\/$/, ""))
