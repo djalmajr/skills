@@ -51,7 +51,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const app = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: ["nsis"] } } }
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
-  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; not tried by its author: Ctrl-C in Windows Terminal, or closing it, in the middle of a run/)
+  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; not tried by its author, as the same page of 0\.5\.1 says: Ctrl-C in Windows Terminal, or closing it, in the middle of a run/)
   assert.match(said, /blob\/v0\.6\.0\/README\.md, .*releases\/tag\/v0\.6\.0, e2e-tauri 0\.6\.0, read on 2026-12-24/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
@@ -68,8 +68,8 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
 test("on every system, e2e-tauri says what goes wrong before 0.6.0 with a slow app, and with names", () => {
   for (const [bundle, id] of [["dmg", "tauri-macos"], ["deb", "tauri-linux"], ["nsis", "tauri-windows"]]) {
     const said = line(doctor(fixture({ "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: [bundle] } } })), id)
-    assert.match(said, /another than `main` from 0\.5\.1/, id)
-    assert.match(said, /before 0\.6\.0, an app that takes more than 4\.5 s to open its window can fail with "bridge timeout", and many names, roles and keys differ from those of a browser/, id)
+    assert.match(said, /another than `main` from 0\.5\.1, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.5\.1 says/, id)
+    assert.match(said, /before 0\.6\.0, an app that is slow to open its window can fail with "bridge timeout", and some names, roles and keys differ from those of a browser; the rare differences left in 0\.6\.0 are in its release notes/, id)
   }
 })
 
