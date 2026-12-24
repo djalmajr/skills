@@ -73,6 +73,12 @@ for (const [name, value] of Object.entries(cases)) test("no secret is shown: " +
   assert.doesNotMatch(J(place), /S3CRET/)
 })
 
+for (const folder of ["demo", "tests", "a-report"]) test("the reason of a doubt does not write a value with the form of a path: " + folder, () => {
+  const { place } = said({ "index.html": "", "playwright.config.ts": `export default { webServer: { command: 'login --pass ${folder}/S3CRET' } }` })
+  assert.match(J(place), /it starts a folder of tests, of an example or of a report, which is not this destination/)
+  assert.doesNotMatch(J(place), /S3CRET/)
+})
+
 test("the header of -H, quoted as in a shell, is not shown", () => {
   assert.equal(ofCommand("proxy -H 'x-api-key: S3CRET'"), "proxy -H ...")
 })

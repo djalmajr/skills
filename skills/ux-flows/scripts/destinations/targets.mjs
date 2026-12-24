@@ -166,7 +166,11 @@ export function judge(target, base, place, engine, known, group) {
   const address = at("app.url") ?? at("use.baseURL") ?? at("webServer.url")
   if (!address && !target.opens.length) return { why: "it does not say what it opens" + (engine.free ? ": look at the addresses in its tests" : "") }
   if (isOther && !names.others.size && !names.isUnknown && [...names.places].every((folder) => group.has(folder))) return {}
-  if (names.others.size) return { why: "it starts " + [...names.others].slice(0, 3).join(", ") + ", which is not this destination" }
+  if (names.others.size) {
+    // Only what is in the project is written: a word with the form of a path may be the value of an option, and a secret.
+    const shown = [...names.others].filter((other) => known.folders.has(other) || known.packages.has(other)).slice(0, 3)
+    return { why: "it starts " + (shown.join(", ") || "a folder of tests, of an example or of a report") + ", which is not this destination" }
+  }
   if (names.isUnknown) return { why: "what it starts is not written as text" }
   if (names.places.size > 1) return { why: "it starts several places: " + [...names.places].slice(0, 5).join(", ") }
   if (isOther) return { why: "it starts " + [...names.places][0] + ", which is another place" }
