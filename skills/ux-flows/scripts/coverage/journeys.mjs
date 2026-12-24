@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from "node:path"
 import { DataError, PROJECT, isInside, isName, isObject, isText, keyGlob } from "./config.mjs"
 import { FORMATS, addCounts, copyCounts, ranAnything, sameItems } from "./formats.mjs"
-import { byText, deserialize, digest, isHash, isKey, matches, parseFile, serialize } from "./measure.mjs"
+import { FORMAT_VERSION, byText, deserialize, digest, isHash, isKey, matches, parseFile, serialize } from "./measure.mjs"
 
 // ---- header of a Markdown file ----
 
@@ -143,7 +143,7 @@ function readRecord(config, kind, name, check) {
   const fix = `correct ${file}, or remove it and record again`
   const raw = parseFile(readFileSync(path, "utf8"), file, fix)
   try {
-    if (!isObject(raw) || raw.version !== 1) throw new Error("its version is not 1")
+    if (!isObject(raw) || raw.version !== FORMAT_VERSION) throw new Error(`its version is not ${FORMAT_VERSION}`)
     return check(raw)
   } catch (err) {
     throw new DataError([{ file, field: "(file)", message: `cannot be read: ${err.message}`, fix }])
@@ -270,7 +270,7 @@ export function recordJourney(config, run, ended, context) {
   // A file nothing ran in says nothing about an exploration.
   const used = (files) => new Map([...files].filter(([, file]) => ranAnything(file)))
   return writeRecord(config, "journeys", run.journey, {
-    version: 1,
+    version: FORMAT_VERSION,
     journey: run.journey,
     explorations: [...pairs.values()].sort((a, b) => byText(a.persona ?? "", b.persona ?? "")).map((entry) => ({ persona: entry.persona, source: entry.source, ended: entry.ended, runs: entry.runs, basis: Object.fromEntries([...entry.basis].sort(([a], [b]) => byText(a, b))), ...serialize({ files: used(entry.files), surfaces: entry.surfaces }, { names: false }) })),
   })
@@ -283,7 +283,7 @@ export function recordSource(config, name, runs, context) {
   if (fresh.length === 0) throw new DataError([{ file: recordPath(config, "sources", name), field: "runs", message: "every run here is already recorded", fix: `measure again: run --only ${name}` }])
   let merged = old
   for (const run of fresh) merged = mergeMeasurements(merged, run, context)
-  return writeRecord(config, "sources", name, { version: 1, source: name, machine: config.sources.get(name).machine, runs: addRuns(old?.runs ?? [], fresh.map((run) => runEntry(run))), ...serialize(merged, { names: false }) })
+  return writeRecord(config, "sources", name, { version: FORMAT_VERSION, source: name, machine: config.sources.get(name).machine, runs: addRuns(old?.runs ?? [], fresh.map((run) => runEntry(run))), ...serialize(merged, { names: false }) })
 }
 
 /** never, current, partial or expired, and the files that changed. */

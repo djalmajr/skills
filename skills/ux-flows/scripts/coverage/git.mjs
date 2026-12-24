@@ -6,8 +6,8 @@ import { join } from "node:path"
 
 const MAX_BUFFER = 512 * 1024 * 1024
 const TIMEOUT = 300_000
-/** Bytes of paths in one call: below the limit of arguments of every system. */
-const MAX_ARGUMENTS = 60_000
+/** Bytes of paths in one call. The smallest limit is the one of Windows: 32,767 characters for the whole command. */
+const MAX_ARGUMENTS = 24_000
 
 function git(dir, args) {
   // Inside a Git hook these variables point at another repository.
@@ -39,9 +39,9 @@ export function listFiles(dir) {
   return [...new Set(names)].filter((path) => path !== "" && !/[\r\n]/.test(path) && lstatSync(join(dir, path), { throwIfNoEntry: false })?.isFile()).sort()
 }
 
-/** How many files under `dir` differ from the commit. */
-export function uncommittedCount(dir) {
-  return git(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]).split("\0").filter((line) => /^[ MADRCUT?!]{2} /.test(line)).length
+/** How many files under `dir` differ from the commit, without the ones in the folders of `leftOut`, relative to it. */
+export function uncommittedCount(dir, leftOut = []) {
+  return git(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ...leftOut.map((path) => `:(exclude,literal)${path}`)]).split("\0").filter((line) => /^[ MADRCUT?!]{2} /.test(line)).length
 }
 
 /** Map of path to Git hash. The filters of Git apply, so CRLF on disk does not change a hash. */

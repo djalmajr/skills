@@ -2,13 +2,14 @@
 // one measurement: `<data>/<source>/<run>/run.json`. Each run has its own
 // folder, so two runs never mix; the report adds them up.
 import { execFileSync, spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { platform as osName } from "node:os"
 import { basename, join, resolve } from "node:path"
+import { checkBuilds, readBuilds } from "./builds.mjs"
 import { DataError, isInside, isObject, isText } from "./config.mjs"
 import { FORMATS, addCounts, copyCounts, lastLine, ranAnything, sameItems } from "./formats.mjs"
 import { journeyFiles, pairKeys, readJourneyRecord } from "./journeys.mjs"
-import { deserialize, digest, itemOf, locator, parseFile, platformFiles, readDisk, readSurfaces, serialize, showKey } from "./measure.mjs"
+import { FORMAT_VERSION, deserialize, digest, itemOf, locator, parseFile, platformFiles, readDisk, readSurfaces, serialize, showKey, walk } from "./measure.mjs"
 
 /** The source cannot run here: a program or a file it needs is absent. */
 export class AbsentError extends Error {}
@@ -83,6 +84,8 @@ export async function runSource(config, source, { extra = [], from = null, journ
   const measuredAt = new Date().toISOString()
   const dir = mkdtempSync(join(config.data, source.name, `${measuredAt.slice(0, 19).replace(/[-:]/g, "")}Z-`))
   const raw = from === null ? join(dir, "raw") : resolve(from)
+  const build = from !== null || source.built === null ? "unknown" : source.built === false ? "none" : "checked"
+  const before = build === "checked" ? readBuilds(config, source) : []
   let status = null
   if (from === null) {
     mkdirSync(raw)
@@ -105,12 +108,19 @@ export async function runSource(config, source, { extra = [], from = null, journ
     problems.push(`${changed.length} file(s) changed while it ran, and are left out: ${changed.slice(0, 5).map((key) => showKey(config, key)).join(", ")}`)
     leaveOut(collected, catalog, new Set(changed))
   }
-  const build = from !== null || source.built === null ? "unknown" : source.built === false ? "none" : "checked"
-  if (build === "checked") for (const [platform, globs] of source.built) checkBuild({ config, platform: config.platforms.get(platform), globs, product, catalog, collected, problems })
+  if (build === "checked") {
+    const { refused, keep } = checkBuilds({ config, source, product, hashes: disk.hashes, before, after: readBuilds(config, source) })
+    for (const { platform, pattern, keys: mine, reason } of refused) {
+      problems.push(`the build of ${config.platforms.get(platform).title} (${pattern}) ${reason}, and nothing measured over it counts: build it in the command of the source`)
+      leaveOut(collected, catalog, new Set(mine))
+    }
+    // A command that failed may have left half of a build.
+    if (status === 0 && changed.length === 0) keep(dir)
+  }
   for (const text of emptyParts(config, source, product, collected, journey, persona)) problems.push(text)
 
   const run = {
-    version: 1,
+    version: FORMAT_VERSION,
     id: basename(dir),
     source: source.name,
     measuredAt,
@@ -140,30 +150,6 @@ function leaveOut({ files, surfaces }, catalog, keys) {
   for (const [kind, uses] of surfaces) for (const id of [...uses.keys()]) if (catalog.get(kind).items.get(id).files.some((key) => keys.has(key))) uses.delete(id)
 }
 
-/**
- * A build older than the source it came from ran another content. The newest
- * built file of each pattern is compared, since a build may leave alone the
- * files that did not change. It runs after the command, which may be what builds.
- */
-function checkBuild({ config, platform, globs, product, catalog, collected, problems }) {
-  const time = (key) => statSync(join(config.roots.get(key.slice(0, key.indexOf(":"))).dir, key.slice(key.indexOf(":") + 1)), { throwIfNoEntry: false })?.mtimeMs ?? 0
-  const sources = [...product].filter(([, owner]) => owner === platform).map(([key]) => key)
-  const newest = Math.max(0, ...sources.map(time))
-  for (const glob of globs) {
-    const { dir } = config.roots.get(glob.root)
-    // Built files are mostly ignored by Git, so they are looked for on disk,
-    // from the folder the pattern starts with.
-    const start = glob.pattern.split("/").slice(0, -1)
-    const wild = start.findIndex((part) => /[*?{]/.test(part))
-    const base = (wild < 0 ? start : start.slice(0, wild)).join("/")
-    const built = existsSync(join(dir, base)) ? walk(dir, base).filter(({ path, folder, link }) => !folder && !link && glob.test.test(path)) : []
-    const last = Math.max(0, ...built.map(({ path }) => time(`${glob.root}:${path}`)))
-    if (built.length > 0 && last >= newest) continue
-    problems.push(`the build of ${platform.title} (${glob.text}) ${built.length === 0 ? "is not there" : "is older than its source"}, and nothing measured over it counts: build it in the command of the source`)
-    leaveOut(collected, catalog, new Set(sources))
-  }
-}
-
 /** What the source declares and did not collect: a collector that stopped, not a zero. */
 function emptyParts(config, source, product, { files, surfaces }, journey, persona) {
   const out = []
@@ -185,15 +171,6 @@ function emptyParts(config, source, product, { files, surfaces }, journey, perso
 }
 
 // ---- collection ----
-
-/** Files and folders under `dir`, relative to it; a link is not followed. */
-function walk(dir, rel = "") {
-  return readdirSync(join(dir, rel), { withFileTypes: true }).filter((entry) => entry.name !== "node_modules" && entry.name !== ".git").sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
-    const path = rel === "" ? entry.name : `${rel}/${entry.name}`
-    if (entry.isDirectory()) return [{ path, folder: true }, ...walk(dir, path)]
-    return [{ path, folder: false, link: entry.isSymbolicLink() }]
-  })
-}
 
 function collect({ config, source, disk, product, catalog, raw, dir, cwd, problems }) {
   const found = walk(raw)
@@ -342,7 +319,7 @@ export function readRuns(config, name) {
     try {
       const raw = parseFile(readFileSync(path, "utf8"), path, fix)
       try {
-        if (!isObject(raw) || raw.version !== 1) throw new Error("its version is not 1")
+        if (!isObject(raw) || raw.version !== FORMAT_VERSION) throw new Error(`its version is not ${FORMAT_VERSION}`)
         if (raw.source !== name || !isText(raw.measuredAt) || !isText(raw.id) || !isObject(raw.commits) || !isObject(raw.basis) || ![raw.problems, raw.warnings, raw.losses].every(Array.isArray) || !["unknown", "none", "checked"].includes(raw.build)) throw new Error(`it is not a whole run of ${name}`)
         runs.push({ ...raw, ...deserialize(raw, config) })
       } catch (err) {

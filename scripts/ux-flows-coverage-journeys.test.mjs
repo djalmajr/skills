@@ -114,7 +114,7 @@ test("a record that was cut, or is of a journey that is gone, is said", () => {
   commit(root)
   write(root, "coverage-records/journeys/old.json", {})
   assert.match(report(root).warnings.join(), /coverage-records\/journeys\/old\.json is the record of something that no longer exists/)
-  write(root, "coverage-records/journeys/use.json", '{"version": 1, "journey": "use", "explorations": [{"persona": "boss"}]}')
+  write(root, "coverage-records/journeys/use.json", '{"version": 2, "journey": "use", "explorations": [{"persona": "boss"}]}')
   const result = report(root)
   assert.equal(result.status, 1)
   assert.match(result.errors[0].message, /the exploration of boss is not whole/)

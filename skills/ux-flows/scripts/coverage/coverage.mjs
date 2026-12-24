@@ -11,7 +11,7 @@
 // current folder. Exit codes: 0 done, and everything is measured; 1 invalid
 // configuration or data, or a source that failed or collected nothing; 2 wrong
 // usage; 3 (report only) something is not measured, and the report says what.
-import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ranAnything } from "./formats.mjs"
@@ -20,6 +20,7 @@ import { notesOf, pairKeys, pairStatus, readJourneyRecord, readJourneys, recordJ
 import { readDisk } from "./measure.mjs"
 import { UsageError, buildReport, loadProject, render } from "./report.mjs"
 import { AbsentError, readRuns, runSource } from "./run.mjs"
+import { withTurn } from "./turn.mjs"
 
 const COMMANDS = {
   run: { values: ["only", "journey", "persona", "from"], flags: ["json"], rest: true, main: run },
@@ -111,22 +112,7 @@ function report(config, options) {
 function record(config, options) {
   mkdirSync(config.data, { recursive: true })
   const lock = join(config.data, "record.lock")
-  for (const end = Date.now() + 30_000; ; ) {
-    try {
-      writeFileSync(lock, "", { flag: "wx" })
-      break
-    } catch (err) {
-      if (err.code !== "EEXIST") throw err
-      const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs
-      if (since !== undefined && (Date.now() - since > 600_000 || Date.now() > end)) throw refuse(config.file, "records", "another record is being written", `wait for it; if none is running, remove ${lock}`)
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
-    }
-  }
-  try {
-    return writeRecords(config, options)
-  } finally {
-    rmSync(lock, { force: true })
-  }
+  return withTurn(lock, () => writeRecords(config, options), () => refuse(config.file, "records", "another record is being written", `wait for it; if none is running, remove ${lock}`))
 }
 
 /**

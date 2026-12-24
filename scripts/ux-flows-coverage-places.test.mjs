@@ -1,8 +1,8 @@
 // Where a project may be, and what happens around its files: folders of a
 // larger repository, worktrees, many files, strange names, links, an update of
-// the scripts, and two commands at the same time.
+// the scripts, and two runs at the same time.
 import assert from "node:assert/strict"
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, readFileSync, readdirSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, test } from "node:test"
 import { SKILL, cleanUp, collect, coverage, git, project, readJson, report, start, write } from "./ux-flows-coverage-fixture.test.mjs"
@@ -112,25 +112,15 @@ test("two runs at the same time do not mix, and both count", async () => {
   assert.deepEqual([report(root).status, report(root).total["platform:code"].sum.lines], [0, { hit: 1, total: 2 }])
 })
 
-test("two records at the same time are both written", async () => {
-  const persona = (id) => `---\nid: ${id}\n---\n`
-  const root = project({ ...files, "personas/a.md": persona("a"), "personas/b.md": persona("b"), "journeys/use.md": "---\nid: use\npersonas: [a, b]\nsurfaces: [command:one]\n---\n", "coverage.config.json": { ...config, journeys: { path: "journeys", personas: "personas" } } })
-  for (const id of ["a", "b"]) assert.equal(coverage(root, ["run", "--only", "tests", "--journey", "use", "--persona", id]).status, 0)
-  const both = await Promise.all(["a", "b"].map((id) => start(root, ["record", "--journey", "use", "--persona", id])))
-  assert.deepEqual(both.map((run) => run.status), [0, 0], both.map((run) => run.all).join())
-  assert.deepEqual(readJson(root, "coverage-records/journeys/use.json").explorations.map((entry) => entry.persona), ["a", "b"])
-  assert.equal(existsSync(join(root, ".coverage-runs/record.lock")), false)
-})
-
-test("a record waits for the one that is being written", async () => {
-  const root = project(files)
-  assert.equal(coverage(root, ["run", "--only", "tests", "--journey", "use"]).status, 0)
-  write(root, ".coverage-runs/record.lock", "")
-  const second = start(root, ["record", "--journey", "use"])
-  const first = await Promise.race([second.then(() => "written"), new Promise((done) => setTimeout(done, 4000, "waiting"))])
-  assert.equal(first, "waiting")
-  assert.equal(existsSync(join(root, "coverage-records")), false)
-  rmSync(join(root, ".coverage-runs/record.lock"))
-  assert.equal((await second).status, 0)
-  assert.equal(readJson(root, "coverage-records/journeys/use.json").explorations.length, 1)
+test("no Git call is longer than what Windows takes", () => {
+  const folder = `${"a".repeat(200)}/`.repeat(2)
+  const root = project({ ...files, ...Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`src/${folder}${i}.x`, `${i}\n`])) })
+  // A git that notes the length of what it is given.
+  const real = process.env.PATH.split(":").map((dir) => join(dir, "git")).find(existsSync)
+  write(root, "../tools/git", `#!/bin/sh\nprintf '%s ' "$@" | wc -c >> "${join(root, "../lengths")}"\nexec "${real}" "$@"\n`)
+  chmodSync(join(root, "../tools/git"), 0o755)
+  assert.equal(coverage(root, ["report"], { env: { PATH: `${join(root, "../tools")}:${process.env.PATH}` } }).status, 3)
+  const lengths = readFileSync(join(root, "../lengths"), "utf8").trim().split("\n").map(Number)
+  assert.ok(lengths.filter((length) => length > 10_000).length >= 5, "the files were hashed in groups")
+  assert.ok(Math.max(...lengths) < 32_767 - 1000, String(Math.max(...lengths)))
 })

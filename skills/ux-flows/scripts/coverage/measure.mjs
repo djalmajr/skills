@@ -2,8 +2,8 @@
 // record in Git hold the same thing, so the report treats both alike.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readFileSync, realpathSync } from "node:fs"
-import { dirname, join, posix, relative } from "node:path"
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs"
+import { dirname, isAbsolute, join, posix, relative } from "node:path"
 import { DataError, PROJECT, isName, isObject, isText } from "./config.mjs"
 import { FORMATS, decodeItems, encodeItems, goFunctions } from "./formats.mjs"
 import { commitOf, hashFiles, listFiles, uncommittedCount } from "./git.mjs"
@@ -14,13 +14,34 @@ const unique = (list) => [...new Set(list)].sort(byText)
 
 // ---- the files on disk ----
 
+/** Files and folders under `dir`, relative to it; a link is not followed. */
+export function walk(dir, rel = "") {
+  return readdirSync(join(dir, rel), { withFileTypes: true }).filter((entry) => entry.name !== "node_modules" && entry.name !== ".git").sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
+    const path = rel === "" ? entry.name : `${rel}/${entry.name}`
+    if (entry.isDirectory()) return [{ path, folder: true }, ...walk(dir, path)]
+    return [{ path, folder: false, link: entry.isSymbolicLink() }]
+  })
+}
+
+/** The path of a folder of this tool inside a root, or null when it is elsewhere. */
+function insideRoot(root, dir) {
+  const pairs = [[root.dir, dir], ...(existsSync(dir) ? [[root.real, realpathSync(dir)]] : [])]
+  const path = pairs.map(([from, to]) => relative(from, to)).find((rel) => rel !== "" && rel !== ".." && !/^\.\.[\\/]/.test(rel) && !isAbsolute(rel))
+  return path?.replaceAll("\\", "/") ?? null
+}
+
 /**
- * The project as it is on disk. A key is `<root>:<path>`; `hashes` maps the
+ * The project as it is on disk, without what this tool writes: the runs, which
+ * Git may list when they came from another machine, and the records. A key is `<root>:<path>`; `hashes` maps the
  * keys that matter to their Git hash.
  */
 export function readDisk(config) {
   const files = new Map() // root -> Set of paths
-  for (const [name, root] of config.roots) files.set(name, new Set(listFiles(root.dir)))
+  const runs = new Map([...config.roots].map(([name, root]) => [name, insideRoot(root, config.data)]))
+  for (const [name, root] of config.roots) {
+    const mine = [runs.get(name), insideRoot(root, join(config.dir, config.records))].filter((path) => path !== null)
+    files.set(name, new Set(listFiles(root.dir).filter((path) => !mine.some((dir) => path.startsWith(`${dir}/`)))))
+  }
   files.set(PROJECT, new Set(config.journeys === null ? [] : listFiles(config.dir).filter((path) => [config.journeys.path, config.journeys.personas].some((dir) => dir !== null && path.startsWith(`${dir}/`)))))
   const dirOf = (root) => (root === PROJECT ? config.dir : config.roots.get(root).dir)
   const cache = new Map()
@@ -41,7 +62,7 @@ export function readDisk(config) {
       }
       for (const [root, paths] of wanted) for (const [path, hash] of hashFiles(dirOf(root), paths)) this.hashes.set(`${root}:${path}`, hash)
     },
-    commits: () => Object.fromEntries([...config.roots].map(([name, root]) => [name, { commit: commitOf(root.dir), uncommitted: uncommittedCount(root.dir) }])),
+    commits: () => Object.fromEntries([...config.roots].map(([name, root]) => [name, { commit: commitOf(root.dir), uncommitted: uncommittedCount(root.dir, [runs.get(name)].filter((path) => path !== null)) }])),
   }
 }
 
@@ -168,19 +189,16 @@ function listItems(config, disk, product, surface) {
       continue
     }
     if (old) throw new Error(`${item.id} is there twice`)
-    items.set(item.id, { id: item.id, outcomes: item.outcomes ?? names ?? [], files: files ?? anyFile(config, disk, product), roles: item.roles ?? null, at: item.at ?? null })
+    items.set(item.id, { id: item.id, outcomes: item.outcomes ?? names ?? [], files: files ?? anyFile(disk, product), roles: item.roles ?? null, at: item.at ?? null })
   }
   if (items.size === 0) throw new Error("it is empty")
   return new Map([...items].sort(([a], [b]) => byText(a, b)))
 }
 
 /** Without files, any change of the product may change what the item does; without a product, any change of any root. */
-function anyFile(config, disk, product) {
+function anyFile(disk, product) {
   if (product.size > 0) return [...product.keys()]
-  return [...config.roots.values()].flatMap(({ name, dir }) => {
-    const records = relative(dir, join(config.dir, config.records)).replaceAll("\\", "/")
-    return [...disk.files.get(name)].filter((path) => !path.startsWith(`${records}/`)).map((path) => `${name}:${path}`)
-  })
+  return [...allKeys(disk)]
 }
 
 function* allKeys(disk) {
@@ -216,6 +234,9 @@ export function digest(hashes, keys) {
 }
 
 // ---- writing and reading a measurement ----
+
+/** Of runs and records. It changes when an item gets another name: two names of one item would count as two. */
+export const FORMAT_VERSION = 2
 
 /** `files`: key -> counts with its hash; `surfaces`: kind -> id -> { outcomes, basis }. */
 export function serialize({ files, surfaces }, { names }) {

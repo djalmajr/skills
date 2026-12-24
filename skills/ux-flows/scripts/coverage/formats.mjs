@@ -117,9 +117,9 @@ const byLine = (keys) => {
 }
 
 /**
- * The names of branches only mean something beside the others of their line.
- * Two pieces that name other branches on one line do not add up there: the one
- * with more branches stands, which can be lower than the truth and never above.
+ * The branches of a line only mean something together. Two pieces that name
+ * other branches on one line do not add up there: the one with more branches
+ * stands, which can be lower than the truth and never above.
  */
 function addBranches(into, from) {
   const mine = byLine(into.all.branches)
@@ -239,12 +239,13 @@ function parseLcov(text, { locate }) {
       fn.names.push(m[3])
       fn.hit ||= Number(m[2]) > 0
     } else if (kind === "DA") file.lines.set(Number(m[1]), (file.lines.get(Number(m[1])) ?? false) || Number(m[2]) > 0)
-    else file.branches.set(m[1], { line: Number(m[2]), identity: m[1], hit: (file.branches.get(m[1])?.hit ?? false) || (m[3] !== "-" && Number(m[3]) > 0) })
+    else file.branches.set(m[1], { line: Number(m[2]), number: m[1], hit: (file.branches.get(m[1])?.hit ?? false) || (m[3] !== "-" && Number(m[3]) > 0) })
   }
   if (file) throw new Error(`it ends in the middle of the record of ${file.name}`)
   return records.flatMap((record) => {
     const path = locate(record.name)
     if (path === null) return []
+    const ownerOf = branchOwner([...record.functions, ...[...record.indexes.values()].map(({ line, names }) => ({ line, name: names[0] ?? "" }))])
     // Two functions of one name: the counts come in the order of the functions.
     const nth = new Map()
     const functions = record.functions.map(({ line, name }) => {
@@ -254,8 +255,32 @@ function parseLcov(text, { locate }) {
     })
     for (const name of record.hits.keys()) if (!nth.has(name)) throw new Error(`${record.name}: FNDA of ${name}, which has no FN`)
     for (const fn of record.indexes.values()) functions.push({ line: fn.line, hit: fn.hit, name: fn.names[0] ?? "(anonymous)", identity: identityOf(fn.names[0] ?? "") })
-    return [[path, counts({ functions: itemsOf(functions), lines: linesOf([...record.lines]), branches: itemsOf([...record.branches.values()]) })]]
+    return [[path, counts({ functions: itemsOf(functions), lines: linesOf([...record.lines]), branches: itemsOf([...record.branches.values()].map(({ line, number, hit }) => {
+      const owner = ownerOf(line)
+      return { line, hit, identity: owner === null ? undefined : `${number} ${owner}` }
+    })) })]]
   })
+}
+
+/**
+ * The number of an LCOV branch only counts the branches of its line, and a
+ * piece may lack a function another piece has there. So a branch is also named
+ * by the functions of its line, or else by where the function before it
+ * starts. Without that, null: nobody knows whose branch it is.
+ */
+function branchOwner(functions) {
+  const known = new Map()
+  const find = (line) => {
+    const here = functions.filter((fn) => fn.line === line).map((fn) => identityOf(fn.name))
+    if (here.length > 0) return here.includes(undefined) ? null : JSON.stringify(here.sort())
+    if (functions.length === 0) return null
+    const start = functions.reduce((last, fn) => (fn.line < line ? Math.max(last, fn.line) : last), 0)
+    return `${start} ${functions.filter((fn) => fn.line === start).length}`
+  }
+  return (line) => {
+    if (!known.has(line)) known.set(line, find(line))
+    return known.get(line)
+  }
 }
 
 /** The number tools give to a function without a name is its place in one piece: it tells nothing. */

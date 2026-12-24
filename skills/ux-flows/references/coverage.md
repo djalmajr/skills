@@ -115,7 +115,9 @@ Name the `files` of each item. They decide when a use expires. Without them, any
 | `machine` | text: the only place where it runs |
 | `built` | `false` when it runs the source itself; or, for each platform, the patterns of its built files: `{ "page": ["dist/**/*.js"] }`. See below |
 
-**The build that ran.** The hashes are of the source on disk. When a source runs a built program, build it in its `command`: a build of before would measure another content under the present hashes. With `built`, the newest built file of each pattern is compared with the newest source file of that platform, after the command. When it is older or absent, the run fails and nothing measured over that platform counts. The comparison uses the time of the files: a build made from other source and written later is not noticed, nor is a copy that keeps no times. Without `built`, and always with `--from`, the report says that it cannot know.
+**The build that ran.** The hashes are of the source on disk. When a source runs a built program, build it in its `command`: a build of before would measure another content under the present hashes. With `built`, the newest built file of each pattern is compared with the newest source file of that platform, after the command. When it is older or absent, the run fails and nothing measured over that platform counts. A source and a build that were accepted together are remembered by content, in the folder of the runs. They are accepted again whatever their times, for example after a change of branch and back. When the source is the same and the build is another, only the command may have made it: a built file changed by hand is refused.
+
+The first time, only the times speak, and two cases go wrong. A build made from other source and written later is not noticed, nor is a copy that keeps no times. And a builder that finds the same output for a changed source may write nothing, so a right build looks old: remove the output before the build, or write a file inside the pattern after it (`npm run build && date > dist/built.txt`, with that file in `built`). Without `built`, and always with `--from`, the report says that it cannot know.
 
 ## Journeys and personas
 
@@ -191,14 +193,15 @@ An `e2e explore` run is a manual source: `run --only explore --journey <id> --pe
 
 ## Pieces: shards, systems, short processes
 
-Everything of one source adds up: the files one `inputs` pattern matches, several folders of `GOCOVERDIR`, and several runs. For the shards of a CI, let each job run `run --only e2e -- --shard=1/4` and upload `.coverage-runs/**/run.json`. The last job downloads them all into its own `.coverage-runs/`, with the same folders, and runs `report`. The same joins Linux, macOS and Windows: `paths` maps the folder of each machine.
+Everything of one source adds up: the files one `inputs` pattern matches, several folders of `GOCOVERDIR`, and several runs. For the shards of a CI, let each job run `run --only e2e -- --shard=1/4` and upload `.coverage-runs/**/run.json`. The last job downloads them all into its own `.coverage-runs/`, with the same folders, and runs `report`. That folder is never counted as files of the project. The same joins Linux, macOS and Windows: `paths` maps the folder of each machine.
 
 With `--from`, nothing in the data says which commit it is of, nor which build ran: use it only for data of the present checkout. Data with lines beyond the end of a file is refused.
 
 Items add up by what they are: a function by its line and name, an Istanbul item by its column. Where the data does not tell two items apart, the sum can be lower than the truth, and never above it:
 
 - JaCoCo says how many branches of a line ran, not which ones. Two reports give the larger count. Merge the `.exec` files before the report when it matters.
-- The branches of LCOV have only numbers. Two pieces add up on a line when both name the same branches there. When they do not, the piece with more branches stands for that line.
+- The branches of LCOV have only numbers, which start again in each piece. Two pieces add up on a line when both have the same branches and the same functions there. When they do not, the piece with more branches stands for that line. So the total is short when two test binaries use different C++ templates that share a line.
+- When a function without a name is on the line, or the data names no function of the file, nobody knows whose branches they are: the larger count of the pieces stands. Istanbul JSON has the column and does not lose this; prefer it to LCOV in JavaScript.
 - Functions without a name on one line give the larger count of the pieces.
 - A function that a compiler names in two ways in two builds counts as two.
 
