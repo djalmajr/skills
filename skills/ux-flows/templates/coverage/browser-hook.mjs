@@ -4,6 +4,8 @@
 //
 //   Node: NODE_OPTIONS="--import=<absolute path of this file>"
 //   Bun:  BUN_OPTIONS="--preload=<absolute path of this file>"
+//   With spaces in the path, quotes go around the whole option, inside the value:
+//         BUN_OPTIONS='"--preload=<absolute path of this file>"'
 //
 // The page must carry the counters of Istanbul (vite-istanbul.mjs, or the
 // instrumenter of the project). They are read just before the page closes, so

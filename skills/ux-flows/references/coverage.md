@@ -183,11 +183,13 @@ The hash is of the file on disk, which is the one Git would store. The report sa
 
 Not every recipe was run. Proved over the real tools: Node, Go, Vitest, Playwright, Tear, and C++ with `llvm-cov` on macOS. Not run yet: iOS, Android, Java, Kotlin, Rust and a desktop program; their readers were tested with written data only. Try yours on one test first, and compare a function you know.
 
-Three notes:
+Five notes:
 
 - **Node.** `node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={dir}/unit.lcov` also counts the Node processes that a test starts. Its branches are the ones V8 saw, so their total can differ between runs. It does not list a file nothing loaded; the report does.
 - **One instrumenter.** Istanbul data of one file from two instrumenters names other items. The report leaves the second one out and says so. Use the same plugin for Vitest and for the browser build.
-- **Browser hook.** Load it with `NODE_OPTIONS=--import=<file>`, or `BUN_OPTIONS=--preload=<file>` under Bun; put quotes around a path with spaces. A page that loads another document loses what the first one counted.
+- **Browser hook.** Load it with `NODE_OPTIONS=--import=<file>`, or `BUN_OPTIONS=--preload=<file>` under Bun. For a path with spaces, put the quotes around the whole option: `NODE_OPTIONS='"--import=<file>"'`, `BUN_OPTIONS='"--preload=<file>"'`. Bun 1.5.0 ignores `--preload "<file>"` without an error and refuses `--preload="<file>"`. A page that loads another document loses what the first one counted.
+- **Bun.** `bun test` does not fire the `exit` event in a preload (seen in 1.5.0). A collector of yours that counts what `bun test` runs writes its data in an `afterAll` of the preload. It runs once, after the last file; with `--isolate` or `--parallel` it runs once per file, in the same process, so give each write a name of its own.
+- **Solid.** `vite-istanbul.mjs` writes the counters in JSX so that Solid compiles the same program. One difference stays: a condition directly inside a branch of another one (`a() ? <A/> : b() ? <B/> : <C/>`) loses its memo, so a measured page can create a component again where the real one keeps it.
 
 An `e2e explore` run is a manual source: `run --only explore --journey <id> --persona <id> -- npx e2e explore ...`, over a measured build. Keep the measured build apart from the production one, and test that the production one has no counters.
 
