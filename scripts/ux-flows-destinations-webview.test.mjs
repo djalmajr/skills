@@ -145,7 +145,8 @@ test("a page embedded in the program is the interface of the app, and the site b
     const seen = embeds(source, files)
     assert.deepEqual(windows(seen), ["web site", "webview-macos ."], source)
     assert.deepEqual(inner(seen), [["ui/index.html", "Cargo.toml"]], source)
-    assert.deepEqual(seen.warnings, [], source)
+    // Where it goes is only read in the config: the other page has none, and could go there.
+    assert.equal(seen.warnings.length, source.includes("../assets/") ? 1 : 0, source)
   }
   assert.deepEqual(inner(embeds('include_str!("../panel.html")', { "panel.html": "" })), [["panel.html", "Cargo.toml"]])
 })
@@ -201,7 +202,7 @@ test("the page whose build Tauri shows is the interface of the app, and U4.1: a 
     const seen = look({ ...conf({ frontendDist: "dist" }), ...vite(config), "site/index.html": "" })
     assert.deepEqual(places(seen), ["tauri-linux .", "web site"], config)
     assert.deepEqual(inner(seen), [["frontend/index.html", "tauri.conf.json"]], config)
-    assert.deepEqual(seen.warnings, [], config)
+    assert.match(seen.warnings[0], /because more than one could be.*: site$/, config) // no command says it
   }
   // With a page in the root too, the command says which one it is.
   const root = look({ ...conf({ frontendDist: "dist", beforeBuildCommand: "npm --prefix frontend run build" }), ...vite(plain), "index.html": "" })
@@ -455,6 +456,94 @@ test("F9: a web that is declared in one folder does not answer for another one",
   const two = { ...app("a/"), "a/Cargo.toml": crate(general), ...app("b/"), "b/Cargo.toml": crate(general) }
   assert.deepEqual(look(two, [{ id: "webview-linux", folder: "a", applies: true }]).warnings.map((text) => text.split(":")[0]), ["b/Cargo.toml"])
   assert.equal(look(two, [{ id: "webview-linux", folder: ".", applies: true }]).warnings.length, 2)
+})
+
+// ---- the command says more than the config ----
+
+const front = (script, more = {}) => ({ "package.json": { private: true }, "frontend/package.json": { name: "front", scripts: { build: script } }, "frontend/index.html": "", "frontend/vite.config.ts": "export default defineConfig({ plugins: [] })", ...more })
+const { "frontend/vite.config.ts": _, ...bare } = front("vite build")
+for (const [name, script, command] of [
+  ["C1: --outDir in the script", "vite build --outDir ../dist", "npm --prefix frontend run build"],
+  ["C2: --outDir= in the script, with cwd", "tsc && vite build --outDir=../dist", { script: "npm run build", cwd: "../frontend" }],
+  ["C3: --outDir in the command of Tauri", "vite build", "cd frontend && npx vite build --outDir ../dist"],
+  ["C4: the build is copied by the script", "vite build && cp -r dist ../dist", "npm --prefix frontend run build"],
+]) test(`${name}: the page that the command builds is the interface, also beside a site that writes there`, () => {
+  for (const [more, others] of [[{}, []], [site, ["web site"]]]) {
+    const seen = look({ ...src({ beforeBuildCommand: command }), ...front(script, more) })
+    assert.deepEqual([places(seen), inner(seen), seen.warnings], [["tauri-linux src-tauri", ...others], [["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+  }
+})
+
+for (const [name, files] of [
+  ["C5: a page without a Vite config", bare],
+  ["C6: a page whose script passes --outDir", front("vite build --outDir ../dist")],
+  ["C7: a page whose script copies the build", front("vite build && cp -r dist ../dist")],
+  ["C8: a page that a script of the root sends there", front("vite build", { "package.json": { private: true, scripts: { ui: "vite build frontend --outDir ../dist" } } })],
+  ["C9: a page that a script of the root copies there", front("vite build", { "package.json": { private: true, scripts: { ui: "npm --prefix frontend run build && cp -r frontend/dist dist" } } })],
+]) test(`${name}, and no command that says it: the site that writes there is not taken in silence`, () => {
+  for (const build of [{}, { beforeBuildCommand: "make ui" }]) {
+    const seen = look({ ...src(build), ...files, ...site })
+    assert.deepEqual([places(seen), inner(seen)], [["tauri-linux src-tauri", "web frontend", "web site"], []])
+    assert.match(seen.warnings[0], /could not be told, because more than one could be|could not be told; .*: frontend, site$/)
+  }
+})
+
+test("C10: the usual page is kept, and said, beside one whose script sends its build there", () => {
+  for (const config of [{}, { "vite.config.ts": "export default {}" }]) {
+    const seen = look({ ...src(), ...front("vite build --outDir ../dist"), "index.html": "", ...config })
+    rootIs(seen, "web frontend")
+    assert.match(seen.warnings[0], /because more than one could be.*: frontend$/)
+  }
+})
+
+test("C11: beside a page that has no build at all, the one that writes there is taken, and said", () => {
+  const seen = look({ ...src(), ...vite(plain), "site/index.html": "", "site/deep/index.html": "" })
+  assert.deepEqual([places(seen), inner(seen)], [["tauri-linux src-tauri", "web site"], [["frontend/index.html", "src-tauri/tauri.conf.json"]]])
+  assert.match(seen.warnings[0], /because more than one could be.*: site$/)
+  // Alone, or with the command, nothing is asked.
+  assert.deepEqual(look({ ...src(), ...vite(plain) }).warnings, [])
+  assert.deepEqual(look({ ...src({ beforeBuildCommand: "npm --prefix frontend run build" }), ...vite(plain), "site/index.html": "" }).warnings, [])
+})
+
+test("C12: of two pages that the command builds, the config says which one goes there", () => {
+  const both = src({ beforeBuildCommand: "npm --prefix frontend run build && npm --prefix site run build" })
+  const other = { "site/index.html": "", "site/package.json": {}, "site/vite.config.ts": "export default {}" }
+  // The site goes to its own folder: the other one is the answer, when its config says it and when it says nothing.
+  for (const config of [plain, computed]) {
+    const seen = look({ ...both, ...front("vite build"), "frontend/vite.config.ts": config, ...other })
+    assert.deepEqual([places(seen), inner(seen), seen.warnings], [["tauri-linux src-tauri", "web site"], [["frontend/index.html", "src-tauri/tauri.conf.json"]], []], config)
+  }
+  const known = look({ ...both, ...front("vite build"), "frontend/vite.config.ts": plain, ...other, "site/vite.config.ts": computed })
+  assert.deepEqual([inner(known), known.warnings], [[["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+})
+
+// ---- rules that no test held ----
+
+test("R1: what is in no package is of neither of two apps", () => {
+  const seen = look({ "Cargo.toml": "[workspace]\n", ...app("a/"), "a/Cargo.toml": crate(general), ...app("b/"), "b/Cargo.toml": crate(general), "a.desktop": "", PKGBUILD: "" })
+  assert.deepEqual(places(seen).filter((place) => place.startsWith("webview")), [])
+  assert.equal(seen.warnings.length, 2)
+})
+
+test("R2: what is in no package may be of the Tauri or the Electron app beside", () => {
+  const one = { "Cargo.toml": "[workspace]\n", ...app("tray/"), "tray/Cargo.toml": crate(general), "a.desktop": "" }
+  const found = (files) => places(look(files)).includes("webview-linux tray")
+  assert.equal(found(one), true)
+  assert.equal(found({ ...one, ...src(), "index.html": "" }), false)
+  assert.equal(found({ ...one, "desk/package.json": { private: true, devDependencies: { electron: "40" } } }), false)
+})
+
+test("R3: a crate with programs only in src/bin is an app, and not a library", () => {
+  for (const file of ["src/bin/gui.rs", "src/bin/gui/main.rs"]) {
+    const seen = look({ "Cargo.toml": crate(`${mac}wry = "0.57"\n`), [file]: "" })
+    assert.ok(places(seen).includes("webview-macos ."), file)
+    assert.deepEqual(seen.warnings, [], file)
+  }
+})
+
+test("R4: a command in the root that names the config of a site builds the site, and not the page of the root", () => {
+  const seen = look({ ...src({ beforeBuildCommand: "vite build --config site/vite.config.ts" }), "package.json": {}, "index.html": "", ...site, "site/vite.config.ts": computed })
+  assert.deepEqual([places(seen), inner(seen), seen.warnings], [["tauri-linux src-tauri", "web ."], [["site/index.html", "src-tauri/tauri.conf.json"]], []])
 })
 
 // ---- files nobody checked ----
