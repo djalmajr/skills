@@ -45,13 +45,13 @@ export function project(files, { example, within } = {}) {
   const base = mkdtempSync(join(tmpdir(), "ux-flows-coverage-"))
   roots.push(base)
   // `within` puts the project in a folder of a larger repository.
-  const root = join(base, "projeção one", within ?? ".")
+  const root = join(base, "café one", within ?? ".")
   mkdirSync(root, { recursive: true })
   if (example) cpSync(join(SKILL, "templates/coverage/examples", example), root, { recursive: true })
   cpSync(join(SKILL, "scripts/coverage"), join(root, "tools/coverage"), { recursive: true })
   for (const name of readdirSync(join(SKILL, "templates/coverage"))) if (name.endsWith(".mjs")) cpSync(join(SKILL, "templates/coverage", name), join(root, "tools/coverage", name))
   for (const [path, contents] of Object.entries(files)) write(root, path, contents)
-  git(join(base, "projeção one"), "init", "-q")
+  git(join(base, "café one"), "init", "-q")
   commit(root)
   return root
 }

@@ -34,7 +34,7 @@ function works(root) {
 
 test("a project at the top of its repository", () => works(project(files)))
 test("a project in a folder of a larger repository", () => works(project(files, { within: "apps/one" })))
-test("a project in a folder with spaces and accents", () => works(project(files, { within: "minhas aplicações/a one" })))
+test("a project in a folder with spaces and accents", () => works(project(files, { within: "résumé files/a one" })))
 test("a project in a folder of a worktree", () => {
   const root = project(files, { within: "apps/one" })
   const tree = join(root, "../../../other tree")

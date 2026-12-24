@@ -118,7 +118,7 @@ test("two repositories: each root has its own commit, and one report counts both
 })
 
 test("a path written with an accent in two characters is the file Git has", () => {
-  const root = project({ "src/ação.x": lines(3), "coverage.config.json": configOf("lcov") })
-  assert.deepEqual(problemsOf(root, lcov(join(root, "src/ação.x").normalize("NFD"), { da: { 1: 1 } })).problems, [])
+  const root = project({ "src/résumé.x": lines(3), "coverage.config.json": configOf("lcov") })
+  assert.deepEqual(problemsOf(root, lcov(join(root, "src/résumé.x").normalize("NFD"), { da: { 1: 1 } })).problems, [])
   assert.deepEqual(sumOf(root).lines, { hit: 1, total: 1 })
 })
