@@ -19,7 +19,6 @@ export function pageFinder({ files, folders, text }, manifests, isPage) {
   const names = new Map()
   for (const [folder, { name }] of manifests) for (const key of [nameOf(folder), folder, name]) if (typeof key === "string" && folder !== ".") names.set(key, folder)
   let builds
-  let writers // folder of a build -> the pages that write there
   /** What each Vite config builds: the folder of its page, and the folder it writes to when the text says it. */
   const all = () => (builds ??= files.filter(isViteConfig).map((file) => {
     const { root, outDir } = readVite(text(file) ?? "")
@@ -53,10 +52,26 @@ export function pageFinder({ files, folders, text }, manifests, isPage) {
     return sent.has(folder)
   }
 
-  /** Whether the page of a folder is built into `out`: undefined when no text says where it goes. */
+  /** What the scripts of a package build with: nothing, only Vite, or something whose folder is not known here. */
+  function buildersOf(folder) {
+    const scripts = manifests.get(folder)?.scripts
+    const used = new Set(Object.values(isRecord(scripts) ? scripts : {}).flatMap((script) => (typeof script === "string" ? split(script.slice(0, 2000)).filter((word) => builders.has(word)) : [])))
+    return used.size === 0 ? "none" : used.size === 1 && used.has("vite") ? "vite" : "other"
+  }
+
+  /**
+   * Whether the page of a folder is built into `out`: `yes` or `no` when its config says it, `usually not` when
+   * it has none and Vite writes to its usual folder, `none` when no build is known, and `unknown` for the rest.
+   */
+  let configs
   function writes(folder, out) {
-    const mine = all().filter((build) => build.folder === folder)
-    return mine.some((build) => build.out === out) ? true : mine.length && mine.every((build) => build.out !== undefined) && !isSent(folder) ? false : undefined
+    if (!configs) { configs = new Map(); for (const build of all()) configs.set(build.folder, [...(configs.get(build.folder) ?? []), build.out]) }
+    const outs = configs.get(folder)
+    if (out !== undefined && outs?.includes(out)) return "yes"
+    if (isSent(folder) || outs?.includes(undefined)) return "unknown"
+    if (outs) return "no"
+    const tool = buildersOf(folder)
+    return tool === "vite" ? (follow(folder, "dist") === out ? "yes" : "usually not") : tool === "none" ? "none" : "unknown"
   }
 
   /** The folders with a page of their own. A page below another one, in the same package, is of the same site. */
@@ -71,8 +86,12 @@ export function pageFinder({ files, folders, text }, manifests, isPage) {
       return above === undefined || nearest(above, own) !== nearest(folder, own)
     }))
   }
-  /** Whether a package has a script that builds a page. */
-  const hasBuilder = (folder) => { const scripts = manifests.get(folder)?.scripts; return isRecord(scripts) && Object.values(scripts).some((script) => typeof script === "string" && split(script.slice(0, 2000)).some((word) => builders.has(word))) }
+  /** The one page that the build of the package of an app builds: a sign, beside where a page is written. */
+  function builtBy(base) {
+    const scripts = manifests.get(base)?.scripts
+    const pages = new Set(Object.entries(isRecord(scripts) ? scripts : {}).flatMap(([name, script]) => (/^build/.test(name) && typeof script === "string" ? [...named(script, base)] : [])))
+    return pages.size === 1 ? [...pages][0] : undefined
+  }
 
   /** The folders with a page that a command builds, also through a script of package.json. */
   function named(command, base, seen = new Set()) {
@@ -81,6 +100,7 @@ export function pageFinder({ files, folders, text }, manifests, isPage) {
     let at = base
     let before
     let isRunner = false
+    let isPlaced = false // an option gave the package: its scripts are there, and not above
     let isBuilder = false
     let isNamed = false // this command says the folder
     const add = (folder) => { isNamed = true; found.add(folder) }
@@ -95,13 +115,13 @@ export function pageFinder({ files, folders, text }, manifests, isPage) {
     const end = () => { if (isBuilder && !isNamed && isPage(at)) found.add(at); isBuilder = isNamed = false }
     for (const raw of split(command.slice(0, 2000)).slice(0, 200)) {
       const word = raw.replace(/^\(+|\)+$/g, "")
-      if (isEnd(word)) { end(); at = home; before = undefined; isRunner = false; continue }
+      if (isEnd(word)) { end(); at = home; before = undefined; isRunner = isPlaced = false; continue }
       const [, option, given] = word.match(/^(--?[\w-]+)=(.+)$/) ?? [undefined, before, word]
       if (before === "cd") { home = at = follow(home, word) ?? home; look(".", home) }
-      else if (folderOptions.has(option)) { at = follow(at, given) ?? at; look(".", at) }
+      else if (folderOptions.has(option)) { at = follow(at, given) ?? at; isPlaced = true; look(".", at) }
       else if (packageOptions.has(option)) { const folder = names.get(given.replace(/^[.{/]+|[.}]+$/g, "")); if (folder !== undefined) { at = folder; look(".", folder) } }
       else if (!word.startsWith("-")) {
-        const owner = nearest(at, manifests)
+        const owner = isPlaced ? (manifests.has(at) ? at : undefined) : nearest(at, manifests)
         const script = isRunner && owner !== undefined ? manifests.get(owner)?.scripts?.[word] : undefined
         const key = owner + "\n" + word
         if (typeof script === "string" && Object.hasOwn(manifests.get(owner).scripts, word)) {
@@ -131,35 +151,28 @@ export function pageFinder({ files, folders, text }, manifests, isPage) {
    * `isFound` is false when no page is; `isDoubt` is true when more than one could be.
    * A page that writes to `out` is not proof alone: another one may write there too.
    */
-  return function pagesOf(out, home, commands = [], own = home, base = home) {
+  return function pagesOf(out, home, commands = [], place = home, base = home) {
     const isBuilt = out !== undefined && skipped.has(nameOf(out))
     const direct = out !== undefined && !isBuilt ? [out] : []
-    if (!writers) {
-      writers = new Map()
-      for (const build of all()) if (build.out !== undefined) writers.set(build.out, new Set([...(writers.get(build.out) ?? []), build.folder]))
-    }
-    const same = [...(writers.get(out) ?? [])]
+    const same = allSites().filter((folder) => folder !== out && writes(folder, out) === "yes")
     if (direct.length && !same.length && isPage(out)) return { folders: direct, isFound: true, isDoubt: false }
     const usual = isBuilt ? folderOf(out) : out ?? home
-    // The one page that a command builds is the answer, wherever its config says that it goes. Of several, the one that goes there.
-    const lists = commands.map((command) => foldersOf(command, own, base)).filter((list) => list.length)
-    const ways = [(folder) => same.includes(folder), (folder) => writes(folder, out) !== false]
-    const one = [lists, ...ways.map((test) => lists.map((list) => list.filter(test)))].map((all) => all.find((list) => list.length === 1)).find(Boolean)
+    const own = builtBy(base)
+    // The one page that a command builds is the answer, wherever its config says that it goes. Of several, the one that
+    // the others leave alone by their config, or the one that writes there and has a second sign.
+    const lists = commands.map((command) => foldersOf(command, place, base)).filter((list) => list.length)
+    const one = lists.find((list) => list.length === 1) ?? lists.map((list) => list.filter((folder) => writes(folder, out) !== "no")).find((list) => list.length === 1) ??
+      lists.map((list) => list.filter((folder) => same.includes(folder))).find((list) => list.length === 1 && [usual, own].includes(list[0]))
     if (one) return { folders: [...one, ...direct], isFound: true, isDoubt: false }
 
-    const isUsual = !direct.length && isPage(usual) && writes(usual, out) !== false
+    const isUsual = !direct.length && isPage(usual) && writes(usual, out) !== "no"
     const could = [...new Set([...same, ...(isUsual ? [usual] : [])])]
     if (!could.length) return { folders: [usual], isFound: false, isDoubt: false }
-    // The other pages whose build may go there too, because nothing says where it goes.
-    const others = allSites().filter((folder) => folder !== out && !could.includes(folder) && writes(folder, out) === undefined)
-    const isComputed = (folder) => all().some((build) => build.folder === folder)
-    const built = others.filter((folder) => isSent(folder) || isComputed(folder) || hasBuilder(folder))
+    // Another page is a rival when nothing tells where its build goes, or when the app builds it too.
     const isKnown = isUsual && same.includes(usual)
-    // Beside the usual page, one that nothing builds is only another page.
-    const rivals = isKnown ? others.filter(isSent) : isUsual ? built : others
-    if (could.length === 1 && !rivals.length) return { folders: [...could, ...direct], isFound: true, isDoubt: false }
-    if (isUsual) return { folders: [usual], isFound: true, isDoubt: true }
-    // One page writes there, and the others have no build that is known: it is taken, and said.
-    return could.length === 1 && !built.length ? { folders: [...could, ...direct], isFound: true, isDoubt: true } : { folders: direct, isFound: false, isDoubt: true }
+    const built = new Set([own, ...([usual, own].includes(could[0]) ? [] : lists.flat().filter((folder) => writes(folder, out) !== "no"))])
+    const isRival = (folder) => folder !== out && !could.includes(folder) && (built.has(folder) || (isKnown ? isSent(folder) : writes(folder, out) === "unknown"))
+    if (could.length === 1 && !allSites().some(isRival)) return { folders: [...could, ...direct], isFound: true, isDoubt: false }
+    return { folders: isUsual ? [usual] : direct, isFound: isUsual, isDoubt: true }
   }
 }

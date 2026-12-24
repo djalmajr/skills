@@ -145,8 +145,7 @@ test("a page embedded in the program is the interface of the app, and the site b
     const seen = embeds(source, files)
     assert.deepEqual(windows(seen), ["web site", "webview-macos ."], source)
     assert.deepEqual(inner(seen), [["ui/index.html", "Cargo.toml"]], source)
-    // Where it goes is only read in the config: the other page has none, and could go there.
-    assert.equal(seen.warnings.length, source.includes("../assets/") ? 1 : 0, source)
+    assert.deepEqual(seen.warnings, [], source)
   }
   assert.deepEqual(inner(embeds('include_str!("../panel.html")', { "panel.html": "" })), [["panel.html", "Cargo.toml"]])
 })
@@ -202,7 +201,7 @@ test("the page whose build Tauri shows is the interface of the app, and U4.1: a 
     const seen = look({ ...conf({ frontendDist: "dist" }), ...vite(config), "site/index.html": "" })
     assert.deepEqual(places(seen), ["tauri-linux .", "web site"], config)
     assert.deepEqual(inner(seen), [["frontend/index.html", "tauri.conf.json"]], config)
-    assert.match(seen.warnings[0], /because more than one could be.*: site$/, config) // no command says it
+    assert.deepEqual(seen.warnings, [], config)
   }
   // With a page in the root too, the command says which one it is.
   const root = look({ ...conf({ frontendDist: "dist", beforeBuildCommand: "npm --prefix frontend run build" }), ...vite(plain), "index.html": "" })
@@ -475,7 +474,8 @@ for (const [name, script, command] of [
 })
 
 for (const [name, files] of [
-  ["C5: a page without a Vite config", bare],
+  ["C5: a page without a Vite config that the package of the app builds", { ...bare, "package.json": { private: true, scripts: { build: "npm --prefix frontend run build" } } }],
+  ["C5b: a page that another builder builds", { ...bare, "frontend/package.json": { scripts: { build: "webpack" } } }],
   ["C6: a page whose script passes --outDir", front("vite build --outDir ../dist")],
   ["C7: a page whose script copies the build", front("vite build && cp -r dist ../dist")],
   ["C8: a page that a script of the root sends there", front("vite build", { "package.json": { private: true, scripts: { ui: "vite build frontend --outDir ../dist" } } })],
@@ -496,13 +496,42 @@ test("C10: the usual page is kept, and said, beside one whose script sends its b
   }
 })
 
-test("C11: beside a page that has no build at all, the one that writes there is taken, and said", () => {
-  const seen = look({ ...src(), ...vite(plain), "site/index.html": "", "site/deep/index.html": "" })
-  assert.deepEqual([places(seen), inner(seen)], [["tauri-linux src-tauri", "web site"], [["frontend/index.html", "src-tauri/tauri.conf.json"]]])
-  assert.match(seen.warnings[0], /because more than one could be.*: site$/)
-  // Alone, or with the command, nothing is asked.
-  assert.deepEqual(look({ ...src(), ...vite(plain) }).warnings, [])
-  assert.deepEqual(look({ ...src({ beforeBuildCommand: "npm --prefix frontend run build" }), ...vite(plain), "site/index.html": "" }).warnings, [])
+const plainSites = {
+  "without a config, built by Vite": { "site/index.html": "", "site/package.json": { scripts: { dev: "vite", build: "tsc && vite build" } } },
+  "with a config without outDir": { "site/index.html": "", "site/package.json": { scripts: { build: "vite build" } }, "site/vite.config.ts": "export default {}" },
+  "static": { "site/index.html": "", "site/deep/index.html": "" },
+  "with a package and no build": { "site/index.html": "", "site/package.json": { scripts: { start: "serve ." } } },
+}
+for (const [kind, other] of Object.entries(plainSites)) test(`C11: a site ${kind} is no rival, and nothing is asked`, () => {
+  const rust = look({ "Cargo.toml": crate(`${mac}wry = "0.57"\n`), "src/main.rs": 'include_str!("../assets/index.html")', "ui/index.html": "", "ui/package.json": { scripts: { build: "vite build" } }, "ui/vite.config.ts": 'export default { build: { outDir: "../assets" } }', ...other })
+  assert.deepEqual([windows(rust), inner(rust), rust.warnings], [["web site", "webview-macos ."], [["ui/index.html", "Cargo.toml"]], []])
+  for (const build of [{}, { beforeBuildCommand: "make ui" }]) {
+    const seen = look({ ...src(build), ...vite(plain), ...other })
+    assert.deepEqual([places(seen), inner(seen), seen.warnings], [["tauri-linux src-tauri", "web site"], [["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+    // Beside the usual page, without a config or with a computed one.
+    for (const config of [{}, { "vite.config.ts": computed }]) {
+      const root = look({ ...src(build), "index.html": "", "package.json": { private: true, scripts: { build: "vite build" } }, ...config, ...other })
+      rootIs(root, "web site")
+      assert.deepEqual(root.warnings, [])
+    }
+  }
+})
+
+test("C15: a folder that an option gives has its own scripts, and not the ones above", () => {
+  const { "frontend/package.json": _, ...files } = front("vite build", { "package.json": { private: true, scripts: { build: "vite build" } }, "index.html": "" })
+  const seen = look({ ...src({ beforeBuildCommand: "npm --prefix frontend run build" }), ...files })
+  assert.deepEqual([places(seen), inner(seen), seen.warnings], [["tauri-linux src-tauri", "web ."], [["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+})
+
+test("C11b: Vite without a config writes to dist beside the page, and that is read as an answer", () => {
+  const seen = look({ ...src({ frontendDist: "../frontend/dist" }), ...bare, ...site, "index.html": "" })
+  assert.deepEqual([inner(seen), seen.warnings], [[["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+  // Two pages write there then: the one without a config counts, and the usual one is kept with a warning.
+  const two = look({ ...src(), "index.html": "", "package.json": { private: true, scripts: { build: "vite build" } }, ...site })
+  rootIs(two, "web site")
+  assert.equal(two.warnings.length, 1)
+  const far = look({ ...src({ frontendDist: "../app/dist" }), ...front("vite build"), "app/index.html": "", "app/package.json": { scripts: { build: "vite build" } }, "frontend/vite.config.ts": computed })
+  assert.deepEqual([inner(far), far.warnings], [[["app/index.html", "src-tauri/tauri.conf.json"]], []])
 })
 
 test("C12: of two pages that the command builds, the config says which one goes there", () => {
@@ -513,8 +542,36 @@ test("C12: of two pages that the command builds, the config says which one goes 
     const seen = look({ ...both, ...front("vite build"), "frontend/vite.config.ts": config, ...other })
     assert.deepEqual([places(seen), inner(seen), seen.warnings], [["tauri-linux src-tauri", "web site"], [["frontend/index.html", "src-tauri/tauri.conf.json"]], []], config)
   }
-  const known = look({ ...both, ...front("vite build"), "frontend/vite.config.ts": plain, ...other, "site/vite.config.ts": computed })
-  assert.deepEqual([inner(known), known.warnings], [[["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+})
+
+for (const [name, files] of [["without a config", bare], ["with a computed outDir", front("vite build", { "frontend/vite.config.ts": computed })], ["with --outDir", front("vite build --outDir ../dist")]]) test(`C13: of two pages that the command builds, only the site says that it goes there, and the one of the app is ${name}: it is said`, () => {
+  for (const command of ["npm --prefix frontend run build && npm --prefix site run build", "npm --prefix site run build && npm --prefix frontend run build"]) {
+    const seen = look({ ...src({ beforeBuildCommand: command }), ...files, ...site })
+    assert.deepEqual([places(seen), inner(seen)], [["tauri-linux src-tauri", "web frontend", "web site"], []])
+    assert.match(seen.warnings[0], /because|could not be told; .*: frontend, site$/)
+  }
+  // The same with the page of the app in the root: it is kept, and said.
+  const root = Object.fromEntries(Object.entries(files).filter(([path]) => path.startsWith("frontend/")).map(([path, text]) => [path.slice(9), text]))
+  const seen = look({ ...src({ beforeBuildCommand: "npm run build && npm --prefix site run build" }), ...root, ...site })
+  rootIs(seen, "web site")
+  assert.match(seen.warnings[0], /because more than one could be.*: site$/)
+})
+
+test("C14: the page that writes there is the answer when the package of the app builds it, or when it is the usual one", () => {
+  const other = { ...site, "site/vite.config.ts": computed }
+  const command = "npm run build && npm --prefix site run build"
+  const seen = look({ ...src({ beforeBuildCommand: command }), ...front("vite build"), "frontend/vite.config.ts": plain, "package.json": { private: true, scripts: { build: "npm --prefix frontend run build" } }, ...other })
+  assert.deepEqual([inner(seen), seen.warnings], [[["frontend/index.html", "src-tauri/tauri.conf.json"]], []])
+  const root = look({ ...src({ beforeBuildCommand: command }), "index.html": "", "package.json": { private: true, scripts: { build: "vite build" } }, "vite.config.ts": "export default {}", ...other })
+  rootIs(root, "web site")
+  assert.deepEqual(root.warnings, [])
+  // A computed one too, when the other page that the command builds is known to go to its own folder.
+  const own = look({ ...src({ beforeBuildCommand: command }), "index.html": "", "package.json": { private: true, scripts: { build: "vite build" } }, "vite.config.ts": computed, ...plainSites["without a config, built by Vite"] })
+  rootIs(own, "web site")
+  assert.deepEqual(own.warnings, [])
+  // Without the second sign it is asked.
+  const asked = look({ ...src({ beforeBuildCommand: "npm --prefix frontend run build && npm --prefix site run build" }), ...front("vite build"), "frontend/vite.config.ts": plain, ...other })
+  assert.equal(asked.warnings.length, 1)
 })
 
 // ---- rules that no test held ----
