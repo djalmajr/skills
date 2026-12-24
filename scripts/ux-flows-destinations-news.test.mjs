@@ -61,6 +61,15 @@ test("a newer version is said with the facts, the project and the pages to read"
   assert.doesNotMatch(result.text, nothingNew)
 })
 
+test("a published version older than the facts is said, and is not nothing new", () => {
+  const answers = sameAsFacts()
+  answers[tags("e2e")].json.latest = "0.1.0"
+  const result = news(answers)
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.lines("NEWS"), [`NEWS    e2e: the published version is 0.1.0, older than the ${versionRead("e2e")} of the facts`])
+  assert.doesNotMatch(result.text, nothingNew)
+})
+
 test("a package that the facts do not know is listed, from the registry or from the documentation", () => {
   const answers = sameAsFacts()
   answers[`${registry}org/e2e-dev/package`].json["@e2e-dev/windows"] = "write"
@@ -106,6 +115,11 @@ test("no network, a late answer or one that is not understood is never nothing n
     [tags("e2e"), { spaces: 600_000, json: { latest: versionRead("e2e") } }, "e2e: could not check: the answer is too large"],
     [tags("e2e-tauri"), { status: 403, json: {} }, "e2e-tauri: could not check: the answer was 403"],
     [org, { status: 404, json: { error: "Scope not found" } }, "new packages of @e2e-dev: could not check: the answer was 404"],
+    [org, { json: {} }, "new packages of @e2e-dev: could not check: the answer is not the list of its packages"],
+    [org, { json: { error: "maintenance" } }, "new packages of @e2e-dev: could not check: the answer is not the list of its packages"],
+    [org, { json: { "@e2e-dev/unknown": "write", "@anomaly/tear": "write" } }, "new packages of @e2e-dev: could not check: the answer is not the list of its packages"],
+    [docs, { text: "<!doctype html><title>Moved</title>" }, "packages named by the e2e documentation: could not check: the answer is not the index of the documentation"],
+    [docs, { text: "@e2e-dev/website @e2e-dev/mobile" }, "packages named by the e2e documentation: could not check: the answer is not the index of the documentation"],
     [docs, { fails: true }, "packages named by the e2e documentation: could not check: no connection"],
   ]) {
     const result = news({ ...sameAsFacts(), [address]: answer })

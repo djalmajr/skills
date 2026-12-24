@@ -30,13 +30,24 @@ Without `--news`, it reads the files of the project as text. It runs nothing, ca
 
 | `status` | Meaning |
 |---|---|
-| `covered` | The text of an e2e or Playwright config shows a target that opens this destination, and no other. It does not mean that a test exists, passed or checked something |
+| `has a target` | The text of an e2e or Playwright config ties a target to this destination. `targets[].opens` has what it opens, as the config writes it: compare it with the destination. It does not mean that a test exists, passed or checked something |
 | `available, not configured` | A tool drives it and no target does. An installed package without a target is still this |
-| `could not tell` | A config exists and its text does not say, with the reason in `doubts`: the engine comes from another file or is called outside `targets`, the platform is computed, a Playwright config shows no page, or several places could be the one it opens. Read the config |
+| `could not tell` | A config exists and its text does not say, with the reason in `doubts`: and with what the target opens: the engine comes from another file or is called outside `targets`, the address is computed, the app is not the one of this destination, or several places could be the one it opens. Read the config |
 | `no tool known` | None of these tools drives it; `instead` says what to use |
 | `not applicable` | The project declared it, with the reason |
 
-`evidence` has the file, and the field when there is one. `isAssumed` is true for a desktop system or a phone that the project does not name: a Tauri app without `bundle.targets`, for example, is taken as an app for the three desktop systems. With several places for one engine, a target counts for the folder that its `app` names (in the command, for example) or that has the config. The page inside an app is one of these places, because it also opens in a browser.
+`evidence` has the file, and the field when there is one. `isAssumed` is true for a desktop system or a phone that the project does not name: a Tauri app without `bundle.targets`, for example, is taken as an app for the three desktop systems.
+
+A text can say that a target exists and what it opens. It cannot prove more, so `has a target` asks for something in the config that ties the target to the destination:
+
+| Destination | What ties a target to it |
+|---|---|
+| An app on a phone, or a native app on macOS | `bundleId` is the identifier in the files of the app (`tauri.conf.json`, `app.json`, the Capacitor, Gradle or Xcode file), or `appPath` is a build for that system in the folder of the app |
+| Electron | `executablePath` is in the folder of the app, and its path says the system (`.app`, `.exe`, `linux-unpacked`) |
+| A Tauri window | The command or the build names the folder of the app, and the path of the program says the system |
+| A page or an API | An address of this computer, and one of: the command names the folder, the config is in the folder, or no other known place could answer |
+
+An app that starts from its source runs on the system of the computer that runs the tests: the answer is `could not tell` for each system, and the job that runs the tests has the answer. Pages inside an app, pages of a server, pages declared not applicable and pages of the examples are known places too. A config of another package needs the folder or the identifier. An address outside this computer, a computed one and a catalog of components are always a doubt. Secrets in what is shown (a user in an address, a query, a variable of a command) are taken out.
 
 `mayRender` lists servers whose framework can send pages, or that have templates. The script does not know if they do: declare `web` with the path, or with `applies: false` and the reason. Until then the web suggestions stay.
 
@@ -44,7 +55,7 @@ Without `--news`, it reads the files of the project as text. It runs nothing, ca
 
 A driver has `from` (the computer it runs from), `reach`, `screenshots`, `experimental`, `stated` and `sources`: for each page, the facts that came from it, the version of the package and the day it was read. `"stated": false` means that the documentation does not say that it works: try one screen before planning more.
 
-`kinds` has the kinds of test that fit the destination, with the side they look at; `notStated` has what no page describes, with what to use instead. [Kinds of test](kinds.md) says what each one proves. `tear` says what Tear offers for the languages of the project. It looks for races and wrong properties in the code, not on the screen of a device.
+`kinds` has the kinds of test that fit the destination, with the side they look at (`front`, `back`, or `both` in one test); `notStated` has what no page describes, with what to use instead. [Kinds of test](kinds.md) says what each one proves. `tear` says what Tear offers for the languages of the project. It looks for races and wrong properties in the code, not on the screen of a device.
 
 ## Correct what was found
 
@@ -83,7 +94,7 @@ node "<installed skill directory>/scripts/destinations.mjs" "<project root>" --n
 |---|---|
 | `NEW` | A package that the facts do not know. A version `0.0.0` may only reserve the name |
 | `NEWS` | A version newer than the facts, with the pages to read again |
-| `WARN ... could not check` | No connection, no answer in time, or an answer that was not understood. It is never "nothing new" |
+| `WARN ... could not check` | No connection, no answer in time, or an answer that was not understood, such as a list without any package that is known. It is never "nothing new" |
 | `OK nothing new` | Everything was checked and nothing differs |
 
 It exits with 0 when everything was checked and with 3 when something was not. It asks fixed addresses (the npm registry, the index of the e2e documentation and the releases of `e2e-tauri`) for public names, and sends nothing of the project. It installs nothing.

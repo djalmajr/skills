@@ -341,23 +341,23 @@ function inspectDestinations(root, { destinations, interfaces, links, leftOut, m
   if (leftOut) say("INFO", "destinations: " + leftOut + " more in folders of tests, examples, demos or reports were left out; declare in ux.destinations one that is a product")
   for (const { folder, file, field, name } of mayRender) say("WARN", "destinations: could not tell if there are pages in " + folder + ": " + name + " can send them (" + file + (field ? ", " + field : "") + "); declare web in ux.destinations with its path, or with applies: false and the reason")
   if (!destinations.length) return say("INFO", "destinations: none was recognised; the suggestions above assume a page. Declare what the project offers in ux.destinations")
-  say("INFO", "destinations: covered means that a configured target drives it, not that it was tested; /ux-flows plan proposes the tests for each one")
+  say("INFO", "destinations: a target is only a configuration, not proof of a test: compare what it opens with the destination; /ux-flows plan proposes the tests for each one")
   for (const { file, by } of interfaces) say("INFO", "destinations: " + file + " is taken as the interface of the app of " + by + "; declare web in ux.destinations if it is also published as a page")
   for (const place of destinations) {
     const label = "destination " + place.id + " (" + place.folder + "): "
     const evidence = "; found by " + place.evidence.slice(0, 5).map(({ file, field }) => file + (field === undefined ? "" : " (" + field + ")")).join(", ") + (place.evidence.length > 5 ? " and " + (place.evidence.length - 5) + " more" : "") + (place.isAssumed ? "; the system is assumed, because the project does not declare which ones it is built for" : "")
     const fact = ({ sources }) => " [" + sources.map(({ url, read, package: name, version }) => url + ", " + name + " " + version + ", read on " + read).join("; ") + "]"
     if (place.status === "not applicable") say("SKIP", label + "declared not applicable: " + place.reason + evidence)
-    else if (place.status === "no tool known") say(place.screen ? "WARN" : "INFO", label + "not driven by any configured target, and no tool of this skill drives it: " + place.why + "; use instead " + place.instead + fact(place) + evidence)
-    else if (place.status === "covered") {
+    else if (place.status === "no tool known") say(place.screen ? "WARN" : "INFO", label + "no tool of this skill drives it: " + place.why + "; use instead " + place.instead + fact(place) + evidence)
+    else if (place.status === "has a target") {
       const used = place.tools.filter(({ id }) => place.targets.some((target) => target.driver === id))
-      say("OK", label + "covered by a configured target (" + place.targets.map(({ config }) => config).filter((path, index, all) => all.indexOf(path) === index).join(", ") + "), not proof that it was tested; " + used.map((row) => row.tool + ", from " + row.from + (row.stated ? "" : "; " + row.reach) + fact(row)).join("; ") + evidence)
+      say("OK", label + "has a target: " + place.targets.map(({ config, opens }) => config + " opens " + opens).filter((text, index, all) => all.indexOf(text) === index).join("; ") + "; " + used.map((row) => row.tool + ", from " + row.from + (row.stated ? "" : "; " + row.reach) + fact(row)).join("; ") + evidence)
     } else {
       const isUnknown = place.status === "could not tell"
       // One tool is enough: the first row of the matrix is the one to suggest.
       const [row] = place.tools
       const step = isE2EOn ? installStep(root, place.folder, row, dirs) : "the modes that use e2e are disabled or use another tool"
-      say(isE2EOn ? "WARN" : "INFO", label + (isUnknown ? "could not tell whether a configured target drives it: " + place.doubts.join("; ") + "; if none does, " : "available, not configured: ") +
+      say(isE2EOn ? "WARN" : "INFO", label + (isUnknown ? "could not tell whether a target opens it: " + place.doubts.join("; ") + "; if none does, " : "available, not configured: ") +
         row.tool + (row.experimental ? " (experimental)" : "") + ", from " + row.from + ": " + row.reach + "; " + step + fact(row) + evidence)
     }
   }
@@ -384,6 +384,12 @@ async function doctor(root, start) {
   // With nothing recognised there is no reason to leave the page out: the general suggestion stays.
   const hasPage = !known.destinations.length || known.mayRender.length > 0 || applied.some(({ id }) => id === "web" || id === "flutter-web")
   const hasScreen = !known.destinations.length || known.mayRender.length > 0 || applied.some(({ screen }) => screen)
+  // With one package only for the page, or for the screen, the general lines name the same folder as its own line.
+  const homeOf = (test) => {
+    const homes = new Set(applied.filter(test).map(({ folder }) => between(resolve(root, folder), root).find((path) => isFile(join(path, "package.json"))) ?? resolve(root, folder)))
+    return homes.size === 1 && manifestDir === root ? [...homes][0] : manifestDir
+  }
+  const pageDir = homeOf(({ id }) => id === "web" || id === "flutter-web")
   const inUse = new Map() // tool -> the strongest requirement of the enabled modes that use it
 
   for (const mode of Object.keys(defaults)) {
@@ -416,12 +422,12 @@ async function doctor(root, start) {
     const configHint = configDir ? "configuration exists under " + (relative(root, configDir) || ".") + "; " : ""
     const extraHint = tool === "tear" && hasPage ? tearBrowserHint : ""
     const other = tool === "e2e" && !available && findExecutable(tool, roots) !== undefined
-    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)))
+    if (other) report("WARN", mode + ": e2e not checked: the program of that name that was found is not known to be the e2e package; to install the package, " + setupHint(root, declaringDir ?? (tool === "tear" ? manifestDir : pageDir), packages, Boolean(declaringDir)))
     else if (!available && !declaringDir && !configDir && requirement === "optional" && tool === "playwright" && !hasPage)
       report("INFO", mode + ": playwright drives pages, and no page was found; for each destination, see below")
     else if (!available && !declaringDir && !configDir && requirement === "optional" && mode === "exploration" && !hasScreen)
       report("INFO", mode + ": e2e explore needs a screen, and none was found; explore in the session's terminal (references/e2e-exploration.md#journeys-without-a-screen)")
-    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? manifestDir, packages, Boolean(declaringDir)) + extraHint)
+    else inspectDependency(mode, tool + places, requirement, available, configHint + setupHint(root, declaringDir ?? (tool === "tear" ? manifestDir : pageDir), packages, Boolean(declaringDir)) + extraHint)
     const present = available || packages.some((name) => packageDir(name, dirs) !== undefined)
     if ((tool === "e2e" || tool === "tear") && (present || declaringDir || configDir || requirement === "required"))
       inUse.set(tool, inUse.get(tool) === "required" ? "required" : requirement)

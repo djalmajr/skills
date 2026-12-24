@@ -7,11 +7,13 @@ import { fileURLToPath } from "node:url"
 import { readConfig, readPlaywright } from "./destinations/code.mjs"
 import { detect } from "./destinations/detect.mjs"
 import { facts, kindTables, kindsFor, sourcesOf } from "./destinations/facts.mjs"
-import { folderOf, follow, isAside, isInside, isRecord, isSample, nameOf, nearest, printable, scan } from "./destinations/scan.mjs"
+import { folderOf, follow, isAside, isInside, isRecord, isSample, nameOf, printable, scan, under } from "./destinations/scan.mjs"
+import { identifiersOf, identityFiles, isReport, judge, opened } from "./destinations/targets.mjs"
 
 export { printable }
 const engines = [...new Map(facts.drivers.filter((row) => row.engine.package).map((row) => [row.engine.package, row.engine])).values()]
 const maxConfigs = 200
+const maxTargets = 500 // of all the configs together
 
 /** Reads `ux.destinations`: what the project adds, and what it says that does not apply. */
 export function declarations(value, root) {
@@ -65,6 +67,7 @@ function readConfigs(project) {
     const tool = nameOf(path).match(/^(e2e|playwright)(\.[\w-]+)*\.config\.[cm]?[jt]s$/)?.[1]
     if (!tool || isSample(path)) continue
     if (configs.length === maxConfigs) { project.warn("only the first " + maxConfigs + " test configs were read"); break }
+    if (configs.reduce((sum, { targets }) => sum + targets.length, 0) > maxTargets) { project.warn("the test configs have more than " + maxTargets + " targets: the ones from " + path + " on were not read"); break }
     const text = project.text(path)
     const unread = { targets: [], doubts: [{ why: "it could not be read" }] }
     configs.push({ path, tool, ...(text === undefined ? unread : tool === "e2e" ? readConfig(text, engines) : readPlaywright(text)) })
@@ -72,40 +75,57 @@ function readConfigs(project) {
   return configs
 }
 
-const engineOf = ({ engine }) => engine.config ?? (engine.free ? "free" : engine.package + " " + (engine.platform ?? ""))
-/** The folder, among these, that the app of a target names: the one its command starts, for example. */
-function namedBy(target, folders) {
-  for (const text of target.strings) {
-    const path = follow(".", text.trim())
-    const folder = path === undefined || path === "." ? undefined : nearest(path, folders)
-    if (folder !== undefined && folder !== ".") return folder
+/** Everything that a target could open instead of a destination: also what is not one, such as an example. */
+function surroundings(project, all) {
+  const { destinations, interfaces, mayRender, aside } = all
+  const places = destinations.concat(aside.destinations.filter(({ folder }) => !isReport(folder)))
+  const inner = [interfaces, mayRender, aside.interfaces, aside.mayRender].flat().map(({ folder }) => folder).filter((folder) => !isReport(folder))
+  const of = (...ids) => places.filter(({ id }) => ids.includes(id)).map(({ folder }) => folder)
+  const manifests = project.files.filter((path) => nameOf(path) === "package.json")
+  const packages = manifests.map(folderOf)
+  const names = new Map() // of a package, or of its folder -> the folder
+  for (const folder of packages) if (folder !== ".") for (const name of [nameOf(folder), folder]) names.set(name, folder)
+  for (const path of manifests) { try { const { name } = JSON.parse(project.text(path)); if (typeof name === "string") names.set(name, folderOf(path)) } catch { /* said when it was read */ } }
+  const known = { places: new Set([...places.map(({ folder }) => folder), ...inner]), packages: new Set([".", ...packages]), names, folders: project.folders, files: new Set(project.files), named: new WeakMap() }
+
+  // Only a target of a phone or of a Mac asks for these: they are read then, once.
+  const systems = new Map()
+  let files
+  const ofSystem = (system) => {
+    if (!systems.has(system)) {
+      files ??= identityFiles(project.files, known.places)
+      const ids = new Map() // folder -> its identifiers
+      const owners = new Map() // identifier -> its folders
+      for (const { id, folder } of places) {
+        if (!new RegExp("(^|-)" + system + "$").test(id) || ids.has(folder)) continue
+        ids.set(folder, identifiersOf(project, files.get(folder) ?? [], system))
+        for (const name of ids.get(folder)) owners.set(name, (owners.get(name) ?? 0) + 1)
+      }
+      systems.set(system, { ids, owners })
+    }
+    return systems.get(system)
   }
+  known.identifiers = (folder, system) => ofSystem(system).ids.get(folder) ?? new Set()
+  known.isShared = (name, system) => ofSystem(system).owners.get(name) > 1
+  return { known, pages: new Set([...of("web", "flutter-web"), ...inner]), apis: new Set(of("api")) }
 }
 
-/**
- * What a config says about one destination and one row of the matrix. "Covered"
- * needs a target that can only be of this place: with another place that the same
- * engine could open, the target has to name the folder, or be inside it.
- */
-function drives(config, row, place, folders) {
-  const { engine, tool } = row
-  const doubts = config.tool === (engine.config ?? "e2e") ? config.doubts.filter((doubt) => doubt.package === undefined || doubt.package === engine.package).map(({ why }) => why) : []
-  const isAlone = folders.size === 1
-  const home = nearest(folderOf(config.path), folders)
-  const isHome = home === place.folder && home !== "."
-  if (home !== undefined && home !== "." && !isHome) return { doubts: [] } // the config of another place
-  let isCovered = false
+/** What a config says about one destination and one row of the matrix: the targets that open it, and the doubts. */
+function drives(config, row, place, { known, pages, apis }) {
+  const { engine } = row
+  const targets = []
+  if (config.tool !== (engine.config ?? "e2e")) return { targets, doubts: [] }
+  const doubts = config.doubts.filter((doubt) => doubt.package === undefined || doubt.package === engine.package).map(({ why }) => why)
   for (const target of config.targets) {
-    if (engine.config ? config.tool !== engine.config : config.tool !== "e2e" || (engine.free ? !target.isFree : target.package !== engine.package)) continue
-    if (engine.platform && target.platform === undefined) { doubts.push("the platform of its " + tool + " target could not be read"); continue }
-    if (engine.platform && target.platform !== engine.platform) continue
-    if (engine.export === "web" && !target.hasApp) { doubts.push("its " + tool + " target does not say which page it opens"); continue }
-    const named = isAlone ? undefined : namedBy(target, folders)
-    if (named !== undefined && named !== place.folder) continue
-    if (isAlone || isHome || named === place.folder) isCovered = true
-    else doubts.push("a target of " + tool + " exists, and which of " + [...folders].slice(0, 5).join(", ") + " it opens could not be told")
+    if (!engine.config && (engine.free ? !target.isFree : target.package !== engine.package)) continue
+    const opens = opened(target)
+    const answer = engine.platform && target.platform === undefined ? { why: "the platform of its " + row.tool + " target could not be read" }
+      : engine.platform && target.platform !== engine.platform ? {}
+      : judge(target, folderOf(config.path), place, engine, known, engine.free ? apis : pages)
+    if (answer.isTarget) targets.push({ config: config.path, driver: row.id, opens })
+    else if (answer.why) doubts.push(answer.why + (opens ? " (it opens " + opens + ")" : ""))
   }
-  return { isCovered, doubts }
+  return { targets, doubts }
 }
 
 export function inspect(top, declared = [], limits) {
@@ -113,9 +133,10 @@ export function inspect(top, declared = [], limits) {
   const asked = declared.map(({ folder }) => folder).filter((folder) => folder !== undefined && folder !== ".")
   const isLeft = (path) => isAside(path) && !asked.some((folder) => isInside(path, folder))
   const { destinations, interfaces, languages, mayRender } = detect({ ...project, files: project.files.filter((path) => !isLeft(path)), folders: new Set([...project.folders].filter((path) => !isLeft(path))) })
-  // The same search over what was left out, only to say how much it was.
+  // The same search over what was left out: to say how much it was, and because a target may open it.
   const aside = project.files.filter(isLeft)
-  const leftOut = aside.length ? detect({ ...project, files: aside, warn: () => {} }).destinations.length : 0
+  const others = aside.length ? detect({ ...project, files: aside, warn: () => {} }) : { destinations: [], interfaces: [], mayRender: [] }
+  const leftOut = others.destinations.length
   for (const item of declared) {
     const same = destinations.filter((place) => place.id === item.id && (item.folder === undefined || place.folder === item.folder))
     if (!item.applies) for (const place of same) place.reason = item.reason
@@ -125,19 +146,16 @@ export function inspect(top, declared = [], limits) {
   destinations.sort((a, b) => order(a.id, b.id) || order(a.folder, b.folder))
   const configs = readConfigs(project)
 
-  // Every place that an engine could open, also the page inside an app: it opens in a browser as well.
-  const rivals = new Map()
+  const around = surroundings(project, { destinations, interfaces, mayRender, aside: others })
   const rowsOf = new Map(Object.keys(facts.destinations).map((id) => [id, facts.drivers.filter((row) => row.destinations.includes(id))]))
-  const contest = (row, folder) => { const engine = engineOf(row); if (!rivals.has(engine)) rivals.set(engine, new Set()); rivals.get(engine).add(folder) }
-  for (const place of destinations) if (place.reason === undefined) for (const row of rowsOf.get(place.id)) contest(row, place.folder)
-  for (const { folder } of interfaces) for (const row of rowsOf.get("web")) contest(row, folder)
 
+  const all = new Set(project.files)
   const applied = destinations.filter(({ reason }) => reason === undefined).map(({ id }) => id)
   const places = destinations.map((place) => {
     const { name, screen } = facts.destinations[place.id]
     const base = { id: place.id, name, folder: place.folder, screen, evidence: place.evidence, isAssumed: place.isAssumed, isDeclared: place.isDeclared === true }
     if (place.reason !== undefined) return { ...base, status: "not applicable", reason: place.reason }
-    const kinds = kindsFor(place.id, languages, applied)
+    const kinds = kindsFor(place.id, languages, applied, (name) => all.has(under(place.folder, name)))
     const missing = facts.notStated.filter((row) => row.destinations.includes(place.id)).map((row) => ({ name: row.name, instead: row.instead, sources: sourcesOf(row) }))
     const tools = rowsOf.get(place.id)
     if (!tools.length) {
@@ -147,11 +165,11 @@ export function inspect(top, declared = [], limits) {
     const targets = []
     const doubts = new Set()
     for (const config of configs) for (const row of tools) {
-      const answer = drives(config, row, place, rivals.get(engineOf(row)))
-      if (answer.isCovered) targets.push({ config: config.path, driver: row.id })
+      const answer = drives(config, row, place, around)
+      targets.push(...answer.targets)
       for (const doubt of answer.doubts) doubts.add(config.path + ": " + doubt)
     }
-    const status = targets.length ? "covered" : doubts.size ? "could not tell" : "available, not configured"
+    const status = targets.length ? "has a target" : doubts.size ? "could not tell" : "available, not configured"
     return { ...base, status, targets, ...(targets.length ? {} : { doubts: [...doubts] }), tools: tools.map(({ destinations: _, engine: __, sources: ___, ...row }, index) => ({ ...row, sources: sourcesOf(tools[index]) })), kinds, notStated: missing }
   })
   return {
@@ -182,7 +200,7 @@ if (isMain()) {
       if (option === "--news") {
         const { news } = await import("./destinations/news.mjs")
         process.exitCode = await news(root, (line) => console.log(printable(line)))
-      } else console.log(JSON.stringify({ about: "Covered means that a configured target drives the destination, not that it was tested.", ...inspect(root, declaredIn(root)) }, null, 2))
+      } else console.log(JSON.stringify({ about: "A target is only a configuration: compare what it opens with the destination, and look for the test that uses it.", ...inspect(root, declaredIn(root)) }, null, 2))
     }
   } catch (error) {
     console.error(error.message.split("\n").map((line, index) => (index ? "" : "ERROR   ") + printable(line)).join("\n"))

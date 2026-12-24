@@ -147,6 +147,13 @@ test("a large file made to be slow is read in little time", () => {
   assert.ok(Date.now() - start < 15_000, `${Date.now() - start} ms`)
 })
 
+test("many targets are read up to a limit, and what was not read is said", () => {
+  const targets = Array.from({ length: 200 }, (_, i) => `{ engine: mobile({ platform: "ios" }), app: { bundleId: "com.example.a${i}" } }`)
+  const files = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`c${i}/e2e.config.ts`, `import { mobile } from "@e2e-dev/mobile"; export default { targets: [${targets}] }`]))
+  const { warnings } = inspect(fixture({ "capacitor.config.json": {}, "ios/a": "", ...files }))
+  assert.deepEqual(warnings, ["the test configs have more than 500 targets: the ones from c3/e2e.config.ts on were not read"])
+})
+
 test("thousands of manifests are read in little time", () => {
   const many = (count, name, contents) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`m${i}/${name}`, contents]))
   const root = fixture({ ...many(8000, "go.mod", "module a\n"), ...many(500, "app/package.json", { dependencies: { expo: "54" } }), ...many(500, "page/index.html", ""), "e2e.config.ts": 'import { web } from "@e2e-dev/web"; export default { targets: [{ engine: web(), app: {} }] }' })

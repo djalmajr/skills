@@ -150,6 +150,79 @@ function exported(source) {
   return { text, code, node, fields: partsOf(code, node, true) }
 }
 
+/** Where the expression at `at` ends: at a comma, at the bracket around it, or at the end of its statement. */
+function endOf(code, at) {
+  let i = at
+  while (i < code.length && !",;)]}".includes(code[i])) {
+    if (code[i] === "\n" && !/^\s*[.?:&|+]/.test(code.slice(i, i + 200)) && !/[?:&|+(=]\s*$/.test(code.slice(Math.max(at, i - 20), i))) break
+    if ("([{".includes(code[i])) { const end = closes(code, i); if (end < 0) return code.length; i = end }
+    i++
+  }
+  return i
+}
+
+/** A value as it is written: a string, also through a `const`, or an expression, which `isPlain: false` says. */
+function written(text, code, from) {
+  const at = resolve(code, valueAt(code, from)).at
+  const raw = text.slice(at, endOf(code, at)).trim()
+  const quoted = raw.replace(/\s+(as\s+const|satisfies\s+[\w$.]+)$/, "").match(/^(["'`])((?:\\.|(?!\1)[^\\])*)\1$/)
+  if (quoted) return { text: quoted[2].replace(/\\(.)/g, "$1"), isPlain: true }
+  if (/^\d+$/.test(raw)) return { text: raw, isPlain: true }
+  return { text: raw.replace(/\s+/g, " "), isPlain: false }
+}
+
+/** The fields of an object: `node(key)` and `value(key)`. A field that a spread may replace is not known. */
+function record(text, code, from) {
+  const node = from === undefined ? undefined : resolve(code, valueAt(code, from))
+  if (node?.kind !== "object") return { isObject: false, isWhole: from === undefined, has: () => false, at: () => undefined, value: () => undefined }
+  const parts = partsOf(code, node, true)
+  const spread = parts.findLast((part) => part.isSpread)
+  const own = (key) => parts.findLast((part) => part.key === key)
+  return {
+    isObject: true,
+    isWhole: !spread,
+    has: (key) => own(key) !== undefined,
+    at: (key) => own(key)?.value,
+    value: (key) => { const part = own(key); if (!part) return undefined; const value = written(text, code, part.value); return spread && spread.from > part.from ? { ...value, isPlain: false } : value },
+  }
+}
+
+/** The strings of a list, such as the arguments of a command, also the ones of a list that it spreads. */
+function wordsOf(text, code, from, depth = 0) {
+  const node = from === undefined ? undefined : resolve(code, valueAt(code, from))
+  return node?.kind === "list" && depth < 3 ? partsOf(code, node, false).flatMap((part) => {
+    if (part.isSpread) return wordsOf(text, code, part.value, depth + 1)
+    const value = written(text, code, part.value)
+    return value.isPlain ? [value.text] : []
+  }) : []
+}
+
+/** A command written as one string, or as a program with its arguments and its folder. */
+function commandAt(text, code, field, from) {
+  if (from === undefined) return undefined
+  const parts = record(text, code, from)
+  if (!parts.isObject) return { field, ...written(text, code, from) }
+  const program = parts.value("executable") ?? parts.value("command")
+  const words = [program?.text, ...wordsOf(text, code, parts.at("args"))].filter(Boolean)
+  return { field, text: words.join(" "), isPlain: program?.isPlain === true, cwd: parts.value("cwd") }
+}
+
+/** What a target says that it opens, field by field, as it is written. */
+function opensOf(text, code, app, options) {
+  const opens = []
+  const add = (field, value) => { if (value) opens.push({ field, ...value }) }
+  for (const key of ["url", "bundleId", "appPath"]) add("app." + key, app.value(key))
+  add("app.command", commandAt(text, code, "app.command", app.at("command")))
+  if (!options) return opens
+  add("executablePath", options.value("executablePath"))
+  const inner = record(text, code, options.at("app"))
+  add("app.command", commandAt(text, code, "app.command", inner.at("command")))
+  const build = inner.at("build") === undefined ? undefined : resolve(code, valueAt(code, inner.at("build")))
+  if (build?.kind === "list") for (const part of partsOf(code, build, false)) add("app.build", commandAt(text, code, "app.build", part.value))
+  else if (build) add("app.build", commandAt(text, code, "app.build", inner.at("build")))
+  return opens
+}
+
 /**
  * The targets of an e2e config, each with the engine it calls. A target counts
  * only when the exported configuration has it: an engine that is called
@@ -164,7 +237,6 @@ export function readConfig(source, packages) {
   const engines = new Map()
   for (const { package: name, export: what } of packages) for (const local of importedNames(text, code, name, what)) engines.set(local, name)
   const used = new Set()
-  const stringsOf = (parts, key) => { const part = parts.findLast((other) => other.key === key); return part ? stringsIn(text, code, resolve(code, valueAt(code, part.value))) : [] }
 
   const field = fields.findLast((part) => part.key === "targets")
   // A spread after the list can replace it, and one without a list can bring it.
@@ -178,7 +250,8 @@ export function readConfig(source, packages) {
     const parts = partsOf(code, node, true)
     if (parts.some((part) => part.isSpread || part.key === undefined)) { doubts.push({ why: "one of its targets takes fields from another place" }); continue }
     const engine = parts.findLast((part) => part.key === "engine")
-    if (!engine) { if (parts.length) targets.push({ isFree: true, strings: stringsOf(parts, "app") }); continue }
+    const app = record(text, code, parts.findLast((part) => part.key === "app")?.value)
+    if (!engine) { if (parts.length) targets.push({ isFree: true, isWhole: app.isWhole, opens: opensOf(text, code, app) }); continue }
     const call = resolve(code, valueAt(code, engine.value), (name) => engines.has(name))
     if (call.kind !== "call" || !engines.has(call.name)) { doubts.push({ why: "it has an engine this check does not know" }); continue }
     used.add(call.at)
@@ -188,8 +261,8 @@ export function readConfig(source, packages) {
     targets.push({
       package: engines.get(call.name),
       platform: platform && isKept ? text.slice(platform.value, platform.to).match(/^\s*(["'])(\w+)\1\s*$/)?.[2] : undefined,
-      hasApp: parts.some((part) => part.key === "app"),
-      strings: stringsOf(parts, "app"),
+      isWhole: app.isWhole,
+      opens: opensOf(text, code, app, record(text, code, code.slice(call.open + 1, call.end).trim() ? call.open + 1 : undefined)),
     })
   }
   for (const [local, name] of engines) {
@@ -200,26 +273,40 @@ export function readConfig(source, packages) {
   return { targets, doubts }
 }
 
-/** The short strings of an object, such as the address and the command of an app: one may name its folder. */
-function stringsIn(text, code, { kind, open, end }) {
-  const out = []
-  if (kind !== "object" && kind !== "list") return out
-  for (const match of text.slice(open, Math.min(end, open + 20_000)).matchAll(/(["'`])([^"'`\n]{1,200})\1/g)) if (code[open + match.index] === match[1]) out.push(match[2])
-  return out
-}
-
-/** Whether the text of a Playwright config shows that it opens a page. */
+/** What the text of a Playwright config says that it opens. */
 export function readPlaywright(source) {
   const read = exported(source)
   if (read.why) return { targets: [], doubts: [{ why: read.why }] }
-  const { text, code, fields } = read
-  const own = (key) => fields.findLast((part) => part.key === key)
-  const use = own("use") && resolve(code, valueAt(code, own("use").value))
-  const opens = own("webServer") || (use?.kind === "object" && partsOf(code, use, true).some((part) => part.key === "baseURL"))
-  if (!opens) return { targets: [], doubts: [{ why: "it shows no page that it opens: it has no `use.baseURL` and no `webServer`" }] }
+  const { text, code, node, fields } = read
+  const config = record(text, code, node.at)
+  const doubt = (why) => ({ targets: [], doubts: [{ why }] })
+  const use = record(text, code, config.at("use"))
+  const base = use.value("baseURL")
+  if (!base && !config.has("webServer")) return doubt("it shows no page that it opens: it has no `use.baseURL` and no `webServer`")
   // Its tests may use only requests, or open an app: the names of their files are the only sign.
+  const own = (key) => fields.findLast((part) => part.key === key)
   const files = ["testDir", "testMatch"].map(own).filter(Boolean).map((part) => text.slice(part.value, part.to)).join(" ")
-  const other = files.match(/(?<![a-z])(api|electron|tauri|component)s?(?![a-z])/i)?.[1]
-  if (other) return { targets: [], doubts: [{ why: "the names of its tests say " + other.toLowerCase() + ", and not a page" }] }
-  return { targets: [{ hasApp: true, strings: own("webServer") ? stringsIn(text, code, resolve(code, valueAt(code, own("webServer").value))) : [] }], doubts: [] }
+  const other = files.match(/(?<![a-z])(api|electron|tauri|component|storybook)s?(?![a-z])/i)?.[1]
+  if (other) return doubt("the names of its tests say " + other.toLowerCase() + ", and not a page")
+  const projects = config.at("projects") === undefined ? undefined : resolve(code, valueAt(code, config.at("projects")))
+  if (projects && (projects.kind !== "list" || /\bbaseURL\b/.test(code.slice(projects.open, projects.end)))) return doubt("its projects may open other addresses")
+
+  const opens = base ? [{ field: "use.baseURL", ...base }] : []
+  const at = config.at("webServer")
+  const list = at === undefined ? undefined : resolve(code, valueAt(code, at))
+  const servers = list?.kind === "list" ? partsOf(code, list, false).map((part) => part.value) : at === undefined ? [] : [at]
+  let isWhole = config.isWhole && use.isWhole
+  const portOf = (value) => value?.text.match(/:(\d+)(?=[/?#]|$)/)?.[1]
+  const all = servers.map((from) => record(text, code, from))
+  const addressOf = (server) => server.value("url") ?? (server.value("port") && { ...server.value("port"), text: "http://localhost:" + server.value("port").text })
+  // With several servers, the page is the one that answers at the port of the base address.
+  const same = base ? all.filter((server) => portOf(base) !== undefined && portOf(addressOf(server)) === portOf(base)) : []
+  for (const server of same.length ? same : all) {
+    if (!server.isObject || !server.isWhole) isWhole = false
+    const command = server.value("command")
+    if (command) opens.push({ field: "webServer.command", ...command, cwd: server.value("cwd") })
+    const address = addressOf(server)
+    if (address && !base) opens.push({ field: "webServer.url", ...address })
+  }
+  return { targets: [{ isWhole, opens }], doubts: [] }
 }

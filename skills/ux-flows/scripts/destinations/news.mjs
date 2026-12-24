@@ -88,9 +88,18 @@ export async function news(root, print, env = process.env) {
   const { oldest, days } = ageOf(today(env))
   say("INFO", "the facts of this skill were read from " + oldest + " on, " + days + (days === 1 ? " day" : " days") + " ago; compared with the published packages now, and with what the project has installed")
 
-  const lists = await each(scopes, (scope) => attempt(() => fetchRecord(registry + "org/" + scope + "/package", all)))
-  const index = await attempt(() => fetchText(docsIndex, all))
   const known = new Set(Object.keys(facts.packages))
+  // Any page can answer 200: a list is one only when it has a package that the facts know.
+  const lists = await each(scopes, (scope) => attempt(async () => {
+    const list = await fetchRecord(registry + "org/" + scope + "/package", all)
+    if (!Object.keys(list).some((name) => name.startsWith("@" + scope + "/") && known.has(name))) throw new Error("the answer is not the list of its packages")
+    return list
+  }))
+  const index = await attempt(async () => {
+    const text = await fetchText(docsIndex, all)
+    if (!/@e2e-dev\/web(?![\w-])/.test(text)) throw new Error("the answer is not the index of the documentation")
+    return text
+  })
   const published = new Set(lists.flatMap(({ value }) => Object.keys(value ?? {})).filter(isInScopes))
   const documented = new Set((index.value?.match(/@e2e-dev\/[a-z0-9][a-z0-9._-]*/g) ?? []).map((name) => name.replace(/[._-]+$/, "")).filter(isInScopes))
   const unknown = [...new Set([...published, ...documented])].filter((name) => !known.has(name)).sort()

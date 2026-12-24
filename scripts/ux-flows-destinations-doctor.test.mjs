@@ -15,7 +15,7 @@ const line = (result, id) => {
 }
 const versions = { e2e: "0.26.1", "e2e-tauri": "0.4.1" }
 const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name, version: versions[name] }]))
-const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({}) }] }'
+const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({ app: { command: "src-tauri/target/release/bundle/macos/A.app/Contents/MacOS/a" } }) }] }'
 const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
 
 test("a Tauri app for phones with only a desktop target: the phones and Windows are said", () => {
@@ -28,15 +28,17 @@ test("a Tauri app for phones with only a desktop target: the phones and Windows 
     assert.match(said, /\[https:\/\/e2e\.com\/docs\/mobile, @e2e-dev\/mobile \d+\.\d+\.\d+, read on \d{4}-\d\d-\d\d; /)
     assert.ok(said.endsWith(`]; found by src-tauri/gen/${folder}`), said)
   }
-  assert.match(line(result, "tauri-windows"), /^WARN .*: not driven by any configured target, and no tool of this skill drives it: e2e-tauri is untested on Windows.*; use instead WebdriverIO/)
-  for (const id of ["tauri-macos", "tauri-linux"]) assert.match(line(result, id), /^OK .*: covered by a configured target \(e2e\.config\.ts\), not proof that it was tested; e2e-tauri/)
-  assert.match(result.text, /^INFO +destinations: covered means that a configured target drives it, not that it was tested/m)
+  assert.match(line(result, "tauri-windows"), /^WARN .*: no tool of this skill drives it: e2e-tauri is untested on Windows.*; use instead WebdriverIO/)
+  assert.match(line(result, "tauri-macos"), /^OK .*: has a target: e2e\.config\.ts opens app\.command: src-tauri\/target\/release\/bundle\/macos\/A\.app\/Contents\/MacOS\/a; e2e-tauri/)
+  assert.match(line(result, "tauri-linux"), /^WARN .*: available, not configured/)
+  assert.match(result.text, /^INFO +destinations: a target is only a configuration, not proof of a test: compare what it opens with the destination/m)
+  assert.doesNotMatch(result.text, /\bcovered\b/i)
 })
 
 test("an installed package without a target covers nothing", () => {
   const result = doctor(fixture({ ...tauri, ...installed("e2e", "@e2e-dev/mobile", "e2e-tauri") }))
   for (const id of ["tauri-android", "tauri-ios", "tauri-macos", "tauri-linux"]) assert.match(line(result, id), /^WARN .*: available, not configured: .*; its packages are installed: add its target to the e2e config/)
-  assert.doesNotMatch(result.text, /covered by a configured target/)
+  assert.doesNotMatch(result.text, /has a target/)
 })
 
 test("only what is missing is asked for, with the package manager of the project", () => {
@@ -86,7 +88,7 @@ test("without a mode that uses e2e, nothing is suggested to install for it", () 
 test("a config in doubt is said as a doubt, with its path", () => {
   const result = doctor(fixture({ "index.html": "", "e2e.config.ts": 'import { a } from "./a";\nexport default { targets: [{ engine: a }] }' }))
   assert.equal(result.status, 0)
-  assert.match(line(result, "web"), /^WARN .*: could not tell whether a configured target drives it: e2e\.config\.ts: it has an engine this check does not know; if none does, @e2e-dev\/web/)
+  assert.match(line(result, "web"), /^WARN .*: could not tell whether a target opens it: e2e\.config\.ts: it has an engine this check does not know; if none does, @e2e-dev\/web/)
 })
 
 // ---- ux.destinations ----
@@ -151,6 +153,14 @@ test("the install step is for the package of the destination, with its manager",
   // An app of a workspace: its own package, and the lock of the workspace.
   const workspace = doctor(fixture({ "package.json": { private: true }, "yarn.lock": "", "apps/shop/package.json": { private: true }, "apps/shop/index.html": "" }))
   assert.match(line(workspace, "web"), /; in apps\/shop run yarn add --dev e2e @e2e-dev\/web, then/)
+})
+
+test("the general lines install in the same folder as the line of the only page", () => {
+  const split = doctor(fixture({ "frontend/package.json": { private: true }, "frontend/pnpm-lock.yaml": "", "frontend/index.html": "" }))
+  for (const mode of ["exploration", "regression: playwright"]) assert.match(split.about(mode)[0], /in frontend run pnpm add -D /, mode)
+  const two = doctor(fixture({ "package.json": { private: true }, "a/package.json": {}, "a/index.html": "", "b/package.json": {}, "b/index.html": "" }))
+  assert.match(two.about("regression: playwright")[0], /npm install --save-dev @playwright\/test/)
+  assert.doesNotMatch(two.about("regression: playwright")[0], /in [ab] run/)
 })
 
 test("the exact version is asked for when another one is installed", () => {

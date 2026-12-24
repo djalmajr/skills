@@ -48,20 +48,21 @@ export function sourcesOf(row) {
   return [...pages.values()]
 }
 
-/** The kinds of test that fit one destination, in a project with these languages and these other destinations. */
-export function kindsFor(id, languages, others) {
+/** The kinds of test that fit one destination, in a project with these languages and these other destinations. `has` looks for a file in its folder. */
+export function kindsFor(id, languages, others, has = () => false) {
   const rows = facts.drivers.filter((row) => row.destinations.includes(id))
   const kinds = []
   for (const kind of facts.kinds) {
     if (kind.languages && !kind.languages.some((language) => languages.includes(language))) continue
     if (kind.together && !kind.together.every((other) => others.includes(other))) continue
+    if (kind.files && !kind.files.some(has)) continue
     const usable = rows.filter((row) => !kind.screenshots || row.screenshots === "yes")
     const works = usable.filter((row) => kind.drivers?.includes(row.id))
     const tries = usable.filter((row) => kind.attempt?.includes(row.id))
     if (!works.length && !tries.length && !kind.destinations?.includes(id)) continue
     // What the documentation does not say, of the kind or of the destination, is only an attempt.
     const isStated = kind.destinations?.includes(id) === true || works.some((row) => row.stated)
-    kinds.push({ id: kind.id, tool: kind.tool, name: kind.name, side: kind.side, stated: isStated })
+    kinds.push({ id: kind.id, tool: kind.tool, name: kind.name, side: kind.side === "either" ? (facts.destinations[id].screen ? "front" : "back") : kind.side, stated: isStated })
   }
   return kinds
 }
@@ -91,7 +92,7 @@ export function kindTables() {
     out.push("### " + title, "", "| Kind | Proves | Side | Where | Call or command | Fits | Does not fit | Limits | Source |", "|---|---|---|---|---|---|---|---|---|")
     for (const kind of facts.kinds.filter((row) => row.tool === tool)) {
       const from = [...new Set(Object.values(kind.sources).flat())].map(source).join("; ")
-      const where = placesOf(kind) + (kind.languages ? "; in " + kind.languages.join(", ") : "")
+      const where = placesOf(kind) + (kind.languages ? "; in " + kind.languages.join(", ") : "") + (kind.files ? "; beside " + kind.files.join(" or ") : "")
       out.push("| " + [kind.name, kind.proves, kind.side, where, kind.how, kind.fits, kind.not, kind.limits, from].map(cell).join(" | ") + " |")
     }
     out.push("")

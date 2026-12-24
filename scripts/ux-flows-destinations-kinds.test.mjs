@@ -136,23 +136,25 @@ test("what one app says about itself changes where it runs", () => {
 // ---- what a config drives ----
 
 const status = (config, files, name = "e2e.config.ts") => Object.fromEntries(look({ ...files, [name]: config }).destinations.map((d) => [d.id, d.status]))
-const phone = { "capacitor.config.json": {}, "package.json": { private: true } }
+const phone = { "capacitor.config.json": { appId: "com.example.app" }, "package.json": { private: true } }
 const both = (android, ios) => ({ "capacitor-android": android, "capacitor-ios": ios })
 const no = "available, not configured"
 const doubt = "could not tell"
+const has = "has a target"
+const app = 'app: { bundleId: "com.example.app" }'
 const mobile = 'import { mobile } from "@e2e-dev/mobile";\n'
 
 test("the engine is recognised by its import and its call, in the forms people write", () => {
   for (const [config, expected] of [
-    [`${mobile}export default { targets: [{ engine: mobile({ platform: "ios" }) }] }`, both(no, "covered")],
-    [`${mobile}export default { targets: [{ engine: mobile({ device: "a", platform: 'android', }) }, { engine: mobile({ platform: "ios" }) }] }`, both("covered", "covered")],
-    ['import { mobile as phone } from "@e2e-dev/mobile";\nconst targets = [{ engine: phone({ platform: "ios" }) }];\nexport default { targets }', both(no, "covered")],
-    ['import * as m from "@e2e-dev/mobile";\nexport default { targets: [{ engine: m.mobile({ platform: "ios" }) }] }', both(no, "covered")],
-    ['const { mobile } = require("@e2e-dev/mobile");\nconst engine = mobile({ platform: "ios" });\nmodule.exports = { targets: [{ engine }] }', both(no, "covered")],
+    [`${mobile}export default { targets: [{ engine: mobile({ platform: "ios" }), ${app} }] }`, both(no, has)],
+    [`${mobile}export default { targets: [{ engine: mobile({ device: "a", platform: 'android', }), ${app} }, { engine: mobile({ platform: "ios" }), ${app} }] }`, both(has, has)],
+    [`import { mobile as phone } from "@e2e-dev/mobile";\nconst targets = [{ engine: phone({ platform: "ios" }), ${app} }];\nexport default { targets }`, both(no, has)],
+    [`import * as m from "@e2e-dev/mobile";\nexport default { targets: [{ engine: m.mobile({ platform: "ios" }), ${app} }] }`, both(no, has)],
+    [`const { mobile } = require("@e2e-dev/mobile");\nconst engine = mobile({ platform: "ios" });\nmodule.exports = { targets: [{ engine, ${app} }] }`, both(no, has)],
     [`${mobile}const p = process.env.P;\nexport default { targets: [{ engine: mobile({ platform: p }) }] }`, both(doubt, doubt)],
     [`${mobile}export default { targets: [] }`, both(doubt, doubt)],
-    [`${mobile}const config: E2EConfig = { targets: [{ engine: mobile({ platform: "ios" }), app: { appPath: "a" } }] as const };\nexport default config`, both(no, "covered")],
-    [`import { defineConfig } from "e2e";\n${mobile}export default defineConfig({ targets: [{ engine: mobile({ platform: "ios" }) }] } satisfies E2EConfig)`, both(no, "covered")],
+    [`${mobile}const config: E2EConfig = { targets: [{ engine: mobile({ platform: "ios" }), app: { appPath: "ios/App.app" } }] as const };\nexport default config`, both(no, has)],
+    [`import { defineConfig } from "e2e";\n${mobile}export default defineConfig({ targets: [{ engine: mobile({ platform: "ios" }), ${app} }] } satisfies E2EConfig)`, both(no, has)],
     ['import { phones } from "./engines";\nexport default { targets: [{ engine: phones() }] }', both(doubt, doubt)],
     ['import { base } from "./base";\nexport default base', both(doubt, doubt)],
     ['import { all } from "./targets";\nexport default { targets: [...all] }', both(doubt, doubt)],
@@ -164,6 +166,6 @@ test("the engine is recognised by its import and its call, in the forms people w
 
 test("a target without an engine drives the API, and one with an engine does not", () => {
   const api = { "openapi.json": {} }
-  assert.deepEqual(status('export default { targets: [{ name: "api", app: { url: "http://localhost:1" } }] }', api), { api: "covered" })
+  assert.deepEqual(status('export default { targets: [{ name: "api", app: { url: "http://localhost:1" } }] }', api), { api: has })
   assert.deepEqual(status('import { web } from "@e2e-dev/web";\nexport default { targets: [{ engine: web(), app: {} }] }', api), { api: no })
 })
