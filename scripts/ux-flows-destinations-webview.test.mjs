@@ -4,6 +4,7 @@ import { symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, test } from "node:test"
 import { inspect } from "../skills/ux-flows/scripts/destinations.mjs"
+import { readVite } from "../skills/ux-flows/scripts/destinations/code.mjs"
 import { detect } from "../skills/ux-flows/scripts/destinations/detect.mjs"
 import { scan } from "../skills/ux-flows/scripts/destinations/scan.mjs"
 import { systemsOf } from "../skills/ux-flows/scripts/destinations/rust.mjs"
@@ -339,6 +340,62 @@ test("F2.3: with sibling members each one has its own files, and one of no crate
 })
 
 const src = (build) => ({ "src-tauri/tauri.conf.json": { build: { frontendDist: "../dist", ...build }, bundle: { targets: ["deb"] } } })
+// ---- the folder of the page, written from the place of the config ----
+
+const here = (path, more = "") => `fileURLToPath(new URL(${path}, import.meta.url${more}))`
+const node = 'import { fileURLToPath } from "node:url"\n'
+const rooted = (root, before = node, rest = "") => `${before}export default defineConfig({ root: ${root}, build: { outDir: "../dist" }${rest} })`
+
+test("a root that a config takes from its own address is a folder that is known", () => {
+  for (const config of [
+    rooted(here('"."')),
+    rooted(here("'./'")),
+    rooted("page", `${node}const page = ${here('"."')}\n`),
+    rooted("page", `${node}const page: string = fileURLToPath(\n  new URL(".", import.meta.url),\n)\n`),
+    rooted(here('"."').replace("fileURLToPath", "toPath"), 'import { fileURLToPath as toPath } from "url"\n'),
+    rooted("url." + here('"."'), 'import * as url from "node:url"\n'),
+  ]) {
+    const { root, outDir } = readVite(config)
+    assert.deepEqual([root?.replace("/", ""), outDir], [".", "../dist"], config)
+  }
+  assert.equal(readVite(rooted(here('"./web"'))).root, "./web")
+  assert.equal(readVite(rooted(here('"../web/"'))).root, "../web/")
+
+  const seen = look({ ...conf({ frontendDist: "dist" }), ...vite(rooted("page", `${node}const page = ${here('"."')}\n`)), "site/index.html": "" })
+  assert.deepEqual(places(seen).filter((place) => place.startsWith("web ")), ["web site"])
+  assert.deepEqual(inner(seen).map(([file]) => file), ["frontend/index.html"])
+})
+
+test("a root that only looks like the address of the config is not guessed", () => {
+  for (const config of [
+    rooted(here("process.env.ROOT")),
+    rooted(here("`./${name}`")),
+    rooted(here('""')), // the config itself, and not its folder
+    rooted(here('"/web"')),
+    rooted(here('"file:///web"')),
+    rooted(here('"./a%20b"')),
+    rooted(here('"./web?x"')),
+    rooted(here('" ./web"')), // an address drops the space
+    rooted('fileURLToPath(new URL(".", base))'),
+    rooted(here('"."') + ' + "/web"'),
+    rooted('process.env.BASE + ' + here('"."')),
+    rooted(`join(${here('"."')}, "web")`),
+    rooted(here('"."'), 'import { fileURLToPath } from "./own.mjs"\n'),
+    rooted(here('"."'), ""),
+    rooted(here('"."'), node, ", ...shared"),
+    rooted("page", `${node}let page = ${here('"."')}\n`),
+    // In a function, the `root` that is found may be of something else.
+    `${node}const paths = { root: ${here('".."')} }\nexport default defineConfig(({ mode }) => ({ build: { outDir: "../dist" } }))`,
+    `${node}export default defineConfig(({ mode }) => ({ test: { root: ${here('"./tests"')} } }))`,
+  ]) assert.equal(readVite(config).root, undefined, config)
+  // In an object, only its own field counts.
+  assert.equal(readVite(`${node}export default defineConfig({ test: { root: ${here('"./tests"')} } })`).root, ".")
+  // The folder of the build starts at the root, and not at the config.
+  for (const wrap of [(fields) => `defineConfig(${fields})`, (fields) => `defineConfig(() => (${fields}))`]) {
+    assert.equal(readVite(`${node}export default ${wrap(`{ root: "web", build: { outDir: ${here('"../dist"')} } }`)}`).outDir, undefined)
+  }
+})
+
 const site = { "site/index.html": "", "site/package.json": {}, "site/vite.config.ts": 'export default { build: { outDir: "../dist" } }' }
 const rootIs = (seen, ...others) => {
   assert.deepEqual(inner(seen), [["index.html", "src-tauri/tauri.conf.json"]])
