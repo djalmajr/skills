@@ -45,6 +45,15 @@ test("a record waits for the one that is being written", async () => {
   assert.equal(readJson(root, "coverage-records/journeys/use.json").explorations.length, 1)
 })
 
+test("a command that fails leaves the data of its tools, and one that ends well does not", () => {
+  for (const status of [1, 0]) {
+    const root = project({ ...files, "suite.mjs": `${suite}process.exit(${status})\n` })
+    assert.equal(coverage(root, ["run", "--only", "tests"]).status, status)
+    const [id] = readdirSync(join(root, ".coverage-runs/tests"))
+    assert.equal(existsSync(join(root, ".coverage-runs/tests", id, "raw/a.lcov")), status === 1, `the command exited with ${status}`)
+  }
+})
+
 // ---- the turn to write a record ----
 
 const LOCK = ".coverage-runs/record.lock"

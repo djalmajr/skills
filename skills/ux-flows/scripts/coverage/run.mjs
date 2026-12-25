@@ -139,8 +139,8 @@ export async function runSource(config, source, { extra = [], from = null, journ
   const file = join(dir, "run.json")
   writeFileSync(`${file}.tmp`, JSON.stringify(run))
   renameSync(`${file}.tmp`, file)
-  // The data of the tools stays only when something in it needs a look.
-  if (from === null && problems.length === 0) rmSync(raw, { recursive: true, force: true })
+  // The data of the tools stays when the command failed, or when something in it needs a look.
+  if (from === null && status === 0 && problems.length === 0) rmSync(raw, { recursive: true, force: true })
   return { run, file, problems: problems.shown, warnings: [...collected.warnings.shown, ...collected.losses] }
 }
 
