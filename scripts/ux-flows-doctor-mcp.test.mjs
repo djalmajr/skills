@@ -39,8 +39,15 @@ const run = (words) => {
   return { status, text: stdout }
 }
 
-/** A process that was killed can stay visible for a moment, and in a container for ever, as ended (Z). */
-const isRunning = (pid) => isAlive(pid) && !(process.platform === "linux" && existsSync(`/proc/${pid}/stat`) && /\) Z [^)]*$/.test(readFileSync(`/proc/${pid}/stat`, "utf8")))
+/** A process that was killed can stay visible for a moment, and in a container for ever, as ended (Z). It can also go between two looks. */
+const isRunning = (pid) => {
+  if (!isAlive(pid) || process.platform !== "linux") return isAlive(pid)
+  try {
+    return !/\) Z [^)]*$/.test(readFileSync(`/proc/${pid}/stat`, "utf8"))
+  } catch {
+    return isAlive(pid)
+  }
+}
 /** Fails when one of these processes of the test still runs after 2 seconds, and ends it. */
 function assertGone(pids) {
   for (const end = Date.now() + 2000; pids.some(isRunning) && Date.now() < end; ) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)

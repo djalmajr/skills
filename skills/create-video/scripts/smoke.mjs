@@ -38,6 +38,8 @@ import http from "node:http"
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL = join(__dirname, "..")
 const REPO = join(SKILL, "..", "..")
+// The children of a Chrome that just closed can still write in its profile for a moment (ENOTEMPTY).
+const REMOVE = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }
 const failed = []
 const passed = []
 
@@ -453,15 +455,15 @@ async function checkMotion() {
     ok("motion: hyperframes build matches plan")
 
     // No gsap installed: a clear failure, never a silent vendored fallback.
-    rmSync(join(buildWork, "node_modules"), { recursive: true, force: true })
-    rmSync(join(buildWork, "vendor"), { recursive: true, force: true })
+    rmSync(join(buildWork, "node_modules"), REMOVE)
+    rmSync(join(buildWork, "vendor"), REMOVE)
     const missing = spawnSync("node", ["build.mjs"], { cwd: buildWork, encoding: "utf8" })
     if (missing.status === 0 || !/gsap is not installed/.test(missing.stderr ?? "")) {
       throw new Error(`build.mjs accepted a missing gsap: ${missing.stderr?.slice(-300)}`)
     }
     ok("motion: hyperframes build requires gsap from npm")
   } finally {
-    rmSync(buildWork, { recursive: true, force: true })
+    rmSync(buildWork, REMOVE)
   }
 
   const manim = process.env.MANIM_BIN ?? "manim"
@@ -502,7 +504,7 @@ async function checkMotion() {
       if (!(seconds >= 1.5 && seconds <= 8)) throw new Error(`Manim sample ${seconds}s`)
       ok(`motion: Manim rendered vertical sample (${seconds.toFixed(1)}s)`)
     } finally {
-      rmSync(work, { recursive: true, force: true })
+      rmSync(work, REMOVE)
     }
   }
 
@@ -557,7 +559,7 @@ async function checkMotion() {
     }
     ok(`motion: HyperFrames rendered vertical sample (${seconds.toFixed(1)}s)`)
   } finally {
-    rmSync(hfWork, { recursive: true, force: true })
+    rmSync(hfWork, REMOVE)
   }
 }
 
@@ -677,7 +679,7 @@ function checkSyntax() {
       env: { ...process.env, PYTHONPYCACHEPREFIX: cache },
     })
   } finally {
-    rmSync(cache, { recursive: true, force: true })
+    rmSync(cache, REMOVE)
   }
   ok("syntax: manim scene.py")
 
@@ -1238,7 +1240,7 @@ function checkAssemble() {
     assertMp4(join(work, "screencast-nobgm.mp4"), { minSec: 8, maxSec: 16 })
     ok("assemble: NO_BGM suffix")
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
@@ -1428,7 +1430,7 @@ function checkPresetRender() {
     })
     ok(`preset: rendered without BGM (${noBed.toFixed(1)}s)`)
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
@@ -1614,7 +1616,7 @@ function checkTeaserRender() {
     })
     ok(`teaser: rendered without bed (${noBed.toFixed(1)}s)`)
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
@@ -2047,7 +2049,7 @@ function checkScreenLifeRender() {
     })
     ok("screen-life: rendered without bed (" + noBed.toFixed(1) + "s)")
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
@@ -2158,7 +2160,7 @@ function checkScreenLifeOffset() {
     }
     ok("screen-life: recorded pre-roll is trimmed at render")
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
@@ -2300,7 +2302,7 @@ async function checkScreenLifeClipGuard() {
     }
     ok("screen-life: recorder writes firstFrameOffset for a readable clip")
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
@@ -2424,7 +2426,7 @@ async function checkRecord() {
     await new Promise((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve()))
     )
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, REMOVE)
   }
 }
 
