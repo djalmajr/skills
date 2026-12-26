@@ -49,7 +49,7 @@ test("for an engine without a page address, the reference names every wording of
   const named = [...note.matchAll(/"([^"]*URL)"/g)].map(([, words]) => words)
   const { system, context } = prompts(templates[0])
   for (const words of named) assert.ok(system.includes(words), `${words} is in the prompts`)
-  const left = named.reduce((text, words) => text.replaceAll(words, "location"), `${system} ${context}`)
+  const left = named.reduce((text, words) => text.replaceAll(words, "the location"), `${system} ${context}`)
   assert.doesNotMatch(left, /URL/)
   assert.match(section("Page text rule"), /\[Without a page address\]\(#evidence-rule\)/)
 })

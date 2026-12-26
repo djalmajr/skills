@@ -240,7 +240,7 @@ Links, menu items, article titles and search results follow the same rule: name 
 
 The rule covers every finding, including the fields a finding fills in and the pages a comparison names. A project may tighten it with its own terminology or extra captures, but should not drop it: the two templates already carry it.
 
-**Without a page address.** A desktop window or a phone screen has no address to quote. What the runner shows there as the location is a title: with `e2e-tauri`, the title of the page, or its address when it has no title. In the config of such a project, write "location" in place of "page URL", "current URL" and "its URL", in the page text rule and in the two paragraphs above, and keep the rest: the quoted text, the screenshot and the report. Otherwise the model is asked for something that it cannot see.
+**Without a page address.** A phone screen or a Tauri window has no page address to quote; an Electron window has one. What the runner shows there as the location names the screen: on a phone, the app id and the title of the screen (`e2e/docs/reference/mobile.mdx:402`); with `e2e-tauri`, the title of the page, or its address when it has no title. In the config of such a project, write "the location" in place of "the page URL", "the current URL" and "its URL", in the page text rule and in the two paragraphs above, and keep the rest: the quoted text, the screenshot and the report. Otherwise the model is asked for something that it cannot see.
 
 Password fields are masked by the runner in the pixels it sends to the model (`@e2e-dev/web/dist/observe.js:18,29-31`). A black bar where a password would be is the mask, not a rendering defect. Do not report it.
 
