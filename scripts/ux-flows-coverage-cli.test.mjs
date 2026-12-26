@@ -92,3 +92,17 @@ test("a source that runs on one machine only shows the date of its last measurem
   assert.equal(again.status, 1)
   assert.match(again.stderr, /every run here is already recorded/)
 })
+
+test("the example says which test checks each criterion, and which one has none", () => {
+  const root = project({}, { example: "cli" })
+  const result = coverage(root, ["criteria"])
+  assert.deepEqual([result.status, result.stderr], [0, ""])
+  assert.equal(result.stdout, "2 journeys, 3 criteria: 2 tested, 0 partly tested, 1 without a test\n  add-note: 3 criteria: 2 tested, 0 partly tested, 1 without a test\njourneys without criteria: update-program\n")
+  assert.equal(coverage(root, ["criteria", "--missing"]).stdout, "add-note C3 [command] Two notes are listed in the order they were added.\n  missing: Add two notes and read their order.\n")
+  // A test that gets another name is noticed.
+  const tests = readFileSync(join(root, "test/notes.test.mjs"), "utf8")
+  write(root, "test/notes.test.mjs", tests.replace("add without a text is refused", "add needs a text"))
+  const renamed = coverage(root, ["criteria"])
+  assert.equal(renamed.status, 1)
+  assert.match(renamed.stderr, /^FAIL criteria\/notes\.md:8: add-note C2: there is no test "add without a text is refused" in test\/notes\.test\.mjs/)
+})

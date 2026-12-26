@@ -201,3 +201,41 @@ test("a use expires with the file of its item, and only with it", () => {
   assert.deepEqual(result.missing.surfaces.map((s) => s.id), ["one"])
   assert.equal(result.status, 3)
 })
+
+const onlyCriteria = (criteria = {}, extra = {}) => ({ version: 1, journeys: { path: "journeys" }, criteria: { map: "map", layers: { unit: "logic" }, ...criteria }, ...extra })
+const criteriaErrors = (config) => {
+  const result = coverage(project({ "coverage.config.json": config }), ["criteria", "--json"])
+  return { status: result.status, fields: JSON.parse(result.stdout).errors?.map((e) => e.field) ?? [] }
+}
+
+test("every wrong field of the criteria has one message", () => {
+  const { status, fields } = criteriaErrors({
+    version: 1,
+    criteria: {
+      map: "../map",
+      extra: 1,
+      layers: { Unit: "x", empty: "", number: 3, half: { alone: false }, text: { title: "x", alone: "no" }, more: { title: "x", other: 1 } },
+      tests: [{ files: "../x", pattern: "(?<name>x)" }, { files: [], pattern: "no group" }, { files: "other:x", pattern: "(" }, 5],
+    },
+  })
+  assert.equal(status, 1)
+  assert.deepEqual(fields.sort(), [
+    "criteria", "criteria.extra", "criteria.layers.Unit", "criteria.layers.empty", "criteria.layers.half.title", "criteria.layers.more.other", "criteria.layers.number", "criteria.layers.text.alone", "criteria.map",
+    "criteria.tests[0].files[0]", "criteria.tests[1].files", "criteria.tests[1].pattern", "criteria.tests[2].files[0]", "criteria.tests[2].pattern", "criteria.tests[3]",
+  ])
+  assert.deepEqual(criteriaErrors(onlyCriteria({ map: undefined, layers: {} })).fields.sort(), ["criteria.layers", "criteria.map"])
+  assert.deepEqual(criteriaErrors(onlyCriteria({ layers: undefined, tests: {} })).fields.sort(), ["criteria.layers", "criteria.tests"])
+  assert.deepEqual(criteriaErrors({ version: 1, journeys: { path: "journeys" }, criteria: "map" }).fields, ["criteria"])
+})
+
+test("a configuration may have only criteria; one of the three other fields, even empty, brings the present rules", () => {
+  assert.deepEqual(criteriaErrors(onlyCriteria()), { status: 0, fields: [] })
+  assert.deepEqual(criteriaErrors(onlyCriteria({}, { sources: {} })), { status: 1, fields: ["platforms", "sources"] })
+  assert.deepEqual(criteriaErrors(onlyCriteria({}, { surfaces: { command: { list: { items: ["one"] } } } })), { status: 1, fields: ["sources"] })
+  assert.deepEqual(criteriaErrors({ version: 1, journeys: { path: "journeys" } }), { status: 1, fields: ["platforms", "sources"] })
+  // Beside a measurement, both work.
+  const root = project({ "suite.mjs": suite, "coverage.config.json": minimal({ journeys: { path: "journeys" }, criteria: onlyCriteria().criteria }) })
+  assert.equal(coverage(root, ["run"]).status, 0)
+  assert.equal(report(root).status, 0)
+  assert.equal(coverage(root, ["criteria"]).status, 0)
+})

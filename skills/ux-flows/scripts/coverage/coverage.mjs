@@ -6,16 +6,20 @@
 //   coverage.mjs report [--journey <id>] [--persona <id>] [--missing] [--json]
 //   coverage.mjs record --journey <id> [--persona <id>] [--run <run id>] [--ended finished|partial] [--json]
 //   coverage.mjs record --source <name> [--run <run id>] [--json]
+//   coverage.mjs criteria [--journey <id>] [--missing] [--json]
 //
 // Every command takes --config <file>; without it, coverage.config.json of the
 // current folder. Exit codes: 0 done, and everything is measured; 1 invalid
 // configuration or data, or a source that failed or collected nothing; 2 wrong
 // usage; 3 (report only) something is not measured, and the report says what.
+// `criteria` measures nothing: it compares the criteria of the journeys with
+// the map that names the test of each one.
 import { existsSync, mkdirSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ranAnything } from "./formats.mjs"
 import { DEFAULT_CONFIG, DataError, formatProblem, loadConfig } from "./config.mjs"
+import { checkCriteria, criteriaReport, renderCriteria } from "./criteria.mjs"
 import { notesOf, pairKeys, pairStatus, readJourneyRecord, readJourneys, recordJourney, recordSource } from "./journeys.mjs"
 import { readDisk } from "./measure.mjs"
 import { UsageError, buildReport, loadProject, render } from "./report.mjs"
@@ -26,11 +30,13 @@ const COMMANDS = {
   run: { values: ["only", "journey", "persona", "from"], flags: ["json"], rest: true, main: run },
   report: { values: ["journey", "persona"], flags: ["missing", "json"], main: report },
   record: { values: ["journey", "persona", "source", "run", "ended"], flags: ["json"], main: record },
+  criteria: { values: ["journey"], flags: ["missing", "json"], main: criteria },
 }
 const USAGE = `Usage: coverage.mjs run [--only <source>] [--journey <id> [--persona <id>]] [--from <folder>] [--json] [-- arguments]
        coverage.mjs report [--journey <id>] [--persona <id>] [--missing] [--json]
        coverage.mjs record --journey <id> [--persona <id>] [--run <run id>] [--ended finished|partial] [--json]
        coverage.mjs record --source <name> [--run <run id>] [--json]
+       coverage.mjs criteria [--journey <id>] [--missing] [--json]
 Every command takes --config <file> (default: ${DEFAULT_CONFIG}).`
 
 const refuse = (file, field, message, fix) => new DataError([{ file, field, message, fix }])
@@ -103,6 +109,19 @@ function report(config, options) {
   if (options.json) console.log(JSON.stringify(result, null, 2))
   else {
     console.log(render(result, config))
+    for (const problem of result.errors) console.error(`FAIL ${formatProblem(problem)}`)
+  }
+  return result.exit
+}
+
+function criteria(config, options) {
+  if (config.criteria === null) throw new UsageError(`${config.file} has no criteria: add the field criteria to it`)
+  const checked = checkCriteria(config)
+  if (options.journey !== undefined && !checked.journeys.some(({ id }) => id === options.journey)) throw new UsageError(`no journey ${options.journey}; use one of: ${checked.journeys.map(({ id }) => id).join(", ") || "none is declared"}`)
+  const result = criteriaReport(checked, options)
+  if (options.json) console.log(JSON.stringify(result, null, 2))
+  else {
+    console.log(renderCriteria(result))
     for (const problem of result.errors) console.error(`FAIL ${formatProblem(problem)}`)
   }
   return result.exit
@@ -195,7 +214,9 @@ export async function main([name, ...argv]) {
         options[option] = value
       } else throw new UsageError(`unknown argument of ${name}: ${argv[i]}`)
     }
-    return await command.main(loadConfig(options.config), options, extra)
+    const config = loadConfig(options.config)
+    if (!config.measures && name !== "criteria") throw new UsageError(`${config.file} only has criteria, so there is nothing to ${name}: use the command criteria, or declare platforms or surfaces, and sources`)
+    return await command.main(config, options, extra)
   } catch (err) {
     if (err instanceof DataError) return fail(1, err.problems, err.problems.map((problem) => `FAIL ${formatProblem(problem)}`).join("\n"))
     if (err instanceof UsageError) return fail(2, [{ file: "(arguments)", field: "", message: err.message, fix: "see the usage" }], `${err.message}\n${USAGE}`)

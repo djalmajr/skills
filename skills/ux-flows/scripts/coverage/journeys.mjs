@@ -32,9 +32,12 @@ function splitList(text) {
   return out
 }
 
+/** The header of a Markdown file, with the lines of dashes. */
+export const HEADER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
+
 /** The texts and lists of a header; a nested map is not read. */
 export function readHeader(text) {
-  const header = text.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1]
+  const header = text.match(HEADER)?.[1]
   if (header === undefined) return {}
   const out = {}
   let list = null
@@ -59,12 +62,12 @@ const asList = (value) => (value === undefined ? [] : Array.isArray(value) ? val
 
 // ---- journeys and personas ----
 
-/** `{ journeys: Map(id -> journey), personas: Map(id -> persona) }`; every wrong field is said. */
-export function readJourneys(config, disk) {
+/** `{ journeys: Map(id -> journey), personas: Map(id -> persona) }`; every wrong field is said. With `said`, a list, the problems go there and what could be read is returned. */
+export function readJourneys(config, disk, said = null) {
   const journeys = new Map()
   const personas = new Map()
   if (config.journeys === null) return { journeys, personas }
-  const problems = []
+  const problems = said ?? []
   const paths = [...disk.files.get(PROJECT)].filter((path) => path.endsWith(".md"))
   const under = (dir) => (dir === null ? [] : paths.filter((path) => path.startsWith(`${dir}/`)))
   const { roles } = config.journeys
@@ -92,17 +95,18 @@ export function readJourneys(config, disk) {
       const [glob] = keyGlob(entry, config.rawRoots, config.firstRoot, (message) => bad("files", `${JSON.stringify(entry)} ${message}`))
       return glob ? [glob] : []
     })
-    const surfaces = asList(header.surfaces).flatMap((entry) => {
+    // A configuration with only criteria declares no surface, so nothing is compared.
+    const surfaces = (config.measures ? asList(header.surfaces) : []).flatMap((entry) => {
       const kind = String(entry).slice(0, String(entry).indexOf(":"))
       if (config.surfaces.has(kind)) return [{ kind, id: entry.slice(kind.length + 1).trim() }]
       bad("surfaces", `${JSON.stringify(entry)} must be <surface>:<id>, with a surface of ${config.file}`)
       return []
     })
-    const without = asList(header.no_surfaces)
+    const without = config.measures ? asList(header.no_surfaces) : []
     for (const kind of without) if (!config.surfaces.has(kind)) bad("no_surfaces", `surface ${JSON.stringify(kind)} is not declared`)
     journeys.set(header.id, { id: header.id, name: isText(header.name) ? header.name : header.id, file, key: `${PROJECT}:${file}`, pairs: pairs.length === 0 ? [null] : pairs, globs: files, surfaces, without })
   }
-  if (problems.length > 0) throw new DataError(problems)
+  if (said === null && problems.length > 0) throw new DataError(problems)
   return { journeys, personas }
 }
 
