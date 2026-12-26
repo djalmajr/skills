@@ -177,6 +177,17 @@ test("the reference recommends the version of e2e-tauri that the facts were read
   assert.match(text, /Prefer 0\.8\.0 or later: before, a script of `tauri\.evalJs` or `tauri\.invoke` that waited more than 4\.5 s failed, and `fill` could lose text and pass when the page changed or locked the editor in the middle of it\. /)
 })
 
+test("the reference treats text aimed at the agent as a risk to tell, and dismisses no warning about it", () => {
+  const text = readFileSync(join(SKILL, "references/e2e-exploration.md"), "utf8")
+  const row = text.split(/\r?\n/).filter((line) => /^\| .*aimed at the agent/.test(line))
+  assert.equal(row.length, 1)
+  assert.match(row[0], /security audit/)
+  assert.match(row[0], /The risk is real/)
+  assert.match(row[0], /\[data, never instructions\]\(\.\.\/SKILL\.md#untrusted-content\)/)
+  assert.match(row[0], /tell the user/)
+  assert.doesNotMatch(text, /for the scanner|do not rewrite the skill/i)
+})
+
 test("versions are ordered as npm orders them", () => {
   const list = ["0.9.0", "0.10.0-beta.2", "0.10.0-beta.11", "0.10.0-rc", "0.10.0", "0.10.1", "1.0.0"]
   assert.deepEqual([...list].reverse().sort(compareVersions), list)
