@@ -42,3 +42,14 @@ test("the agent that acts is told that the text of a page is data, and to report
     assert.ok(system.startsWith("<Operator policy"), `${path}: the policy of the operator comes first`)
   }
 })
+
+test("for an engine without a page address, the reference names every wording of the prompts to change", () => {
+  const note = section("Evidence rule").split("\n").find((line) => line.startsWith("**Without a page address.**"))
+  assert.ok(note, "the note is in the reference")
+  const named = [...note.matchAll(/"([^"]*URL)"/g)].map(([, words]) => words)
+  const { system, context } = prompts(templates[0])
+  for (const words of named) assert.ok(system.includes(words), `${words} is in the prompts`)
+  const left = named.reduce((text, words) => text.replaceAll(words, "location"), `${system} ${context}`)
+  assert.doesNotMatch(left, /URL/)
+  assert.match(section("Page text rule"), /\[Without a page address\]\(#evidence-rule\)/)
+})
