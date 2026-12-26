@@ -98,7 +98,7 @@ test("a kind for phones is not offered for a desktop app", () => {
 test("the visual comparison is offered only where the driver has screenshots", () => {
   const app = { ...js, "index.html": "", "tauri.conf.json": {}, "gen/android/a": "", "site/index.html": "", "openapi.json": {} }
   const offered = look(app).destinations.filter(({ kinds }) => names(kinds).includes("visual")).map(({ id }) => id)
-  assert.deepEqual(offered, ["tauri-android", "web"])
+  assert.deepEqual(offered, ["tauri-android", "tauri-linux", "tauri-macos", "tauri-windows", "web"])
   for (const id of Object.keys(facts.destinations)) {
     const has = facts.drivers.some((row) => row.destinations.includes(id) && row.screenshots === "yes")
     const kind = facts.kinds.find((row) => row.id === "visual")
