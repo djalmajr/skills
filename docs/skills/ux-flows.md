@@ -18,7 +18,7 @@ Open the consumer project in the assistant and choose an operation.
 /ux-flows all
 /ux-flows explore <id-or-path>
 /ux-flows plan
-/ux-flows coverage [adopt|run|report|record]
+/ux-flows coverage [adopt|run|report|record|criteria]
 /ux-flows doctor
 ```
 
@@ -51,7 +51,9 @@ The `e2e explore` command uses a model to choose actions. The MCP gives the assi
 
 Use `/ux-flows coverage` to answer with numbers what was never exercised. `adopt` copies the tool into the project and writes `coverage.config.json`, which names the surfaces of the project (screens, commands, operations, messages, files, deployments) and where the measurements come from. `run` runs a source and collects what it used, `report` shows the totals by surface, journey and persona, and `record` keeps in Git what an exploration exercised.
 
-The records also say what to explore again. A journey that was never explored needs a full exploration. After a change, only the journeys whose files changed expire, so a partial one is enough. The number says that something ran, not that its result was checked. [Measured coverage](../../skills/ux-flows/references/coverage.md)
+The records also say what to explore again. A journey that was never explored needs a full exploration. After a change, only the journeys whose files changed expire, so a partial one is enough. The number says that something ran, not that its result was checked.
+
+A journey can also list its criteria, and a map in Markdown says which test checks each one or what is missing. `criteria` refuses a map that names a journey, a file or a test that does not exist, and counts what has no test. It compares names, so a person still confirms that the test checks its criterion, and a project may use only this part. [Measured coverage](../../skills/ux-flows/references/coverage.md)
 
 ## Project configuration
 

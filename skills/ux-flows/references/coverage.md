@@ -6,6 +6,7 @@ A code coverage command says which lines ran. This one says how much of what a p
 - [Commands and exit codes](#commands-and-exit-codes)
 - [Configuration, field by field](#configuration-field-by-field)
 - [Journeys and personas](#journeys-and-personas)
+- [Criteria and their tests](#criteria-and-their-tests)
 - [What a run leaves](#what-a-run-leaves)
 - [Records in Git](#records-in-git)
 - [Recipes](#recipes)
@@ -44,16 +45,17 @@ node tools/coverage/coverage.mjs run --only explore --journey add-note --persona
 node tools/coverage/coverage.mjs record --journey add-note --persona editor
 node tools/coverage/coverage.mjs record --source release               # a suite that runs on one machine only
 node tools/coverage/coverage.mjs report [--journey <id>] [--persona <id>] [--missing] [--json]
+node tools/coverage/coverage.mjs criteria [--journey <id>] [--missing] [--json]   # compares names; measures nothing
 ```
 
 Every command takes `--config <file>` and `--json`. With `--json`, the output of the measured commands goes to the standard error.
 
-| Exit | `run` | `report` | `record` |
-|---|---|---|---|
-| 0 | every source collected all it declares; an absent optional source is a `SKIP` line | everything is measured | written |
-| 1 | a source failed, collected nothing, or left data that cannot be read; a `FAIL` line names it | the configuration, a list, a run or a record cannot be read; the rest is still reported | refused, with the reason |
-| 2 | wrong usage | wrong usage | wrong usage |
-| 3 | | something is not measured at the present content of the files, or a run left a warning; the report says what | |
+| Exit | `run` | `report` | `record` | `criteria` |
+|---|---|---|---|---|
+| 0 | every source collected all it declares; an absent optional source is a `SKIP` line | everything is measured | written | the map is right; it may have gaps, and journeys without criteria |
+| 1 | a source failed, collected nothing, or left data that cannot be read; a `FAIL` line names it | the configuration, a list, a run or a record cannot be read; the rest is still reported | refused, with the reason | the map, a journey or the configuration is wrong; a `FAIL` line for each problem |
+| 2 | wrong usage | wrong usage | wrong usage | wrong usage |
+| 3 | | something is not measured at the present content of the files, or a run left a warning; the report says what | | |
 
 `run` goes on when a source fails. The exit code of its command is in the message and in `run.json`. A low percentage, or a journey never explored, does not change the exit code of `report`: the project decides its own gate over `--json`.
 
@@ -74,6 +76,9 @@ An unknown field is an error, and each wrong field has its own message. Patterns
 | `journeys.path` | folder of the journeys |
 | `journeys.personas` | optional: folder of the personas |
 | `journeys.roles` | optional: the roles a persona may have |
+| `criteria.map` | optional, as all of `criteria`: folder of the [map of the criteria](#criteria-and-their-tests). It needs `journeys` |
+| `criteria.layers` | the layers a row may name: a kebab-case name with a text, or with `{ "title", "alone" }` |
+| `criteria.tests` | optional: a list of `{ "files", "pattern" }`, readers for tests in other files |
 
 **`platforms.<name>`**
 
@@ -142,6 +147,65 @@ surfaces:
 - Each journey and persona pair counts apart: exploring as an administrator does not cover the reader.
 - A persona is a file with `id` in the folder `journeys.personas`. Copy the bundled ones you use into the project. When the configuration has `roles`, each persona has a `role`, the total of a persona has only the items its role may use, and a role without a persona is a gap in the report.
 - `no_surfaces: [screen]` says that a journey uses none of that kind. Without it, an exploration that records none fails. It is refused for a journey that uses one, or already recorded one.
+
+## Criteria and their tests
+
+The measured numbers say what ran. The criteria say what is meant to be checked, and which test does it. A project may use both, or only this one.
+
+A journey lists its criteria in its body, one per line. The number is unique in the file:
+
+```markdown
+## Criteria
+
+- **C1** An empty name is refused with a message.
+- **C2** Two notes are listed in the order they were added.
+```
+
+The map is any Markdown file below the folder `criteria.map`. Under a heading `## <journey id>`, a table has six columns in this order. Their titles are not read, so write them in your language:
+
+```markdown
+## add-note
+
+| Criterion | State | Layer | File | Test | Note |
+| --- | --- | --- | --- | --- | --- |
+| C1 | test | unit | `test/notes.test.mjs` | `add without a text is refused` |  |
+| C2 | gap | unit |  |  | Add two notes and read their order. |
+```
+
+- `test` names a file and one test in it. `gap` says in the note what is missing. A criterion may have several rows: with only `test` it is tested, with both it is partly tested, with only gaps it is without a test. A row that is wrong does not count as a test.
+- The file is a path of the first root, or `<root>:<path>`, and a file that Git sees. File and test are code spans. Use two backticks around a name that has one, and write a pipe as `\|`.
+- A table counts when its `##` heading is a journey, or when one of its rows starts with `C` and a number. Other tables, code fences and comments (`<!-- -->`) are ignored.
+- A gap may name a file and a test too, for example a skipped one. Both must exist.
+- A name that is more than once in a file is refused, because nothing says which test is meant. This includes two modules of one Rust file that have a test of the same name.
+- A line that looks like a criterion, a row or a heading of the map and is not in this form is a problem, and not a silence: bold `C2` without the list mark, or `- C2` beside a criterion.
+
+```json
+"criteria": {
+  "map": "docs/ux/coverage",
+  "layers": {
+    "unit": "logic, with the test runner",
+    "contract": { "title": "reads the source text and runs nothing", "alone": false }
+  },
+  "tests": [{ "files": "**/*.py", "pattern": "^\\s*def (?<name>test_\\w+)" }]
+}
+```
+
+With `"alone": false`, tests of that layer are not enough: the criterion also needs a test of another layer, or a gap. With `criteria`, the fields `platforms`, `surfaces` and `sources` may all be absent. Then only the command `criteria` works, and the `surfaces` in the header of a journey are not compared.
+
+`criteria` prints the counts, for each journey too, and the journeys without criteria. `--missing` prints only the gaps. `--journey` limits what is counted; the problems of the whole map are still said.
+
+The name of a test is what the source has between its quotes, escapes included. These are read without starting a runner:
+
+| Files | Tests |
+|---|---|
+| JavaScript and TypeScript | `test`, `it` and `propTest`, with `.only`, `.skip`, `.todo`, `.each(...)` and other modifiers. `.skip`, `.todo`, `.fixme`, the options `skip` and `todo`, and a skipped `describe` or `suite` mark a skipped test |
+| `*.tear.ts`, `*.tear.tsx`, `*.system.ts` | the `id` of the Tear test |
+| `*.rs` | the function below `#[test]` or `#[tokio::test]`, without its module; `#[ignore]` is skipped |
+| `*_test.go` | `TestX`, `FuzzX` and `ExampleX`; an example without `// Output:` never runs, so it is skipped |
+
+Everything else needs `criteria.tests`: `files` is a pattern or a list, as in the header of a journey, and `pattern` is a regular expression with the group `(?<name>...)`. An optional group `(?<skip>...)` marks a skipped test when it matched. The flags are `g` and `m`. When `files` or `pattern` takes more than 2 seconds on a file, that is a problem. Your reader wins over the ones above, and it also sees comments. Use it for subtests (`t.test`, `t.Run`), for names a program puts together, and for a page in JSX whose text has `/*` or a single backtick: the reader takes them as code, and the problem says on which line it stopped.
+
+What it does not prove: it compares names. It does not know whether a test checks its criterion, nor whether it passes, nor whether the test decides to skip while it runs. A person confirms the first in the review of the map; the test runner says the others.
 
 ## What a run leaves
 

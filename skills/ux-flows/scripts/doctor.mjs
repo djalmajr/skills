@@ -313,8 +313,10 @@ async function inspectCoverage(root, { config, requirement }) {
   inspectNode("the coverage scripts", ">=22", requirement === "required" ? "ERROR" : "WARN")
   const { DataError, loadConfig } = await import("./coverage/config.mjs")
   try {
-    const { sources } = loadConfig(path)
-    report("OK", "coverage: " + config + " is valid (" + sources.size + " sources)")
+    const { sources, criteria, measures } = loadConfig(path)
+    const map = criteria && "criteria with the map in " + printable(criteria.map) + " and " + criteria.layers.size + " layer(s); the command criteria of coverage.mjs compares them"
+    if (measures) report("OK", "coverage: " + config + " is valid (" + sources.size + " sources" + (map ? ", and " + map : "") + ")")
+    else report("OK", "coverage: " + config + " is valid; it measures nothing and has only " + map)
   } catch (error) {
     if (!(error instanceof DataError)) throw error
     for (const { field, message, fix } of error.problems) report("ERROR", "coverage: " + config + ": " + field + ": " + message + "; " + fix)

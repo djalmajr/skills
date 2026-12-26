@@ -41,5 +41,9 @@
       "built": false
     }
   },
-  "journeys": { "path": "journeys" }
+  "journeys": { "path": "journeys" },
+  "criteria": {
+    "map": "criteria",
+    "layers": { "command": "starts the program and reads what it prints" }
+  }
 }

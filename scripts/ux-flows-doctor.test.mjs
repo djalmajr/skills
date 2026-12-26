@@ -350,3 +350,18 @@ test("rejects another tool for races", () => {
   assert.equal(result.status, 1)
   assert.match(output(result), /unsupported tool in ux\.races/)
 })
+
+test("a coverage configuration says what it has: sources, criteria, or both", () => {
+  const criteria = { map: "docs/map", layers: { unit: "logic", contract: "text" } }
+  const sources = { surfaces: { command: { list: { items: ["one"] } } }, sources: { tests: { command: ["x"], surfaces: ["command"] } } }
+  const about = (config) => {
+    const root = fixture({ "docs/ux/flows/login.md": loginFlow, "coverage.config.json": JSON.stringify({ version: 1, ...config }) })
+    assert.equal(spawnSync("git", ["init", "-q", root]).status, 0)
+    return run(root).stdout.split("\n").filter((line) => line.includes("coverage: "))
+  }
+  const journeys = { path: "docs/ux/flows" }
+  assert.deepEqual(about({ journeys, criteria }), ["OK      coverage: coverage.config.json is valid; it measures nothing and has only criteria with the map in docs/map and 2 layer(s); the command criteria of coverage.mjs compares them"])
+  assert.deepEqual(about({ journeys, criteria, ...sources }), ["OK      coverage: coverage.config.json is valid (1 sources, and criteria with the map in docs/map and 2 layer(s); the command criteria of coverage.mjs compares them)"])
+  assert.deepEqual(about({ ...sources }), ["OK      coverage: coverage.config.json is valid (1 sources)"])
+  assert.match(about({ criteria }).join(), /^ERROR   coverage: coverage\.config\.json: criteria: needs journeys/)
+})
