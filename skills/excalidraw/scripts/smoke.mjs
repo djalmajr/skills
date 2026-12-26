@@ -116,6 +116,7 @@ if (!cli) {
   }
 }
 
-rmSync(tmp, { recursive: true, force: true })
+// The children of a Chrome that just closed can still write here for a moment (ENOTEMPTY).
+rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 console.log(`\n${passed} passed, ${failed.length} failed`)
 if (failed.length) process.exit(1)
