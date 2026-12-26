@@ -117,7 +117,8 @@ function report(config, options) {
 function criteria(config, options) {
   if (config.criteria === null) throw new UsageError(`${config.file} has no criteria: add the field criteria to it`)
   const checked = checkCriteria(config)
-  if (options.journey !== undefined && !checked.journeys.some(({ id }) => id === options.journey)) throw new UsageError(`no journey ${options.journey}; use one of: ${checked.journeys.map(({ id }) => id).join(", ") || "none is declared"}`)
+  // The journey may be unknown because its file is wrong, so what was found goes with it.
+  if (options.journey !== undefined && !checked.journeys.some(({ id }) => id === options.journey)) throw Object.assign(new UsageError(`no journey ${options.journey}; use one of: ${checked.journeys.map(({ id }) => id).join(", ") || "none is declared"}`), { problems: checked.errors })
   const result = criteriaReport(checked, options)
   if (options.json) console.log(JSON.stringify(result, null, 2))
   else {
@@ -219,7 +220,10 @@ export async function main([name, ...argv]) {
     return await command.main(config, options, extra)
   } catch (err) {
     if (err instanceof DataError) return fail(1, err.problems, err.problems.map((problem) => `FAIL ${formatProblem(problem)}`).join("\n"))
-    if (err instanceof UsageError) return fail(2, [{ file: "(arguments)", field: "", message: err.message, fix: "see the usage" }], `${err.message}\n${USAGE}`)
+    if (err instanceof UsageError) {
+      const { problems = [] } = err
+      return fail(2, [{ file: "(arguments)", field: "", message: err.message, fix: "see the usage" }, ...problems], `${problems.map((problem) => `FAIL ${formatProblem(problem)}\n`).join("")}${err.message}\n${USAGE}`)
+    }
     return fail(1, [{ file: "(coverage)", field: "", message: err.message, fix: "" }], `FAIL ${err.message}`)
   }
 }

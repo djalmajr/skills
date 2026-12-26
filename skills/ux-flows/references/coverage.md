@@ -174,7 +174,10 @@ The map is any Markdown file below the folder `criteria.map`. Under a heading `#
 
 - `test` names a file and one test in it. `gap` says in the note what is missing. A criterion may have several rows: with only `test` it is tested, with both it is partly tested, with only gaps it is without a test. A row that is wrong does not count as a test.
 - The file is a path of the first root, or `<root>:<path>`, and a file that Git sees. File and test are code spans. Use two backticks around a name that has one, and write a pipe as `\|`.
-- A table counts when its `##` heading is a journey, or when one of its rows starts with `C` and a number. Other tables and code fences are ignored.
+- A table counts when its `##` heading is a journey, or when one of its rows starts with `C` and a number. Other tables, code fences and comments (`<!-- -->`) are ignored.
+- A gap may name a file and a test too, for example a skipped one. Both must exist.
+- A name that is more than once in a file is refused, because nothing says which test is meant. This includes two modules of one Rust file that have a test of the same name.
+- A line that looks like a criterion, a row or a heading of the map and is not in this form is a problem, and not a silence: bold `C2` without the list mark, or `- C2` beside a criterion.
 
 ```json
 "criteria": {
@@ -200,7 +203,7 @@ The name of a test is what the source has between its quotes, escapes included. 
 | `*.rs` | the function below `#[test]` or `#[tokio::test]`, without its module; `#[ignore]` is skipped |
 | `*_test.go` | `TestX`, `FuzzX` and `ExampleX`; an example without `// Output:` never runs, so it is skipped |
 
-Everything else needs `criteria.tests`: `files` is a pattern or a list, as in the header of a journey, and `pattern` is a regular expression with the group `(?<name>...)`. An optional group `(?<skip>...)` marks a skipped test when it matched. The flags are `g` and `m`, and a pattern that takes more than 2 seconds on a file is a problem. Your reader wins over the ones above, and it also sees comments. Use it for subtests (`t.test`, `t.Run`) and for names a program puts together.
+Everything else needs `criteria.tests`: `files` is a pattern or a list, as in the header of a journey, and `pattern` is a regular expression with the group `(?<name>...)`. An optional group `(?<skip>...)` marks a skipped test when it matched. The flags are `g` and `m`. When `files` or `pattern` takes more than 2 seconds on a file, that is a problem. Your reader wins over the ones above, and it also sees comments. Use it for subtests (`t.test`, `t.Run`), for names a program puts together, and for a page in JSX whose text has `/*` or a single backtick: the reader takes them as code, and the problem says on which line it stopped.
 
 What it does not prove: it compares names. It does not know whether a test checks its criterion, nor whether it passes, nor whether the test decides to skip while it runs. A person confirms the first in the review of the map; the test runner says the others.
 

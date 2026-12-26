@@ -209,7 +209,7 @@ test("very long lines are read in a short time", () => {
   const long = 400_000
   const root = project({
     ...base,
-    "journeys/use.md": journey("use", `- **C1** ${"word ".repeat(long / 5)}\n${" ".repeat(long)}x\n${"#".repeat(long)}\n${"`".repeat(long)}`),
+    "journeys/use.md": journey("use", `- **C1** ${"word ".repeat(long / 5)}\n${" ".repeat(long)}x\n${"#".repeat(long)}\n${"- ".repeat(long / 2)}\n${"> ".repeat(long / 2)}\n${"<!-- -->`".repeat(long / 9)}\n${"`".repeat(long)}`),
     "map/notes.md": `${"|".repeat(long)}\n${"-".repeat(long)}x\n## ${"# ".repeat(long / 2)}\n${"`".repeat(long)}a`,
     "test/a.test.mjs": `${"\\'".repeat(long / 2)}\n${"test<".repeat(long / 5)}\n${"(".repeat(long / 2)}${"]".repeat(long / 2)}\n${"/[".repeat(long / 2)}\n${"`${".repeat(long / 3)}\n`,
     "test/b.test.mjs": `const data = "${"x".repeat(long)}"\ntest("one", () => {})\n`,
@@ -220,6 +220,111 @@ test("very long lines are read in a short time", () => {
   assert.ok(Date.now() - began < 20_000, `it took ${Date.now() - began} ms`)
   assert.match(result.said.join("\n"), /there is no test "one" in test\/a\.test\.mjs/)
   assert.equal(states(result)["use C1"], "partly")
+})
+
+test("what is inside a comment is not read, in the map and in a journey", () => {
+  const two = "| C2 | test | unit | `test/a.test.mjs` | `two` |  |"
+  const root = project({ ...base, "journeys/use.md": journey("use", "- **C1** The <!-- old --> first.\n<!-- - **C7** On one line. -->\n<!--\n- **C8** Below it.\n\n- **C9** After a blank line.\n-->\n- **C2** The `<!--` second.\n- **C3** The \\<!-- third.") })
+  const saidOf = (map) => {
+    write(root, "map/use.md", map)
+    return run(root)
+  }
+  const gap = "| C3 | gap | unit |  |  | A note with `<!--` in it. |"
+  const all = saidOf(rows(GOOD, two, gap))
+  assert.deepEqual([all.said, all.journeys[0].criteria.map((c) => [c.id, c.text])], [[], [["C1", "The  first."], ["C2", "The `<!--` second."], ["C3", "The \\<!-- third."]]])
+  // A row that is hidden is no row: directly below the mark, after a blank line, and on one line.
+  for (const hidden of [`<!--\n${two}\n-->`, `<!--\n\n${two}\n\n-->`, `<!-- ${two} -->`, `<!-- a\n\n## ghost\n\n${HEAD}${two}\n--> <!-- b -->`]) {
+    assert.deepEqual(saidOf(`${rows(GOOD, gap)}\n${hidden}\n`).said, ["journeys/use.md:14: use C2: has no line in map"], hidden)
+  }
+  assert.match(saidOf(rows(GOOD, two, "| C3 | gap | unit |  |  | <!-- later --> |")).said.join(), /use C3: a gap needs a note/)
+})
+
+test("a comment that never closes, or that hides less than it seems to, is said", () => {
+  const root = project(base)
+  const saidOf = (body) => {
+    write(root, "journeys/use.md", journey("use", body))
+    return run(root).said.join("\n")
+  }
+  assert.match(saidOf("- **C1** The first.\n\n<!-- old\n\n- **C2** The second."), /^journeys\/use\.md:9: use: a comment opens here and never closes, and there are criteria there$/)
+  assert.equal(saidOf("- **C1** The first.\n\n<!-- old\n\nJust a text with C2."), "")
+  // After other text it is part of a paragraph, which ends where a list starts.
+  assert.match(saidOf("- **C1** The first.\n\nOld: <!--\n- **C2** The second.\n-->"), /^journeys\/use\.md:9: use: a comment opens here after other text, so Markdown still shows/)
+  assert.equal(saidOf("- **C1** The first.\n\nOld: <!--\n**C2** The second.\n-->"), "")
+  write(root, "journeys/use.md", base["journeys/use.md"])
+  write(root, "map/use.md", `${rows(GOOD)}\n<!--\n${GOOD}\n`)
+  assert.match(run(root).said.join(), /^map\/use\.md:7: map: a comment opens here and never closes, and there are rows there$/)
+})
+
+test("a line that looks like a criterion and is not read as one is said", () => {
+  const root = project(base)
+  const saidOf = (body) => {
+    write(root, "journeys/use.md", journey("use", body))
+    return run(root).said
+  }
+  const line = "- **C1** The first."
+  for (const almost of ["> - **C2** Two.", "**C2** Two.", "- **c2** Two.", "1. **C2** Two.", "- [ ] **C2** Two.", "- __C2__ Two.", "• **C2** Two.", "- **C2**", "### **C2** Two.", "### C2: two", "| **C2** | Two. |"]) {
+    assert.deepEqual(saidOf(`${line}\n\ntext\n\n${almost}`), [`journeys/use.md:11: use: ${JSON.stringify(almost)} cannot be read as a criterion`], almost)
+  }
+  // Without the bold marks, only beside a criterion: next to it, above it, or with other items between.
+  for (const body of [`${line}\n- C2 Two.`, `- C2 Two.\n${line}`, `${line}\n- another item\n\n- C2 Two.`, `${line}\n  - nested\n- \`C2\` Two.`, `${line}\n<!-- note -->\n - C2 Two.`]) assert.match(saidOf(body).join(), /^journeys\/use\.md:\d+: use: "- .?C2.? Two\." cannot be read as a criterion$/, body)
+  // Common sentences, and what is about a criterion that is there.
+  for (const prose of ["As C2 says, wait.", "C2 is a cell.", "- C2 is a cell.", "- the cell C2", "**C4ISR** is a system.", "- **Cell C2** is empty.", "## C4 model", "### C1: details", "| C2 | a cell |\n| --- | --- |\n| C3 | another |"]) assert.deepEqual(saidOf(`${line}\n  - C3 is nested, and speaks of the first.\n\ntext\n\n${prose}`), [], prose)
+})
+
+test("a row or a heading that Markdown shows in another way is said, or read", () => {
+  const root = project({ ...base, "journeys/more.md": journey("more") })
+  const saidOf = (map) => {
+    write(root, "map/use.md", map)
+    return run(root).said
+  }
+  const quote = (text) => text.replace(/^/gm, "> ")
+  assert.deepEqual(saidOf(quote(rows(GOOD))), [])
+  assert.deepEqual(saidOf(`## more\n\n${quote(rows(GOOD))}`), []) // the heading in the quote counts
+  assert.deepEqual(saidOf(`${rows(GOOD)}\n### more\n\n${HEAD}| C1 | gap | unit |  |  | Later. |\n`), ["map/use.md:7: more: the heading of a journey in the map has two #"])
+  const spaces = (text) => text.replace(/^(?=.)/gm, "    ")
+  assert.deepEqual(saidOf(`${rows(GOOD)}\n${spaces(HEAD + GOOD)}\n`), ["map/use.md:9: map: this row starts with four spaces or more, and Markdown shows it as code"])
+  assert.deepEqual(saidOf(`## use\n\n- a list\n\n${spaces(HEAD + GOOD)}\n`), []) // part of the item
+  write(root, "journeys/use.md", journey("use", "- **C1** The first.\n\ntext\n\n    - **C2** An example.\n"))
+  assert.match(saidOf(rows(GOOD)).join(), /^journeys\/use\.md:11: use: "- \*\*C2\*\* An example\." starts with four spaces or more/)
+})
+
+test("a gap may name a file and a test: both must exist, and the test may be skipped", () => {
+  const root = project(base)
+  const saidOf = (file, name) => {
+    write(root, "map/use.md", rows(GOOD, `| C1 | gap | unit | ${file} | ${name} | Later. |`))
+    return run(root).said.join()
+  }
+  assert.equal(saidOf("`test/a.test.mjs`", "`off`"), "")
+  assert.match(saidOf("`test/a.test.mjs`", "`three`"), /there is no test "three"/)
+  assert.match(saidOf("`test/gone.mjs`", ""), /is not in the project/)
+})
+
+test("--missing on a wrong map is exit 1, with its problems", () => {
+  const root = project({ ...base, "map/use.md": rows(GOOD, "| C1 | gap | moon |  |  | Later. |") })
+  const result = run(root, "--missing")
+  assert.deepEqual([result.status, result.said.length], [1, 1])
+  const text = coverage(root, ["criteria", "--missing"])
+  assert.equal(text.status, 1)
+  assert.match(text.stderr, /^FAIL map\/use\.md:6/)
+})
+
+test("an unknown journey is exit 2, with what was found wrong", () => {
+  const root = project({ ...base, "journeys/broken.md": "---\nid: Broken\ngoal: g\nstart: s\nresult: r\n---\n" })
+  const text = coverage(root, ["criteria", "--journey", "Broken"])
+  assert.equal(text.status, 2)
+  assert.match(text.stderr, /^FAIL journeys\/broken\.md: id: must be kebab-case .*\nno journey Broken; use one of: use\nUsage: /)
+  const json = run(root, "--journey", "Broken")
+  assert.deepEqual([json.status, json.errors.map((e) => e.file)], [2, ["(arguments)", "journeys/broken.md"]])
+})
+
+test("a path that starts with ./ is refused, and the message says it", () => {
+  const root = project({ ...base, "map/use.md": rows("| C1 | test | unit | `./test/a.test.mjs` | `one` |  |") })
+  assert.deepEqual(run(root).said, [`map/use.md:${FIRST}: use C1: the file "./test/a.test.mjs" starts with ./`])
+})
+
+test("a criterion inside the header is not read", () => {
+  const root = project({ ...base, "journeys/use.md": base["journeys/use.md"].replace("goal:", "- **C5** In the header.\ngoal:") })
+  assert.deepEqual([run(root).said, states(run(root))], [[], { "use C1": "tested" }])
 })
 
 // ---- readers ----
@@ -361,6 +466,35 @@ test("a pattern that matches an empty text ends, and one that takes too long is 
   const slow = answers("test/a.py", `${"a".repeat(60)}!\n`, ["abc"], { tests: [{ files: "**/*.py", pattern: "^(?<name>(a+)+)$" }] })
   assert.match(slow.abc, /the pattern of criteria\.tests\[0\] took more than 2 seconds on this file/)
   assert.ok(Date.now() - began < 20_000)
+})
+
+test("a source where something never closes: the problem of a test that is not found says the line", () => {
+  const cases = [
+    ["test/a.test.tsx", 'test("above", () => {})\nconst a = <p>src/*.ts</p>\ntest("below", () => {})\n', "comment"],
+    ["test/a.test.tsx", 'test("above", () => {})\nconst a = <p>use `cmd</p>\ntest("below", () => {})\n', "template"],
+    ["test/a.test.ts", 'test("above", () => {})\nconst a = `x ${ {\ntest("below", () => {})\n', "template"],
+    ["src/lib.rs", '#[test] fn above() {}\nconst A: &str = "x;\n#[test] fn below() {}\n', "text"],
+    ["src/lib.rs", '#[test] fn above() {}\nconst A: &str = r#"x";\n#[test] fn below() {}\n', "text"],
+    ["a_test.go", "func TestAbove(t *testing.T) {}\nconst a = `x\nfunc TestBelow(t *testing.T) {}\n", "text"],
+  ]
+  for (const [file, source, what] of cases) {
+    const [above, below] = file.endsWith(".go") ? ["TestAbove", "TestBelow"] : ["above", "below"]
+    const root = project({ ...base, [file]: source, "map/use.md": rows(GOOD, ...[above, below].map((name) => `| C1 | test | unit | \`${file}\` | \`${name}\` |  |`)) })
+    assert.deepEqual(run(root).said, [`map/use.md:7: use C1: there is no test "${below}" in ${file}: a ${what} opens on line 2 and never closes, so nothing below it was read`], source)
+  }
+})
+
+test("a slash inside [] does not end a regular expression, and test.skip of Tear is skipped", () => {
+  assert.deepEqual(answers("test/a.test.mjs", 'const a = /[/`]/\ntest("after", () => {})\n', ["after"]), { after: "runs" })
+  assert.deepEqual(answers("a.tear.ts", 'export default test.skip({ id: "off" })\n', ["off"]), { off: "skipped" })
+})
+
+test("the files of a reader have a time limit too", () => {
+  const name = `${"a".repeat(120)}.x`
+  const began = Date.now()
+  const slow = answers(`test/${name}`, "check one\n", ["one"], { tests: [{ files: `test/${"*a".repeat(13)}*.y`, pattern: "(?<name>one)" }] })
+  assert.ok(Date.now() - began < 20_000)
+  assert.match(slow.one, /the files of criteria\.tests\[0\] took more than 2 seconds on this file/)
 })
 
 test("wrong usage is exit 2: no criteria in the configuration, an unknown journey, an unknown option", () => {
