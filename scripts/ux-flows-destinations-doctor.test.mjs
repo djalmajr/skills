@@ -51,7 +51,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const app = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: ["nsis"] } } }
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
-  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; tried by its author by hand, on x64 only, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.8\.0 says: closing Windows Terminal, killing it or Ctrl-C in it, in the middle of a run/)
+  assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; closing Windows Terminal, killing it or Ctrl-C in it, in the middle of a run, ended the app and what it started every time, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.8\.0 says \(tried by hand by its author with 0\.7\.1, on x64 only\)/)
   assert.match(said, /blob\/v0\.8\.0\/README\.md, .*releases\/tag\/v0\.8\.0, e2e-tauri 0\.8\.0, read on 2026-12-26/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
@@ -71,7 +71,7 @@ test("on every system, e2e-tauri says what the app needs, and what goes wrong be
     assert.match(said, /another than `main` from 0\.5\.1, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.5\.1 says/, id)
     assert.match(said, /before 0\.6\.0, an app that is slow to open its window can fail with "bridge timeout", and some names, roles and keys differ from those of a browser; the rare differences left are in https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.6\.0,/, id)
     assert.match(said, /has tauri-plugin-wdio-webdriver, from 0\.7\.0 and with Tauri 2\.13, or tauri-plugin-mcp-bridge, without native menus/, id)
-    assert.match(said, /before 0\.8\.0, a script of `tauri\.evalJs` or `tauri\.invoke` that waits more than 4\.5 s fails;/, id)
+    assert.match(said, /before 0\.8\.0, a script of `tauri\.evalJs` or `tauri\.invoke` that waits more than 4\.5 s fails, and `fill` can lose text and pass when the page changes or locks the editor in the middle of it;/, id)
     assert.match(said, /before 0\.7\.1, `fill` or `clear` in an editor, such as CodeMirror, can empty the whole document, and the test passes;/, id)
     assert.match(said, /before 0\.7\.0, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.7\.0 says, there are no screenshots, now and then a reset fails or ends on another page, and a tap comes before the scroll it needs;/, id)
   }
