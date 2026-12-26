@@ -98,7 +98,7 @@ test("a kind for phones is not offered for a desktop app", () => {
 test("the visual comparison is offered only where the driver has screenshots", () => {
   const app = { ...js, "index.html": "", "tauri.conf.json": {}, "gen/android/a": "", "site/index.html": "", "openapi.json": {} }
   const offered = look(app).destinations.filter(({ kinds }) => names(kinds).includes("visual")).map(({ id }) => id)
-  assert.deepEqual(offered, ["tauri-android", "web"])
+  assert.deepEqual(offered, ["tauri-android", "tauri-linux", "tauri-macos", "tauri-windows", "web"])
   for (const id of Object.keys(facts.destinations)) {
     const has = facts.drivers.some((row) => row.destinations.includes(id) && row.screenshots === "yes")
     const kind = facts.kinds.find((row) => row.id === "visual")
@@ -169,6 +169,11 @@ test("the tables of the reference are the facts", () => {
   const printed = spawnSync(process.execPath, [script, "--kinds"], { encoding: "utf8" })
   assert.equal(printed.stdout, kindTables())
   for (const kind of facts.kinds) assert.ok(written.includes(`| ${kind.name} | `), kind.id)
+})
+
+test("the reference recommends the version of e2e-tauri that the facts were read for", () => {
+  const text = readFileSync(join(SKILL, "references/e2e-exploration.md"), "utf8")
+  assert.equal(text.match(/`e2e-tauri`.* Prefer (\S+) or later/)?.[1], facts.packages["e2e-tauri"].version)
 })
 
 test("versions are ordered as npm orders them", () => {

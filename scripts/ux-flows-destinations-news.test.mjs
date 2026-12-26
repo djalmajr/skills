@@ -67,10 +67,10 @@ test("e2e-tauri is found on npm, and one installed from the address of a release
   const same = news(sameAsFacts(), project)
   assert.ok(same.asked.some((one) => one.url === "https://registry.npmjs.org/-/package/e2e-tauri/dist-tags"))
   assert.ok(same.asked.every((one) => !one.url.includes("github.com")))
-  assert.ok(same.lines("INFO").includes("INFO    e2e-tauri: 0.6.0 is published and known; the project has 0.4.1"), same.text)
+  assert.ok(same.lines("INFO").includes("INFO    e2e-tauri: 0.7.0 is published and known; the project has 0.4.1"), same.text)
   const answers = sameAsFacts()
-  answers[tags("e2e-tauri")].json.latest = "0.7.0"
-  assert.match(news(answers, project).lines("NEWS")[0], /^NEWS    e2e-tauri: 0\.7\.0 is published; the facts are of 0\.6\.0; the project has 0\.4\.1; read again https:\/\/github\.com\/djalmajr\/e2e-tauri\/blob\/v0\.6\.0\/README\.md/)
+  answers[tags("e2e-tauri")].json.latest = "0.8.0"
+  assert.match(news(answers, project).lines("NEWS")[0], /^NEWS    e2e-tauri: 0\.8\.0 is published; the facts are of 0\.7\.0; the project has 0\.4\.1; read again https:\/\/github\.com\/djalmajr\/e2e-tauri\/blob\/v0\.7\.0\/README\.md/)
 })
 
 test("a published version older than the facts is said, and is not nothing new", () => {
