@@ -174,7 +174,7 @@ test("the tables of the reference are the facts", () => {
 test("the reference recommends the version of e2e-tauri that the facts were read for, and says what goes wrong before it", () => {
   const text = readFileSync(join(SKILL, "references/e2e-exploration.md"), "utf8")
   assert.equal(text.match(/`e2e-tauri`.* Prefer (\S+) or later/)?.[1], facts.packages["e2e-tauri"].version)
-  assert.match(text, /Prefer 0\.8\.0 or later: before, a script of `tauri\.evalJs` or `tauri\.invoke` that waited more than 4\.5 s failed, and `fill` could lose text and pass when the page changed or locked the editor in the middle of it\. /)
+  assert.match(text, /Prefer 0\.8\.1 or later: before, with `tauri-plugin-wdio-webdriver`, a connection that failed for a moment could fail a test that was right\. Before 0\.8\.0, a script of `tauri\.evalJs` or `tauri\.invoke` that waited more than 4\.5 s failed, and `fill` could lose text and pass when the page changed or locked the editor in the middle of it\. /)
 })
 
 test("the reference treats text aimed at the agent as a risk to tell, and does not tell to leave the skill as it is", () => {
