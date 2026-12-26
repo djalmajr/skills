@@ -22,7 +22,9 @@ const quoted = (text) => JSON.stringify(shown(text))
 // ---- Markdown ----
 
 const unquoted = (line) => line.replace(/^(?: {0,3}> ?)+/, "")
-const isItem = (line) => /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/.test(line)
+const ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?=\s|$)/
+const isItem = (line) => ITEM.test(line)
+const isHeading = (line) => /^ {0,3}#{1,6}(?:[ \t]|$)/.test(line)
 
 /** The width of the spaces a line starts with. */
 function indentOf(line) {
@@ -63,7 +65,8 @@ function withoutComments(line, from) {
  * The lines of a Markdown file. `left` is what is not read: the header, code
  * fences and comments. `code` is a line that Markdown shows as code because of
  * its spaces. `list` tells one list from another. `hidden` has each fence or
- * comment that hides more, or less, than it seems to: `{ line, why, fix, below }`.
+ * comment that hides more, or less, than it seems to: `{ line, why, fix, below }`,
+ * with `visible` when Markdown shows what is below.
  */
 function linesOf(text) {
   const header = text.match(HEADER)?.[0]
@@ -71,9 +74,23 @@ function linesOf(text) {
   const hidden = []
   let block = null // the fence or the comment that is open
   let list = 0
+  let lists = 0
+  let levels = [] // the open lists, the outer one first: `{ indent, mark, list }`
   let inList = false
   let apart = true // this line does not go on with the text above
   let code = false
+  /** The list of an item. Another mark at the same level starts another list. */
+  const listOf = (line) => {
+    const [indent, mark] = [indentOf(line), line.match(ITEM)[0].at(-1)]
+    while (levels.length > 0 && levels.at(-1).indent - indent >= 2) levels.pop()
+    const last = levels.at(-1)
+    if (last !== undefined && indent - last.indent < 2) {
+      if (last.mark === mark) return last.list
+      levels.pop()
+    }
+    levels.push({ indent, mark, list: (lists += 1) })
+    return lists
+  }
   const lines = text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/).map((line, i) => {
     const out = { line: i + 1, text: line, left: true, code: false, list }
     if (i < start) return out
@@ -86,12 +103,16 @@ function linesOf(text) {
       return out
     }
     if (block !== null) {
-      // After other text, a comment ends for Markdown where a list, a table or a blank line starts.
-      if (block.after && block.shown < 0 && (inner.trim() === "" || isItem(inner) || isDelimiter(inner))) block.shown = block.below.length
+      // After other text, a comment ends for Markdown where a list, a table, a heading, a code fence or a blank line starts.
+      const fence = inner.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/)?.[1]
+      if (block.after && block.shown < 0 && (inner.trim() === "" || isItem(inner) || isDelimiter(inner) || isHeading(inner) || fence)) block.shown = block.below.length
       const end = line.indexOf("-->")
-      block.below.push(end < 0 ? line : line.slice(0, end))
+      const inFence = block.fence !== null
+      if (block.shown >= 0 && !inFence && fence) block.fence = fence
+      else if (inFence && fence?.[0] === block.fence[0] && fence.length >= block.fence.length && inner.trim() === fence) block.fence = null
+      if (!inFence) block.below.push(end < 0 ? line : line.slice(0, end))
       if (end < 0) return out
-      if (block.shown >= 0) hidden.push({ line: block.line, why: "a comment opens here after other text, so Markdown still shows what is below it", fix: "write <!-- on a line of its own", below: block.below.slice(block.shown) })
+      if (block.shown >= 0) hidden.push({ line: block.line, why: "a comment opens here after other text, so Markdown still shows what is below it", fix: "write <!-- on a line of its own", below: block.below.slice(block.shown), visible: true })
       block = null
       from = end + 3
     } else {
@@ -99,9 +120,10 @@ function linesOf(text) {
         apart = true
         return { ...out, left: false }
       }
-      if (indentOf(inner) < 4 && !inner.trimStart().startsWith("<!--")) {
-        if (isItem(inner) && !inList) list += 1
-        inList = isItem(inner) || (inList && !/^#/.test(inner) && !(apart && /^\S/.test(inner)))
+      if (!inner.trimStart().startsWith("<!--")) {
+        if (indentOf(inner) < 4) inList = isItem(inner) || (inList && !/^#/.test(inner) && !(apart && /^\S/.test(inner)))
+        if (!inList) levels = []
+        else if (isItem(inner)) list = listOf(inner)
       }
       code = indentOf(inner) >= 4 && !inList && (apart || code)
       apart = /^ {0,3}#/.test(inner)
@@ -114,7 +136,7 @@ function linesOf(text) {
       }
     }
     const seen = withoutComments(line, from)
-    if (seen.open) block = { mark: null, line: i + 1, below: [], after: unquoted(seen.text).trim() !== "", shown: -1 }
+    if (seen.open) block = { mark: null, line: i + 1, below: [], after: unquoted(seen.text).trim() !== "", shown: -1, fence: null }
     const left = seen.text.trim() === ""
     apart ||= left
     return { ...out, text: seen.text, left, list }
@@ -610,7 +632,10 @@ function rowsOf(config, disk, criteria, bad) {
   for (const file of mapFiles(config)) {
     const { lines, hidden } = linesOf(readFileSync(join(config.dir, file), "utf8"))
     const isRow = (text) => text.includes("|") && namesCriterion(text)
-    for (const { line, why, fix, below } of hidden) if (below.some(isRow)) bad(file, line, map, `${why}, and there are rows there`, fix)
+    for (const { line, why, fix, below, visible } of hidden) {
+      if (below.some(isRow)) bad(file, line, map, `${why}, and there are rows there`, fix)
+      else if (visible && below.some((text) => isHeading(unquoted(text)))) bad(file, line, map, `${why}, and there is a heading there`, fix)
+    }
     for (const { line, text, code } of lines) if (code && isRow(text)) bad(file, line, map, "this row starts with four spaces or more, and Markdown shows it as code", "take the spaces out, or put an example in a code fence")
     for (const { heading, near, rows: found } of tablesOf(lines)) {
       const known = heading !== null && criteria.has(heading.title)

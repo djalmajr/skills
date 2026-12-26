@@ -255,6 +255,58 @@ test("a comment that never closes, or that hides less than it seems to, is said"
   assert.match(run(root).said.join(), /^map\/use\.md:7: map: a comment opens here and never closes, and there are rows there$/)
 })
 
+test("a heading and a code fence also end a comment that opens after other text", () => {
+  const root = project({ ...base, "journeys/more.md": journey("more") })
+  const inJourney = (body) => {
+    write(root, "journeys/use.md", journey("use", `- **C1** The first.\n\nOld: <!--\n${body}\n-->`))
+    return run(root).said
+  }
+  const visible = "a comment opens here after other text, so Markdown still shows what is below it"
+  assert.deepEqual(inJourney("## A title\n**C2** Two."), [`journeys/use.md:9: use: ${visible}, and there are criteria there`])
+  // In the fence it is code. Below the fence it is not.
+  for (const code of ["```\n- **C2** Two.\n```", "\n~~~ md\n- **C2** Two.\n```\n- **C3** Three.\n~~~", "## A title"]) assert.deepEqual(inJourney(code), [], code)
+  assert.deepEqual(inJourney("```\ncode\n```\n**C2** Two."), [`journeys/use.md:9: use: ${visible}, and there are criteria there`])
+  write(root, "journeys/use.md", base["journeys/use.md"])
+  const inMap = (hidden) => {
+    write(root, "map/use.md", `${rows(GOOD)}\n${hidden}\n`)
+    return run(root).said
+  }
+  assert.deepEqual(inMap("Old: <!--\n## more\n-->"), [`map/use.md:7: map: ${visible}, and there is a heading there`])
+  for (const nothing of ["<!--\n## more\n-->", "Old: <!--\n#hash\n-->", "Old: <!--\n```\n## more\n```\n-->", "<!--\n## more"]) assert.deepEqual(inMap(nothing), [], nothing)
+})
+
+test("another mark at the same level starts another list", () => {
+  const root = project(base)
+  const saidOf = (body) => {
+    write(root, "journeys/use.md", journey("use", body))
+    return run(root).said
+  }
+  const [dash, star, plus, dot, paren] = ["-", "*", "+", "1.", "1)"]
+  for (const [one, two] of [[dash, star], [dash, plus], [dash, dot], [star, dash], [plus, paren]]) assert.deepEqual(saidOf(`${one} **C1** The first.\n${two} C2 is opened first.`), [], `${one} ${two}`)
+  assert.deepEqual(saidOf("- **C1** The first.\n\n1. C2 is opened first.\n2. C3 is next."), [])
+  // The marks of the lists inside an item do not end the list of the item.
+  for (const inside of ["  * one\n  + two", "  1. one\n     - deeper\n  1) two", "    * one"]) assert.match(saidOf(`- **C1** The first.\n${inside}\n- C2 Two.`).join(), /^journeys\/use\.md:\d+: use: "- C2 Two\." cannot be read/, inside)
+})
+
+test("what a comment leaves on its lines, spaces as code, and ./ after a root", () => {
+  const root = project(base)
+  const saidOf = (body) => {
+    write(root, "journeys/use.md", journey("use", `- **C1** The first.\n${body}`))
+    return run(root).said
+  }
+  const read = (line) => [`journeys/use.md:${line}: use C2: has no line in map`]
+  assert.deepEqual(saidOf("<!--\nold\n--> - **C2** Two."), read(10)) // what follows the end of a long comment
+  assert.deepEqual(saidOf("<!-->\n- **C2** Two.\n<!-- x -->"), read(9)) // <!--> is a whole comment
+  assert.deepEqual(saidOf("\nOld: <!--\n\n--> - **C2** Two."), read(11)) // and it is not inside
+  for (const [line, body] of [[9, "## Example\n    - **C2** Two."], [11, "\ntext\n\n\t- **C2** Two."], [11, "\ntext\n\n  \t- **C2** Two."]]) assert.deepEqual(saidOf(body), [`journeys/use.md:${line}: use: "- **C2** Two." starts with four spaces or more, and Markdown shows it as code`], body)
+  assert.deepEqual(saidOf("\ntext\n\n   - **C2** Two."), read(11)) // three are not enough
+  write(root, "journeys/use.md", base["journeys/use.md"])
+  write(root, "map/use.md", `${rows(GOOD)}\nOld: <!--\n\nC2 --> a | b\n`) // the pipe is not inside
+  assert.deepEqual(run(root).said, [])
+  write(root, "map/use.md", rows("| C1 | test | unit | `app:./test/a.test.mjs` | `one` |  |"))
+  assert.deepEqual(run(root).said, [`map/use.md:${FIRST}: use C1: the file "app:./test/a.test.mjs" starts with ./`])
+})
+
 test("a line that looks like a criterion and is not read as one is said", () => {
   const root = project(base)
   const saidOf = (body) => {
