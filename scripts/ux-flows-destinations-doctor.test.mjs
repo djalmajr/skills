@@ -70,7 +70,7 @@ test("on every system, e2e-tauri says what the app needs, and what goes wrong be
     const said = line(doctor(fixture({ "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: [bundle] } } })), id)
     assert.match(said, /another than `main` from 0\.5\.1, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.5\.1 says/, id)
     assert.match(said, /before 0\.6\.0, an app that is slow to open its window can fail with "bridge timeout", and some names, roles and keys differ from those of a browser; the rare differences left are in https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.6\.0,/, id)
-    assert.match(said, /has tauri-plugin-wdio-webdriver, which needs Tauri 2\.13, or tauri-plugin-mcp-bridge, without native menus.*; screenshots from 0\.7\.0;/, id)
+    assert.match(said, /has tauri-plugin-wdio-webdriver, from 0\.7\.0 and with Tauri 2\.13, or tauri-plugin-mcp-bridge, without native menus.*; screenshots from 0\.7\.0;/, id)
     assert.match(said, /before 0\.7\.0, now and then a reset fails or ends on another page, and a tap comes before the scroll it needs;/, id)
   }
 })

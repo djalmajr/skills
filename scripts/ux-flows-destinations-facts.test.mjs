@@ -171,6 +171,11 @@ test("the tables of the reference are the facts", () => {
   for (const kind of facts.kinds) assert.ok(written.includes(`| ${kind.name} | `), kind.id)
 })
 
+test("the reference recommends the version of e2e-tauri that the facts were read for", () => {
+  const text = readFileSync(join(SKILL, "references/e2e-exploration.md"), "utf8")
+  assert.equal(text.match(/`e2e-tauri`.* Prefer (\S+) or later/)?.[1], facts.packages["e2e-tauri"].version)
+})
+
 test("versions are ordered as npm orders them", () => {
   const list = ["0.9.0", "0.10.0-beta.2", "0.10.0-beta.11", "0.10.0-rc", "0.10.0", "0.10.1", "1.0.0"]
   assert.deepEqual([...list].reverse().sort(compareVersions), list)
