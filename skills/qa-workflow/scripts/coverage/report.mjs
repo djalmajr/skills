@@ -2,7 +2,7 @@
 // them ran together, and what is not measured, with the reason. The same data
 // always gives the same text.
 import { FORMATS, addCounts, copyCounts, encodeItems, lineOf, ranAnything, sameItems, within } from "./formats.mjs"
-import { journeyFiles, orphanRecords, pairKeys, notesOf, pairStatus, readJourneyRecord, readJourneys, readSourceRecord } from "./journeys.mjs"
+import { journeyFiles, notesOf, orphanRecords, pairKeys, pairStatus, readJourneyRecord, readJourneys, readSourceRecord, runsThatUsed } from "./journeys.mjs"
 import { byText, digest, hasNothingToRun, platformFiles, readDisk, readSurfaces, showKey } from "./measure.mjs"
 import { DataError } from "./config.mjs"
 import { readRuns } from "./run.mjs"
@@ -52,7 +52,7 @@ function loadMeasurements(project) {
   const locals = new Map([...config.sources.keys()].map((name) => [name, readRuns(config, name)]))
   const isHere = (id) => [...locals.values()].some(({ runs }) => runs.some((run) => run.id === id))
   const sayRecorded = (source, runs) => {
-    for (const run of runs) if (!isHere(run.id)) say(source, run.id, run.date, run.notWhole ?? [])
+    for (const run of runs) if (!isHere(run.id)) say(run.source ?? source, run.id, run.date, run.notWhole ?? [])
   }
   const buildOf = (runs) => (runs.every((run) => ["none", "checked"].includes(run.build)) ? "known" : "unknown")
   const recordedRuns = new Set()
@@ -64,7 +64,7 @@ function loadMeasurements(project) {
       for (const run of entry.runs) recordedRuns.add(run.id)
       if (!config.sources.has(entry.source)) warnings.push(`${id}: its record is of the source ${entry.source}, which is no longer declared`)
       else {
-        all.push({ ...entry, journey: id, when: entry.runs.at(-1).date, build: buildOf(entry.runs), recorded: true })
+        all.push({ ...entry, journey: id, when: runsThatUsed(entry.runs).at(-1).date, build: buildOf(runsThatUsed(entry.runs)), recorded: true })
         sayRecorded(entry.source, entry.runs)
       }
     }

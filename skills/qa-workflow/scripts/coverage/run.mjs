@@ -92,8 +92,9 @@ export async function runSource(config, source, { extra = [], from = null, journ
     const fill = (text) => text.replaceAll("{dir}", raw).replace(/\{root(?::([a-z0-9-]+))?\}/g, (all, name) => (name === undefined ? root.dir : (config.roots.get(name)?.dir ?? all)))
     const env = { ...process.env, COVERAGE_DIR: raw, ...Object.fromEntries(Object.entries(source.env).map(([key, value]) => [key, fill(value)])) }
     // What the shell exported never reaches a journey that does not declare it.
+    // Empty, and not absent: a loader of .env files fills only what is absent.
     const credentials = config.journeys?.credentials ?? null
-    if (credentials !== null) env[credentials.variable] = (journey?.credentials ?? []).join(",")
+    if (credentials !== null && journey !== null) env[credentials.variable] = journey.credentials.join(",")
     try {
       status = await start([...(source.command ?? []), ...extra].map(fill), { cwd, env, quiet })
     } catch (err) {
@@ -255,10 +256,12 @@ function collectSurfaces({ config, source, catalog, disk, raw, found, problems, 
   const marks = found.filter(({ path, folder, link }) => !folder && !link && /^started-[^/]*\.txt$/.test(path)).map(({ path }) => Date.parse(readFileSync(join(raw, path), "utf8").trim()))
   if (marks.some(Number.isNaN)) problems.push("a started-*.txt has no date")
   const began = marks.length === 0 ? null : Math.max(...marks)
+  let before = 0
   const add = (kind, id, outcome, path, startedAt) => {
     if (began !== null) {
       const at = Date.parse(startedAt ?? "")
       if (Number.isNaN(at)) problems.push("a use does not say when it started, and is left out")
+      else if (at < began) before += 1
       if (!(at >= began)) return
     }
     const surface = config.surfaces.get(kind)
@@ -311,6 +314,8 @@ function collectSurfaces({ config, source, catalog, disk, raw, found, problems, 
       add(use.surface, use.id, use.outcome, path, use.startedAt)
     }, path)
   }
+  // Not a warning of the run: leaving the preparation out is what the mark asks for.
+  if (before > 0) console.error(`NOTE ${source.name}: ${before} use(s) started before the mark of started-*.txt, and are left out as preparation`)
   return out
 }
 
