@@ -64,7 +64,7 @@ if (maxInputTokens === undefined) {
 const model = withPlannerEnvelope(withGoChatSettings(opencodeConsole(goModelId)))
 
 export default defineConfig({
-  projectId: "qa-workflow",
+  projectId: "my-project", // The name of your project: the cache is kept by it.
   targets: [
     {
       name: "web",
