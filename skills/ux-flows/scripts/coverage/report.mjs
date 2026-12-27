@@ -345,16 +345,6 @@ export function buildReport(config, { journey: onlyJourney = null, persona: only
   return result
 }
 
-/**
- * Whether the data of a platform says which functions a file has. Bun writes
- * LCOV with only their number, so none of them can be listed as never run.
- */
-function namesFunctions({ platform, kinds }, { product, maps }) {
-  if (!kinds.includes("lines")) return true // a surface, or a format that takes the functions from the source
-  const files = [...product].filter(([key, { name }]) => name === platform.name && maps.has(key)).map(([key]) => maps.get(key).all)
-  return files.some((all) => all.functions.size > 0) || !files.some((all) => all.lines.size > 0)
-}
-
 function missingOf(scope, { data, maps, config, project, journeyRows, sections }) {
   const parts = Object.values(data)
   const { disk, product } = project
@@ -366,13 +356,11 @@ function missingOf(scope, { data, maps, config, project, journeyRows, sections }
       return found.length > 0 && outcomes.length === 0 ? [] : [{ surface: kind, id: item.id, used: found.length > 0, outcomes, at: item.at }]
     })),
     functions: scope.files.filter((key) => maps.has(key)).flatMap((key) => [...maps.get(key).all.functions].filter((item) => !parts.some((d) => d.files.get(key)?.ran.functions.has(item))).map((item) => ({ file: showKey(config, key), line: lineOf(item), name: nameOf(key, item) })).sort((a, b) => a.line - b.line)),
-    functionsNotNamed: sections.filter((section) => !namesFunctions(section, { product, maps })).map(({ title, platform }) => ({
-      title,
-      files: scope.files.filter((key) => product.get(key) === platform && maps.has(key)).flatMap((key) => {
-        const lines = [...maps.get(key).all.lines].filter((item) => !parts.some((d) => d.files.get(key)?.ran.lines.has(item)))
-        return lines.length === 0 ? [] : [{ file: showKey(config, key), count: lines.length, lines: encodeItems(lines) }]
-      }),
-    })),
+    // The LCOV of Bun has only the number of the functions of a file, so there the lines say what is missing.
+    withoutFunctions: scope.files.filter((key) => maps.get(key)?.all.lines?.size > 0 && maps.get(key).all.functions.size === 0).map((key) => {
+      const lines = [...maps.get(key).all.lines].filter((item) => !parts.some((d) => d.files.get(key)?.ran.lines.has(item)))
+      return { file: showKey(config, key), count: lines.length, lines: encodeItems(lines) }
+    }),
     filesNotMeasured: scope.files.filter((key) => !maps.has(key) && product.has(key) && disk.hashes.has(key)).map((key) => showKey(config, key)),
     explorations: journeyRows.flatMap((j) => j.explorations.filter((e) => e.status !== "current").map((e) => ({ journey: j.id, persona: e.persona, status: e.status }))),
   }
@@ -447,13 +435,11 @@ export function render(result, config) {
   }
   if (result.rolesWithoutPersona.length > 0) out.push("", `roles without a persona: ${result.rolesWithoutPersona.join(", ")}`)
   if (result.missing) {
-    const { surfaces, functions, functionsNotNamed, filesNotMeasured, explorations } = result.missing
+    const { surfaces, functions, withoutFunctions, filesNotMeasured, explorations } = result.missing
     out.push("", `never used (${surfaces.length}):`, ...surfaces.map((s) => `  ${s.surface} ${s.id}${s.used ? `: never ended with ${s.outcomes.join(", ")}` : ""}${s.at ? ` (${s.at})` : ""}`))
-    if (functions.length > 0 || functionsNotNamed.length === 0) out.push("", `functions that never ran (${functions.length}):`, ...functions.map((f) => `  ${f.file}:${f.line} ${f.name}`))
-    for (const { title, files } of functionsNotNamed) {
-      out.push("", `functions that never ran in ${title}: not known, because its data does not name them`)
-      out.push(`lines that never ran in ${title} (${files.reduce((sum, { count }) => sum + count, 0)}):`, ...files.map(({ file, lines }) => `  ${file}: ${lines}`))
-    }
+    out.push("", `functions that never ran${withoutFunctions.length > 0 ? ", where the data names them" : ""} (${functions.length}):`, ...functions.map((f) => `  ${f.file}:${f.line} ${f.name}`))
+    const inPart = withoutFunctions.filter(({ count }) => count > 0)
+    if (inPart.length > 0) out.push("", `lines that never ran, in files whose data names no function (${inPart.reduce((sum, { count }) => sum + count, 0)}):`, ...inPart.map(({ file, lines }) => `  ${file}: ${lines}`))
     if (filesNotMeasured.length > 0) out.push("", `files not measured (${filesNotMeasured.length}):`, ...filesNotMeasured.map((file) => `  ${file}`))
     if (result.journeys.length > 0) out.push("", `explorations to do (${explorations.length}):`, ...explorations.map((e) => `  ${e.journey}${who(e.persona)} (${e.status})`))
   }
