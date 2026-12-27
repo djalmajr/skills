@@ -172,13 +172,14 @@ function writeRecords(config, options) {
     const last = pick(runs, `${journey.id}${persona === null ? "" : ` as ${persona}`}`, `run --only <source> --journey ${journey.id}${persona === null ? "" : ` --persona ${persona}`} -- <command>`).at(-1)
     const usedNothing = ![...last.files.values()].some(ranAnything) && ![...last.surfaces.values()].some((uses) => uses.size > 0)
     // Without a problem, the journey itself says that it uses no surface.
+    const collectedNothing = usedNothing && last.problems.length > 0
     // One that failed is recorded all the same, as partial: every machine must know it, and why.
-    if (usedNothing && last.problems.length > 0 && (!last.status || options.ended === "finished")) throw refuse(config.file, `sources.${last.source}`, `the run ${last.id} exercised nothing`, "explore again")
+    if (collectedNothing && (!last.status || options.ended === "finished")) throw refuse(config.file, `sources.${last.source}`, `the run ${last.id} exercised nothing`, "explore again")
     if (last.status === null && options.ended === undefined) throw new UsageError("the run came from --from, so nothing says how it ended: use --ended finished or --ended partial")
     const { nothing, unused } = besideJourney(last, journey, project)
     if (nothing) last.warnings.push(`it used nothing of the journey ${journey.id}`)
     const ended = options.ended ?? (last.status === 0 && last.problems.length === 0 && !nothing ? "finished" : "partial")
-    const file = recordJourney(config, last, ended, context, { usedNothing: usedNothing && (Boolean(last.status) || last.problems.length > 0) })
+    const file = recordJourney(config, last, ended, context, { usedNothing: collectedNothing })
     const now = pairStatus(readJourneyRecord(config, journey.id).get(persona), pairKeys(journey, persona, project.personas, project.files.get(journey.id)), project.hashes)
     result = { file, runs: [last.id], ended, status: now.status, notes: [...notesOf(last), ...(unused.length > 0 ? [`not used in this run: ${unused.map((s) => `${s.kind}:${s.id}`).join(", ")}`] : [])] }
   }

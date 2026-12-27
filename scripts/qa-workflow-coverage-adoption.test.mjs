@@ -114,6 +114,25 @@ test("a run that used nothing cannot be said to be finished", () => {
   assert.equal(entryOf(root).ended, "partial")
 })
 
+for (const ended of ["finished", "partial"]) {
+  test(`a journey without surfaces, stopped by hand and recorded as ${ended}, is explored again after a change`, () => {
+    const root = start()
+    write(root, "journeys/one.md", "---\nid: one\ngoal: g\nstart: s\nresult: r\nfiles: [src/a.js]\nno_surfaces: [op]\n---\n")
+    commit(root)
+    const again = () => {
+      explore(root, "process.exit(130)")
+      assert.equal(record(root, "--ended", ended).status, 0)
+      return statusOf(root).status
+    }
+    const expected = ended === "finished" ? "current" : "partial"
+    assert.equal(again(), expected)
+    write(root, "src/a.js", "export const a = 2\n")
+    commit(root)
+    assert.equal(statusOf(root).status, "expired")
+    assert.equal(again(), expected)
+  })
+}
+
 test("data brought from elsewhere with nothing in it is still refused", () => {
   const root = start()
   write(root, "data/surface-a.jsonl", "")
