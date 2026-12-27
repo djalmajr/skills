@@ -13,7 +13,7 @@ const line = (result, id) => {
   assert.equal(lines.length, 1, `${id}: ${result.text}`)
   return lines[0]
 }
-const versions = { e2e: "0.26.1", "e2e-tauri": "0.9.0" }
+const versions = { e2e: "0.26.1", "e2e-tauri": "0.9.1" }
 const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name, version: versions[name] }]))
 const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({ app: { command: "src-tauri/target/release/bundle/macos/A.app/Contents/MacOS/a" } }) }] }'
 const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
@@ -52,7 +52,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
   assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; closing Windows Terminal, killing it or Ctrl-C in it, in the middle of a run, ended the app and what it started every time, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.8\.0 says \(tried by hand by its author with 0\.7\.1, on x64 only\)/)
-  assert.match(said, /blob\/v0\.9\.0\/README\.md, .*releases\/tag\/v0\.9\.0, e2e-tauri 0\.9\.0, read on 2026-12-27/)
+  assert.match(said, /blob\/v0\.9\.1\/README\.md, .*releases\/tag\/v0\.9\.1, e2e-tauri 0\.9\.1, read on 2026-12-27/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
   assert.match(line(doctor(fixture({ ...app, ...target })), "tauri-windows"), /^OK .*: has a target: .*a\.exe; e2e-tauri, from Windows/)
