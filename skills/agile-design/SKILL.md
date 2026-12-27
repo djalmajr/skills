@@ -165,7 +165,7 @@ After validation:
 
 - Cite screen/state IDs in epic/stories under **Prototype refs**. `/agile-epic` and `/agile-story` consume the index, not the design file.
 - Production reads paired notes + story criteria; component choice via project system + `/design-workflow`, never a design-file mapping.
-- Seed the usage catalog from the index with `/ux-flows discover`; once running, `/ux-flows run <id>` walks the journey as its persona.
+- Seed the usage catalog from the index with `/qa-workflow discover`; once running, `/qa-workflow run <id>` walks the journey as its persona.
 - An `/agile-proto` browser prototype may coexist: same IDs in both; index records which is reference per flow.
 
 ## Rules
@@ -182,5 +182,5 @@ After validation:
 ## Chaining
 
 - Before: `/agile-intake` or `/agile-epic` (requirement/story IDs).
-- After: `/agile-epic` or `/agile-story` (**Prototype refs**); `/design-workflow` (production UI); `/ux-flows` (flow catalog).
+- After: `/agile-epic` or `/agile-story` (**Prototype refs**); `/design-workflow` (production UI); `/qa-workflow` (flow catalog).
 - Browser prototypes with real interactions: `/agile-proto`.

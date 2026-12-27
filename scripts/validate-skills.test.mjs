@@ -110,6 +110,11 @@ test("missing bundled file is reported, .tmpl variant accepted", () => {
   assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: references missing file templates/plan.md"])
 })
 
+test("unknown qa skill mention is reported", () => {
+  skill("plan-goal", "Then run qa-pen.")
+  assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: mentions unknown skill qa-pen"])
+})
+
 test("unknown agile skill mention is reported", () => {
   skill("plan-goal", "Then run agile-pen.")
   assert.deepEqual(validate(root), ["skills/plan-goal/SKILL.md: mentions unknown skill agile-pen"])

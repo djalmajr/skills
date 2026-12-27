@@ -49,7 +49,7 @@ These skills are written for the common `SKILL.md` format used by `skills.sh`, C
 
 Keep frontmatter portable. Avoid agent-specific fields unless the skill truly needs them and the behavior is documented in `SKILL.md`.
 
-## Skills (24)
+## Skills (25)
 
 ### Agile (16)
 
@@ -113,11 +113,12 @@ bunx skills remove herdr-agents -g -y
 bunx skills add djalmajr/herdr-soho --skill herdr-soho -g
 ```
 
-### UX (1)
+### QA (2)
 
 | Skill | Purpose |
 |-------|---------|
-| ux-flows | Catalog the journeys of a web, API, command line, service, desktop or mobile project, walk them, explore variations with e2e, plan the tests for each place the product runs (web, API, desktop, phones), and measure what the tests and explorations exercised. See the [usage guide](docs/skills/ux-flows.md). |
+| qa-workflow | Catalog the journeys of a web, API, command line, service, desktop or mobile project, walk them, explore variations with e2e, plan the tests for each place the product runs (web, API, desktop, phones), and measure what the tests and explorations exercised. See the [usage guide](docs/skills/qa-workflow.md). |
+| ux-flows | Former name of `qa-workflow`: it only points there, for notes and commands that still use it. |
 
 
 ## Flow
@@ -177,7 +178,7 @@ Each skill is invoked with `/skill-name`:
 /create-audio
 /create-video
 /plan-goal
-/ux-flows doctor
+/qa-workflow doctor
 ```
 
 Not sure which skill to use? Try `/agile-router`.

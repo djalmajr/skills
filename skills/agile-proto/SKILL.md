@@ -216,5 +216,5 @@ Manual Figma desktop paste: set `figma-key` on `<z-proto>`, use capture action. 
 After validation:
 
 - UI-heavy → `/agile-epic` (`/agile-story` if localized); scene IDs under **Prototype refs**.
-- Optional: `/ux-flows new`/`discover` (proto routes = first catalog), then `/ux-flows run <id>` to walk the served prototype or running product as its persona.
+- Optional: `/qa-workflow new`/`discover` (proto routes = first catalog), then `/qa-workflow run <id>` to walk the served prototype or running product as its persona.
 - No production jump from unvalidated prototype unless user waives gate.

@@ -44,6 +44,6 @@ IDs and names match between tool and index; one row per flow under a title band,
 ## Chaining
 
 - **Before:** `/agile-intake`, `/agile-epic` (requirement and story IDs).
-- **After:** `/agile-epic` or `/agile-story` with **Prototype refs**; `/design-workflow` for production UI; `/ux-flows` for the flow catalog.
+- **After:** `/agile-epic` or `/agile-story` with **Prototype refs**; `/design-workflow` for production UI; `/qa-workflow` for the flow catalog.
 
 Tool mechanics per design tool: `skills/agile-design/references/tools.md`.
