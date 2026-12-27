@@ -172,7 +172,8 @@ function writeRecords(config, options) {
     const last = pick(runs, `${journey.id}${persona === null ? "" : ` as ${persona}`}`, `run --only <source> --journey ${journey.id}${persona === null ? "" : ` --persona ${persona}`} -- <command>`).at(-1)
     const usedNothing = ![...last.files.values()].some(ranAnything) && ![...last.surfaces.values()].some((uses) => uses.size > 0)
     // Without a problem, the journey itself says that it uses no surface.
-    if (usedNothing && last.problems.length > 0) throw refuse(config.file, `sources.${last.source}`, `the run ${last.id} exercised nothing`, "explore again")
+    // One that failed is recorded all the same: every machine must know it, and why.
+    if (usedNothing && last.problems.length > 0 && !last.status) throw refuse(config.file, `sources.${last.source}`, `the run ${last.id} exercised nothing`, "explore again")
     if (last.status === null && options.ended === undefined) throw new UsageError("the run came from --from, so nothing says how it ended: use --ended finished or --ended partial")
     const { nothing, unused } = besideJourney(last, journey, project)
     if (nothing) last.warnings.push(`it used nothing of the journey ${journey.id}`)

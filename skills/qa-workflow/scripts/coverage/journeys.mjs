@@ -104,7 +104,12 @@ export function readJourneys(config, disk, said = null) {
     })
     const without = config.measures ? asList(header.no_surfaces) : []
     for (const kind of without) if (!config.surfaces.has(kind)) bad("no_surfaces", `surface ${JSON.stringify(kind)} is not declared`)
-    journeys.set(header.id, { id: header.id, name: isText(header.name) ? header.name : header.id, file, key: `${PROJECT}:${file}`, pairs: pairs.length === 0 ? [null] : pairs, globs: files, surfaces, without })
+    const declared = config.journeys.credentials
+    if (declared !== null && header.credentials !== undefined) {
+      if (!Array.isArray(header.credentials)) bad("credentials", `must be a list, not one text: write credentials: [${header.credentials}]`)
+      else for (const name of header.credentials) if (!declared.names.includes(name)) bad("credentials", `${JSON.stringify(name)} is not in journeys.credentials.names of ${config.file}`)
+    }
+    journeys.set(header.id, { credentials: asList(header.credentials), id: header.id, name: isText(header.name) ? header.name : header.id, file, key: `${PROJECT}:${file}`, pairs: pairs.length === 0 ? [null] : pairs, globs: files, surfaces, without })
   }
   if (said === null && problems.length > 0) throw new DataError(problems)
   return { journeys, personas }

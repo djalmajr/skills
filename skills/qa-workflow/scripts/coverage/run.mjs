@@ -91,6 +91,9 @@ export async function runSource(config, source, { extra = [], from = null, journ
     mkdirSync(raw)
     const fill = (text) => text.replaceAll("{dir}", raw).replace(/\{root(?::([a-z0-9-]+))?\}/g, (all, name) => (name === undefined ? root.dir : (config.roots.get(name)?.dir ?? all)))
     const env = { ...process.env, COVERAGE_DIR: raw, ...Object.fromEntries(Object.entries(source.env).map(([key, value]) => [key, fill(value)])) }
+    // What the shell exported never reaches a journey that does not declare it.
+    const credentials = config.journeys?.credentials ?? null
+    if (credentials !== null) env[credentials.variable] = (journey?.credentials ?? []).join(",")
     try {
       status = await start([...(source.command ?? []), ...extra].map(fill), { cwd, env, quiet })
     } catch (err) {
@@ -247,7 +250,17 @@ function* texts(input, found, { raw, scratch, cwd, problems, warnings }) {
 
 function collectSurfaces({ config, source, catalog, disk, raw, found, problems, warnings }) {
   const out = new Map(source.surfaces.map((kind) => [kind, new Map()]))
-  const add = (kind, id, outcome, path) => {
+  // An exploration that prepares something first says when it began; a use that
+  // started before is of the preparation, whenever it ended.
+  const marks = found.filter(({ path, folder, link }) => !folder && !link && /^started-[^/]*\.txt$/.test(path)).map(({ path }) => Date.parse(readFileSync(join(raw, path), "utf8").trim()))
+  if (marks.some(Number.isNaN)) problems.push("a started-*.txt has no date")
+  const began = marks.length === 0 ? null : Math.max(...marks)
+  const add = (kind, id, outcome, path, startedAt) => {
+    if (began !== null) {
+      const at = Date.parse(startedAt ?? "")
+      if (Number.isNaN(at)) problems.push("a use does not say when it started, and is left out")
+      if (!(at >= began)) return
+    }
     const surface = config.surfaces.get(kind)
     const { items } = catalog.get(kind)
     const known = itemOf(surface, items, id)
@@ -285,7 +298,7 @@ function collectSurfaces({ config, source, catalog, disk, raw, found, problems, 
           if (report.skip && new RegExp(report.skip.source).test(line)) return
           const m = new RegExp(report.pattern.source).exec(line)
           if (!m) throw new Error(`surfaces.${kind}.report.pattern does not match it`)
-          add(kind, m.groups.id, m.groups.outcome, path)
+          add(kind, m.groups.id, m.groups.outcome, path, m.groups.startedAt)
         }, path)
       } else shared.add(path)
     }
@@ -295,7 +308,7 @@ function collectSurfaces({ config, source, catalog, disk, raw, found, problems, 
       const use = JSON.parse(line)
       if (!isObject(use) || !isText(use.surface) || !isText(use.id) || !["undefined", "string", "number"].includes(typeof use.outcome)) throw new Error('it must be {"surface": ..., "id": ..., "outcome": ...}')
       if (!out.has(use.surface)) throw new Error(`surface ${JSON.stringify(use.surface)} is not in sources.${source.name}.surfaces`)
-      add(use.surface, use.id, use.outcome, path)
+      add(use.surface, use.id, use.outcome, path, use.startedAt)
     }, path)
   }
   return out
