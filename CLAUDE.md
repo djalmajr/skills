@@ -20,7 +20,7 @@ Run `npm test` before every PR; CI runs the same command plus the media and exca
 - every `SKILL.md` has `## Language`, defaulting to the user's language, allowing another when the user explicitly asks, and deferring to a language rule the project documents;
 - every `SKILL.md` has `## Improving this skill`, naming this repository and the skill's own folder;
 - bundled paths cited in `SKILL.md` (`templates/`, `references/`, `scripts/`, `assets/`) exist;
-- every `agile-*` or `ux-*` name mentioned is a real skill;
+- every `agile-*`, `qa-*` or `ux-*` name mentioned is a real skill;
 - `skills.json`, `README.md`, and `docs/skills/README.md` list exactly the skills in `skills/`;
 - `agile-router` routes to every `agile-*` skill and to nothing else.
 

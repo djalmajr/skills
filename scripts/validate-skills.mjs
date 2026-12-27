@@ -344,7 +344,7 @@ export function validate(root) {
         err(`skills/${name}/${rel}`, `points at a machine-local path ${path}; bundle the file in the skill instead`)
     }
 
-    for (const [, ref] of text.matchAll(/(?<![\w./-])((?:agile|ux)-[a-z]+(?:-[a-z]+)*)\b/g)) {
+    for (const [, ref] of text.matchAll(/(?<![\w./-])((?:agile|qa|ux)-[a-z]+(?:-[a-z]+)*)\b/g)) {
       if (!known.has(ref)) err(where, `mentions unknown skill ${ref}`)
     }
   }

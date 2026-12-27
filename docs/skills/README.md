@@ -60,8 +60,9 @@ as `herdr-soho`; see [herdr-agents.md](herdr-agents.md).
 |---|---|
 | [plan-goal](plan-goal.md) | One plan with checklist + clipboard copy + paste-ready goal prompt |
 
-## UX (1)
+## QA (2)
 
 | Skill | One-liner |
 |---|---|
-| [ux-flows](ux-flows.md) | Catalog the journeys of any kind of project, walk them, explore variations with e2e, measure what was exercised, and turn findings into regressions. |
+| [qa-workflow](qa-workflow.md) | Catalog the journeys of any kind of project, walk them, explore variations with e2e, measure what was exercised, and turn findings into regressions. |
+| [ux-flows](qa-workflow.md#migration) | Former name of `qa-workflow`; it only points there. |
