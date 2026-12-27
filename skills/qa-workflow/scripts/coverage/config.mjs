@@ -334,8 +334,15 @@ function parse(raw, file, dir) {
   if (measures && sources.size === 0) bad("sources", "needs at least one source")
 
   let journeys = null
-  if (raw.journeys !== undefined && fields(raw.journeys, "journeys", ["path", "personas", "roles"])) {
+  if (raw.journeys !== undefined && fields(raw.journeys, "journeys", ["path", "personas", "roles", "credentials"])) {
     journeys = { path: inner(raw.journeys.path, "journeys.path"), personas: raw.journeys.personas === undefined ? null : inner(raw.journeys.personas, "journeys.personas"), roles: null }
+    journeys.credentials = null
+    if (raw.journeys.credentials !== undefined && fields(raw.journeys.credentials, "journeys.credentials", ["variable", "names"])) {
+      const { variable, names } = raw.journeys.credentials
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(variable ?? "")) bad("journeys.credentials.variable", "must be the name of the variable that gives the credentials to the exploration")
+      if (!Array.isArray(names) || names.length === 0 || !names.every(isName)) bad("journeys.credentials.names", 'must be a list such as ["admin"]: names, never a value')
+      else journeys.credentials = { variable, names }
+    }
     if (raw.journeys.roles !== undefined) {
       if (!Array.isArray(raw.journeys.roles) || raw.journeys.roles.length === 0 || !raw.journeys.roles.every(isText)) bad("journeys.roles", 'must be a list such as ["admin", "reader"]')
       else journeys.roles = raw.journeys.roles

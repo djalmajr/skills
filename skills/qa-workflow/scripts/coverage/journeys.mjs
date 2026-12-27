@@ -104,7 +104,12 @@ export function readJourneys(config, disk, said = null) {
     })
     const without = config.measures ? asList(header.no_surfaces) : []
     for (const kind of without) if (!config.surfaces.has(kind)) bad("no_surfaces", `surface ${JSON.stringify(kind)} is not declared`)
-    journeys.set(header.id, { id: header.id, name: isText(header.name) ? header.name : header.id, file, key: `${PROJECT}:${file}`, pairs: pairs.length === 0 ? [null] : pairs, globs: files, surfaces, without })
+    const declared = config.journeys.credentials
+    if (declared !== null && header.credentials !== undefined) {
+      if (!Array.isArray(header.credentials)) bad("credentials", `must be a list, not one text: write credentials: [${header.credentials}]`)
+      else for (const name of header.credentials) if (!declared.names.includes(name)) bad("credentials", `${JSON.stringify(name)} is not in journeys.credentials.names of ${config.file}`)
+    }
+    journeys.set(header.id, { credentials: asList(header.credentials), id: header.id, name: isText(header.name) ? header.name : header.id, file, key: `${PROJECT}:${file}`, pairs: pairs.length === 0 ? [null] : pairs, globs: files, surfaces, without })
   }
   if (said === null && problems.length > 0) throw new DataError(problems)
   return { journeys, personas }
@@ -248,27 +253,35 @@ const withoutNotes = ({ notWhole, ...run }) => run
 const addRuns = (old, fresh) => [...(fresh.some((run) => run.notWhole) ? old : old.map(withoutNotes)), ...fresh].sort((a, b) => byText(a.date, b.date))
 
 const runEntry = (run, ended) => ({ id: run.id, date: run.measuredAt, os: run.os, status: run.status, commits: Object.fromEntries(Object.entries(run.commits).map(([root, { commit }]) => [root, commit])), ...(ended ? { ended } : {}), build: run.build, ...(notesOf(run).length > 0 ? { notWhole: notesOf(run) } : {}) })
+/** The runs that say when and how it was explored: not the ones that failed before using anything. */
+export const runsThatUsed = (runs) => (runs.some((run) => !run.usedNothing) ? runs.filter((run) => !run.usedNothing) : runs)
 const sameBasis = (a, b) => a.size === b.size && [...a].every(([key, hash]) => b.get(key) === hash)
 
-/** Writes the exploration of one pair. Other pairs of the journey stay as they are. */
-export function recordJourney(config, run, ended, context) {
+/**
+ * Writes the exploration of one pair. Other pairs of the journey stay as they
+ * are. A run that used nothing says only that it failed: what was explored
+ * before, by whom and over what content is still true.
+ */
+export function recordJourney(config, run, ended, context, { usedNothing = false } = {}) {
   const { personas } = context
   const pairs = readJourneyRecord(config, run.journey) ?? new Map()
   const old = pairs.get(run.persona) ?? null
   if (old?.runs.some((other) => other.id === run.id)) throw new DataError([{ file: recordPath(config, "journeys", run.journey), field: "runs", message: `run ${run.id} is already recorded`, fix: "record another run" }])
   const basis = new Map(Object.entries(run.basis))
   const same = old !== null && sameBasis(old.basis, basis)
-  if (old !== null && !same && run.measuredAt < old.runs.at(-1).date) throw new DataError([{ file: recordPath(config, "journeys", run.journey), field: "runs", message: `run ${run.id} is older than the last one recorded, and of other content`, fix: "record a newer run" }])
+  if (old !== null && !same && run.measuredAt < runsThatUsed(old.runs).at(-1).date) throw new DataError([{ file: recordPath(config, "journeys", run.journey), field: "runs", message: `run ${run.id} is older than the last one recorded, and of other content`, fix: "record a newer run" }])
   // What was done under another text of the persona, or by another source, is
   // not what this entry says now.
   const persona = run.persona === null ? null : personas.get(run.persona).key
   const joins = old !== null && old.source === run.source && (persona === null || old.basis.get(persona) === basis.get(persona))
-  pairs.set(run.persona, {
+  const runs = addRuns(old?.runs ?? [], [{ ...runEntry(run, ended), ...(usedNothing ? { source: run.source, usedNothing } : {}) }])
+  if (usedNothing && old !== null) pairs.set(run.persona, { ...old, runs })
+  else pairs.set(run.persona, {
     persona: run.persona,
     source: run.source,
     ended: same && joins && old.ended === "finished" ? "finished" : ended,
     basis,
-    runs: addRuns(old?.runs ?? [], [runEntry(run, ended)]),
+    runs,
     ...mergeMeasurements(joins ? old : null, run, context),
   })
   // A file nothing ran in says nothing about an exploration.
@@ -295,5 +308,5 @@ export function pairStatus(entry, keys, hashes) {
   if (!entry) return { status: "never", changed: [], date: null }
   const now = new Map(keys.map((key) => [key, hashes.get(key)]))
   const changed = [...new Set([...now.keys(), ...entry.basis.keys()])].filter((key) => now.get(key) !== entry.basis.get(key)).sort(byText)
-  return { status: changed.length > 0 ? "expired" : entry.ended === "finished" ? "current" : "partial", changed, date: entry.runs.at(-1).date }
+  return { status: changed.length > 0 ? "expired" : entry.ended === "finished" ? "current" : "partial", changed, date: runsThatUsed(entry.runs).at(-1).date }
 }

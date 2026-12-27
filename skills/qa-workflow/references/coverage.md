@@ -76,6 +76,7 @@ An unknown field is an error, and each wrong field has its own message. Patterns
 | `journeys.path` | folder of the journeys |
 | `journeys.personas` | optional: folder of the personas |
 | `journeys.roles` | optional: the roles a persona may have |
+| `journeys.credentials` | optional: `variable`, the environment variable that names the credentials an exploration may use, and `names`, the ones that exist, such as `["admin"]`. Names only, never a value |
 | `criteria.map` | optional, as all of `criteria`: folder of the [map of the criteria](#criteria-and-their-tests). It needs `journeys` |
 | `criteria.layers` | the layers a row may name: a kebab-case name with a text, or with `{ "title", "alone" }` |
 | `criteria.tests` | optional: a list of `{ "files", "pattern" }`, readers for tests in other files |
@@ -147,6 +148,7 @@ surfaces:
 - Each journey and persona pair counts apart: exploring as an administrator does not cover the reader.
 - A persona is a file with `id` in the folder `journeys.personas`. Copy the bundled ones you use into the project. When the configuration has `roles`, each persona has a `role`, the total of a persona has only the items its role may use, and a role without a persona is a gap in the report.
 - `no_surfaces: [screen]` says that a journey uses none of that kind. Without it, an exploration that records none fails. It is refused for a journey that uses one, or already recorded one.
+- `credentials: [admin]` names the credentials the exploration of this journey may use, from `journeys.credentials`. `run --journey` sets the variable from the header, over the shell and over `env` of the source; for a journey without the field it is empty, which means none. A run without a journey is not touched. A single name outside a list is refused. Without `journeys.credentials`, the program does not read this field.
 
 ## Criteria and their tests
 
@@ -213,7 +215,8 @@ What it does not prove: it compares names. It does not know whether a test check
 
 - counters, in the files that `inputs` names;
 - uses of a surface, one JSON object for each line of `surface-<anything>.jsonl`: `{"surface": "command", "id": "add", "outcome": "0"}`. [report-surface.mjs](../templates/coverage/report-surface.mjs) writes it from Node; any language can append the same line;
-- losses a collector knows of, one for each line of `warning-<anything>.txt`.
+- losses a collector knows of, one for each line of `warning-<anything>.txt`;
+- when the exploration began, in `started-<anything>.txt`, one ISO date. Write it when a preparation, such as signing in, uses the same surfaces first: a use then needs `startedAt`, an ISO date too, in its line or as a group of `report.pattern`, and one that started before the mark is left out. The terminal says how many were. With several marks, the latest one counts. Both sides need milliseconds: against a log with whole seconds, a use of the same second as the mark falls on the wrong side. The mark takes out uses only: the code that ran in the preparation still counts in `files`.
 
 The result is one `run.json`, with paths relative to the roots and the Git hash of each file. It has no absolute path of a counted file, so it can move to another machine. Runs add up until you remove their folders; the warning of a failed run stays until then.
 
@@ -226,7 +229,7 @@ The result is one `run.json`, with paths relative to the roots and the Git hash 
 - `coverage-records/journeys/<journey>.json`: for each persona, the runs, the files of the journey as they were, and what was exercised. The report says `explored`, `partly explored`, `expired` with the files that changed, or `never explored`. A changed file expires only the journeys that have it; the text of a persona expires only what was explored as that persona, and a new exploration does not add to what was done under the old text.
 - `coverage-records/sources/<source>.json`: the same for a source that runs on one machine. Elsewhere the report shows its numbers and the date of its last measurement.
 
-Commit the record with the change it proves. A record also says, on every machine, that a run of it failed or was not whole; a later record where every run is whole clears that. An exploration that ended with another exit code than 0, with a problem, or without using anything of its journey is `partial`; `--ended finished` is for a program that a person stops by hand. `record` names the surfaces of the journey that the run did not use, but they do not change the status. A new exploration of the same content adds to the record; one of another content replaces what changed.
+Commit the record with the change it proves. A record also says, on every machine, that a run of it failed or was not whole; a later record where every run is whole clears that. An exploration that ended with another exit code than 0, with a problem, or without using anything of its journey is `partial`; `--ended finished` is for a program that a person stops by hand. One that failed before using anything is recorded too, so that every machine shows its cause: it changes nothing of what was explored before, and cannot be `finished`. A journey that says `no_surfaces` for all it could record is not in that case: there, `--ended` is what you say it is. `record` names the surfaces of the journey that the run did not use, but they do not change the status. A new exploration of the same content adds to the record; one of another content replaces what changed.
 
 The hash is of the file on disk, which is the one Git would store. The report says how many files are not committed.
 
