@@ -45,6 +45,54 @@ test("the folders of runs of two machines join in one, and add up", () => {
   assert.deepEqual(sumOf(root).lines, { hit: 2, total: 2 })
 })
 
+// `bun test` writes this: how many functions, and not which.
+const bun = (path, da) => lcov(path, { da }).replace("end_of_record", "FNF:4\nFNH:1\nend_of_record")
+const missingText = (root, ...args) => coverage(root, ["report", "--missing", ...args]).stdout
+
+test("LCOV that names no function: the report says so, and lists the lines that never ran", () => {
+  const root = one("lcov")
+  collect(root, "tests", { "1.data": bun("src/a.x", { 1: 1, 2: 0, 3: 0, 4: 0, 9: 0 }) + bun("src/b.x", { 1: 1 }) })
+  collect(root, "tests", { "1.data": bun("src/a.x", { 1: 0, 2: 0, 3: 0, 4: 2, 9: 0 }) })
+  const { missing } = report(root, "--missing")
+  assert.deepEqual(missing.functions, [])
+  assert.deepEqual(missing.withoutFunctions, [{ file: "src/a.x", count: 3, lines: "2-3,9" }, { file: "src/b.x", count: 0, lines: "" }])
+  const text = missingText(root)
+  assert.ok(text.includes("functions that never ran, where the data names them (0):\n\nlines that never ran, in files whose data names no function (3):\n  src/a.x: 2-3,9\n"), text)
+  assert.ok(!text.includes("src/b.x:"), text)
+})
+
+test("with every line run, only the functions stay unknown", () => {
+  const root = one("lcov")
+  collect(root, "tests", { "1.data": bun("src/a.x", { 1: 1 }) + bun("src/b.x", { 1: 1 }) })
+  const text = missingText(root)
+  assert.match(text, /^functions that never ran, where the data names them \(0\):$/m)
+  assert.ok(!text.includes("lines that never ran"), text)
+})
+
+test("the lines are the ones that no source ran, each file by itself, in the scope of the report", () => {
+  const root = project({ "src/a.x": lines(20), "src/b.x": lines(20), "src/c.x": lines(20), "src/d.x": lines(20), "journeys/a.md": "---\nid: a\ngoal: g\nstart: s\nresult: r\nfiles: [src/a.x]\n---\n", "journeys/b.md": "---\nid: b\ngoal: g\nstart: s\nresult: r\nfiles: [src/b.x]\n---\n", "coverage.config.json": {
+    version: 1,
+    platforms: { code: { format: "lcov", files: ["src/**"] } },
+    sources: Object.fromEntries(["unit", "other"].map((name) => [name, { manual: "by hand", inputs: [{ platform: "code", files: "*.data" }] }])),
+    notMeasured: [{ platform: "code", files: ["src/c.x"], reason: "it is an example" }],
+    journeys: { path: "journeys" },
+  } })
+  collect(root, "unit", { "1.data": bun("src/a.x", { 1: 1, 5: 0, 6: 0, 9: 0 }) + bun("src/c.x", { 1: 0 }) })
+  collect(root, "other", { "1.data": bun("src/a.x", { 1: 0, 5: 0, 6: 1, 9: 0 }) + lcov("src/b.x", { fn: { get: [2, 0] }, da: { 1: 1, 2: 0 } }) })
+  const a = { file: "src/a.x", count: 2, lines: "5,9" }
+  const get = { file: "src/b.x", line: 2, name: "get" }
+  for (const [args, functions, withoutFunctions, header] of [
+    [[], [get], [a], "functions that never ran, where the data names them (1):"],
+    [["--journey", "a"], [], [a], "functions that never ran, where the data names them (0):"],
+    [["--journey", "b"], [get], [], "functions that never ran (1):"],
+  ]) {
+    const { missing } = report(root, "--missing", ...args)
+    assert.deepEqual([missing.functions, missing.withoutFunctions], [functions, withoutFunctions])
+    assert.deepEqual(missing.filesNotMeasured, args.length === 0 ? ["src/d.x"] : [])
+    assert.ok(missingText(root, ...args).split("\n").includes(header), header)
+  }
+})
+
 test("LCOV: names with commas, two functions of one name, and the FNL form of 2.2", () => {
   const root = one("lcov")
   const text = "SF:src/a.x\nFN:1,8,f(int, int)\nFNDA:1,f(int, int)\nFN:3,get\nFN:5,get\nFNDA:0,get\nFNDA:2,get\nDA:1,1,md5\nend_of_record\nSF:src/b.x\nFNL:0,2,3\nFNA:0,4,late\nFNL:1,7\nFNA:1,0,never\nDA:2,1\nend_of_record\n"

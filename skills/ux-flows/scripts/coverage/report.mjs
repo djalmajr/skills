@@ -1,7 +1,7 @@
 // The numbers: what each source ran, what only one of them ran, what all of
 // them ran together, and what is not measured, with the reason. The same data
 // always gives the same text.
-import { FORMATS, addCounts, copyCounts, lineOf, ranAnything, sameItems, within } from "./formats.mjs"
+import { FORMATS, addCounts, copyCounts, encodeItems, lineOf, ranAnything, sameItems, within } from "./formats.mjs"
 import { journeyFiles, orphanRecords, pairKeys, notesOf, pairStatus, readJourneyRecord, readJourneys, readSourceRecord } from "./journeys.mjs"
 import { byText, digest, hasNothingToRun, platformFiles, readDisk, readSurfaces, showKey } from "./measure.mjs"
 import { DataError } from "./config.mjs"
@@ -356,6 +356,11 @@ function missingOf(scope, { data, maps, config, project, journeyRows, sections }
       return found.length > 0 && outcomes.length === 0 ? [] : [{ surface: kind, id: item.id, used: found.length > 0, outcomes, at: item.at }]
     })),
     functions: scope.files.filter((key) => maps.has(key)).flatMap((key) => [...maps.get(key).all.functions].filter((item) => !parts.some((d) => d.files.get(key)?.ran.functions.has(item))).map((item) => ({ file: showKey(config, key), line: lineOf(item), name: nameOf(key, item) })).sort((a, b) => a.line - b.line)),
+    // The LCOV of Bun has only the number of the functions of a file, so there the lines say what is missing.
+    withoutFunctions: scope.files.filter((key) => maps.get(key)?.all.lines?.size > 0 && maps.get(key).all.functions.size === 0).map((key) => {
+      const lines = [...maps.get(key).all.lines].filter((item) => !parts.some((d) => d.files.get(key)?.ran.lines.has(item)))
+      return { file: showKey(config, key), count: lines.length, lines: encodeItems(lines) }
+    }),
     filesNotMeasured: scope.files.filter((key) => !maps.has(key) && product.has(key) && disk.hashes.has(key)).map((key) => showKey(config, key)),
     explorations: journeyRows.flatMap((j) => j.explorations.filter((e) => e.status !== "current").map((e) => ({ journey: j.id, persona: e.persona, status: e.status }))),
   }
@@ -430,9 +435,11 @@ export function render(result, config) {
   }
   if (result.rolesWithoutPersona.length > 0) out.push("", `roles without a persona: ${result.rolesWithoutPersona.join(", ")}`)
   if (result.missing) {
-    const { surfaces, functions, filesNotMeasured, explorations } = result.missing
+    const { surfaces, functions, withoutFunctions, filesNotMeasured, explorations } = result.missing
     out.push("", `never used (${surfaces.length}):`, ...surfaces.map((s) => `  ${s.surface} ${s.id}${s.used ? `: never ended with ${s.outcomes.join(", ")}` : ""}${s.at ? ` (${s.at})` : ""}`))
-    out.push("", `functions that never ran (${functions.length}):`, ...functions.map((f) => `  ${f.file}:${f.line} ${f.name}`))
+    out.push("", `functions that never ran${withoutFunctions.length > 0 ? ", where the data names them" : ""} (${functions.length}):`, ...functions.map((f) => `  ${f.file}:${f.line} ${f.name}`))
+    const inPart = withoutFunctions.filter(({ count }) => count > 0)
+    if (inPart.length > 0) out.push("", `lines that never ran, in files whose data names no function (${inPart.reduce((sum, { count }) => sum + count, 0)}):`, ...inPart.map(({ file, lines }) => `  ${file}: ${lines}`))
     if (filesNotMeasured.length > 0) out.push("", `files not measured (${filesNotMeasured.length}):`, ...filesNotMeasured.map((file) => `  ${file}`))
     if (result.journeys.length > 0) out.push("", `explorations to do (${explorations.length}):`, ...explorations.map((e) => `  ${e.journey}${who(e.persona)} (${e.status})`))
   }

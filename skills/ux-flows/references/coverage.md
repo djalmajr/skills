@@ -282,7 +282,7 @@ Items add up by what they are: a function by its line and name, an Istanbul item
 | `only:` | what no other source ran: it would be lost without that source | |
 | `sum` | what several sources ran counts once | |
 
-- `not measured` is never 0%. The reason comes below the table. `-` means there is nothing of that kind.
+- `not measured` is never 0%. The reason comes below the table. `-` means there is nothing of that kind, or that the data does not name it: the LCOV of `bun test` (seen in 1.5.0) has the number of the functions of a file, and not which ones. For a file whose data names no function, `--missing` lists the lines that never ran. When another source does name the functions of that file, one that only Bun ran is listed as never run.
 - `*`: some files have no data, so the total is a part and has no percentage.
 - `last measured` is the date, in UTC, of the newest data of the source, even when it expired.
 - The numbers of a journey are of its files and surfaces, whoever ran them.
