@@ -13,7 +13,7 @@ const line = (result, id) => {
   assert.equal(lines.length, 1, `${id}: ${result.text}`)
   return lines[0]
 }
-const versions = { e2e: "0.26.1", "e2e-tauri": "0.8.2" }
+const versions = { e2e: "0.26.1", "e2e-tauri": "0.9.0" }
 const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name, version: versions[name] }]))
 const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({ app: { command: "src-tauri/target/release/bundle/macos/A.app/Contents/MacOS/a" } }) }] }'
 const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
@@ -52,7 +52,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
   assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; closing Windows Terminal, killing it or Ctrl-C in it, in the middle of a run, ended the app and what it started every time, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.8\.0 says \(tried by hand by its author with 0\.7\.1, on x64 only\)/)
-  assert.match(said, /blob\/v0\.8\.2\/README\.md, .*releases\/tag\/v0\.8\.2, e2e-tauri 0\.8\.2, read on 2026-12-27/)
+  assert.match(said, /blob\/v0\.9\.0\/README\.md, .*releases\/tag\/v0\.9\.0, e2e-tauri 0\.9\.0, read on 2026-12-27/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
   assert.match(line(doctor(fixture({ ...app, ...target })), "tauri-windows"), /^OK .*: has a target: .*a\.exe; e2e-tauri, from Windows/)
@@ -65,12 +65,13 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   assert.match(line(doctor(fixture({ ...app, ...old, "src-tauri/tauri.conf.json": { bundle: { targets: ["deb"] } } })), "tauri-linux"), /its packages are installed/)
 })
 
-test("on every system, e2e-tauri says what the app needs, and what goes wrong before 0.8.2, 0.8.0, 0.7.1, 0.7.0 and 0.6.0", () => {
+test("on every system, e2e-tauri says what the app needs, and what goes wrong before 0.9.0, 0.8.2, 0.8.0, 0.7.1, 0.7.0 and 0.6.0", () => {
   for (const [bundle, id] of [["dmg", "tauri-macos"], ["deb", "tauri-linux"], ["nsis", "tauri-windows"]]) {
     const said = line(doctor(fixture({ "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: [bundle] } } })), id)
     assert.match(said, /another than `main` from 0\.5\.1, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.5\.1 says/, id)
     assert.match(said, /before 0\.6\.0, an app that is slow to open its window can fail with "bridge timeout", and some names, roles and keys differ from those of a browser; the rare differences left are in https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.6\.0,/, id)
     assert.match(said, /has tauri-plugin-wdio-webdriver, from 0\.7\.0 and with Tauri 2\.13, or tauri-plugin-mcp-bridge, without native menus/, id)
+    assert.match(said, /; before 0\.9\.0, an action reaches what is `inert` or behind an open modal dialog, so a test can pass on what no one can use, and an agent is shown it too; before 0\.8\.2,/, id)
     assert.match(said, /before 0\.8\.2, with tauri-plugin-wdio-webdriver, a connection that fails for a moment can fail a test that is right, or the whole run; /, id)
     assert.match(said, /; before 0\.8\.0, a script of `tauri\.evalJs` or `tauri\.invoke` that waits more than 4\.5 s fails, and `fill` can lose text and pass when the page changes or locks the editor in the middle of it;/, id)
     const focus = "or the whole run; before 0.8.2, with WebKitGTK 2.54, a field that a test taps or fills does not hear `focus` while the window is not the active one; before 0.8.0,"
