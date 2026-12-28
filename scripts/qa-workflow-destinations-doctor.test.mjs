@@ -13,7 +13,7 @@ const line = (result, id) => {
   assert.equal(lines.length, 1, `${id}: ${result.text}`)
   return lines[0]
 }
-const versions = { e2e: "0.26.1", "e2e-tauri": "0.10.1" }
+const versions = { e2e: "0.26.1", "e2e-tauri": "0.10.2" }
 const installed = (...names) => Object.fromEntries(names.map((name) => [`node_modules/${name}/package.json`, { name, version: versions[name] }]))
 const desktopTarget = 'import { tauri } from "e2e-tauri";\nexport default { targets: [{ name: "desktop", engine: tauri({ app: { command: "src-tauri/target/release/bundle/macos/A.app/Contents/MacOS/a" } }) }] }'
 const tauri = { "package.json": { private: true }, "index.html": "", "src-tauri/tauri.conf.json": { bundle: { targets: "all" } }, "src-tauri/gen/android/app/a.txt": "", "src-tauri/gen/apple/a.txt": "" }
@@ -52,7 +52,7 @@ test("a Tauri app published for Windows gets e2e-tauri, from npm, with what was 
   const said = line(doctor(fixture(app)), "tauri-windows")
   assert.match(said, /^WARN .*: available, not configured: e2e-tauri, from Windows, without WSL.*; in \. run npm install --save-dev e2e@0\.26\.1 e2e-tauri, then add its target/)
   assert.match(said, /the app is ended at once, without a chance to save; a command that is a script, such as npm, goes through cmd; what a build left running is not looked for; closing Windows Terminal, killing it or Ctrl-C in it, in the middle of a run, ended the app and what it started every time, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.8\.0 says \(tried by hand by its author with 0\.7\.1, on x64 only\)/)
-  assert.match(said, /blob\/v0\.10\.1\/README\.md, .*releases\/tag\/v0\.10\.1, e2e-tauri 0\.10\.1, read on 2026-12-28/)
+  assert.match(said, /blob\/v0\.10\.2\/README\.md, .*releases\/tag\/v0\.10\.2, e2e-tauri 0\.10\.2, read on 2026-12-28/)
   assert.doesNotMatch(said, /no tool|untested|\.tgz/)
   const target = { "e2e.config.ts": desktopTarget.replace(/src-tauri\/[^"]*/, "src-tauri/target/release/a.exe") }
   assert.match(line(doctor(fixture({ ...app, ...target })), "tauri-windows"), /^OK .*: has a target: .*a\.exe; e2e-tauri, from Windows/)
@@ -79,6 +79,7 @@ test("on every system, e2e-tauri says what the app needs, and what goes wrong be
     const focus = "or the whole run; before 0.8.2, with WebKitGTK 2.54, a field that a test taps or fills does not hear `focus` while the window is not the active one; before 0.8.0,"
     assert.equal(said.includes(focus), id === "tauri-linux", id)
     assert.equal(said.includes("WebKitGTK 2.54"), id === "tauri-linux", id)
+    assert.equal(said.includes("; before 0.10.2, on a busy computer, a run can stop before its first test and say that a build left processes running; before 0.10.1,"), id === "tauri-linux", id)
     assert.match(said, /before 0\.7\.1, `fill` or `clear` in an editor, such as CodeMirror, can empty the whole document, and the test passes;/, id)
     assert.match(said, /before 0\.7\.0, as https:\/\/github\.com\/djalmajr\/e2e-tauri\/releases\/tag\/v0\.7\.0 says, there are no screenshots, now and then a reset fails or ends on another page, and a tap comes before the scroll it needs;/, id)
   }
