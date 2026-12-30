@@ -44,6 +44,7 @@ function makeFakeCtx(
 	} = {},
 ) {
 	const contextCallbacks: Callback[] = [];
+	const compactionCallbacks: Callback[] = [];
 	const permissionCallbacks: Callback[] = [];
 	const toolCallbacks: Callback[] = [];
 	const idleCallbacks: Callback[] = [];
@@ -54,6 +55,7 @@ function makeFakeCtx(
 			hook: async (name: string, cb: Callback) => {
 				if (opts.hookError) throw opts.hookError;
 				if (name === "context") contextCallbacks.push(cb);
+				if (name === "compaction") compactionCallbacks.push(cb);
 				if (name === "experimental.idle") idleCallbacks.push(cb);
 				return { dispose: async () => {} };
 			},
@@ -89,7 +91,7 @@ function makeFakeCtx(
 					},
 				}),
 	};
-	return { ctx, contextCallbacks, permissionCallbacks, toolCallbacks, idleCallbacks, synthetics, prompts };
+	return { ctx, contextCallbacks, compactionCallbacks, permissionCallbacks, toolCallbacks, idleCallbacks, synthetics, prompts };
 }
 
 function todoPart() {
@@ -113,10 +115,12 @@ describe("Plugin default export", () => {
 		expect(typeof checklistGuard.setup).toBe("function");
 	});
 
-	test("Registers all four hooks", async () => {
-		const { ctx, contextCallbacks, permissionCallbacks, toolCallbacks, idleCallbacks } = makeFakeCtx();
+	test("Registers all five hooks", async () => {
+		const { ctx, contextCallbacks, compactionCallbacks, permissionCallbacks, toolCallbacks, idleCallbacks } =
+			makeFakeCtx();
 		await checklistGuard.setup(ctx as never);
 		expect(contextCallbacks.length).toBe(1);
+		expect(compactionCallbacks.length).toBe(1);
 		expect(permissionCallbacks.length).toBe(1);
 		expect(toolCallbacks.length).toBe(1);
 		expect(idleCallbacks.length).toBe(1);
@@ -399,6 +403,26 @@ describe("Checklist guidance in the session context", () => {
 		expect(system.length).toBe(1);
 		expect(system[0].type).toBe("text");
 		expect(String(system[0].text)).toContain("todowrite");
+	});
+
+	test("The summary request gets the same system parts as a regular request", () => {
+		withSohoAgent(undefined);
+		const { ctx, contextCallbacks, compactionCallbacks } = makeFakeCtx();
+		setupHooks(ctx);
+		const regular: Array<Record<string, unknown>> = [{ type: "text", text: "base" }];
+		const summary: Array<Record<string, unknown>> = [{ type: "text", text: "base" }];
+		contextCallbacks[0]({ sessionID: "s7", messages: [], system: regular });
+		compactionCallbacks[0]({ sessionID: "s7", system: summary });
+		expect(summary.length).toBe(2);
+		expect(summary).toEqual(regular);
+	});
+
+	test("Invalid compaction input fails open", () => {
+		const { ctx, compactionCallbacks } = makeFakeCtx();
+		setupHooks(ctx);
+		for (const event of [null, {}, { system: null }, { system: "x" }]) {
+			compactionCallbacks[0](event as Record<string, unknown>);
+		}
 	});
 
 	test("Invalid context input fails open", () => {
@@ -705,6 +729,15 @@ describe("Session opt-out", () => {
 		expect(result.system.length).toBe(1);
 		expect(result.effect).toBe("deny");
 		expect(result.synthetics).toBe(1);
+	});
+
+	test("Checklist environment opt-out leaves the summary request untouched", () => {
+		process.env.SOHO_HOOKS_OFF = "checklist";
+		const { ctx, compactionCallbacks } = makeFakeCtx();
+		setupHooks(ctx);
+		const system: Array<Record<string, unknown>> = [];
+		compactionCallbacks[0]({ sessionID: "s-opt", system });
+		expect(system.length).toBe(0);
 	});
 
 	test("Checklist environment opt-out skips all checks and logs the source", async () => {
