@@ -34,7 +34,7 @@ Without `--news`, it reads the files of the project as text. It runs nothing, ca
 |---|---|
 | `has a target` | The text of an e2e or Playwright config ties a target to this destination. `targets[].opens` has what it opens, without what may be a secret: compare it with the destination. It does not mean that a test exists, passed or checked something |
 | `available, not configured` | A tool drives it and no target does. An installed package without a target is still this |
-| `could not tell` | A config exists and its text does not say. `doubts` has the reason and what the target opens: the engine comes from another file or is called outside `targets`, the address is computed, the app is not the one of this destination, or several places could be the one it opens. Read the config |
+| `could not tell` | A config exists and its text does not say. `doubts` has the reason and what the target opens: the engine comes from another file or is called outside `targets`, the address is computed, the app is not the one of this destination, or several places could be the one it opens. Read only the part of the config that names the targets, and never quote a value that may be a secret |
 | `no tool known` | None of these tools drives it; `instead` says what to use. A window that is a web view is one of them: `@e2e-dev/desktop` does not support web views, so it is not offered there |
 | `not applicable` | The project declared it, with the reason |
 

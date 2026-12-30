@@ -5,7 +5,7 @@ Playwright `recordVideo` on a **demo script** (no asserts).
 ## Shape
 
 1. Launch Chromium (`headless: true` is fine; `slowMo ≈ 40`).
-2. Context A: sign in, write `storageState`, close. **No video.**
+2. Context A: sign in, keep `storageState` in memory, close. **No video.** When a preset needs a state file, keep it outside the repository or git-ignored, and delete it after the recording: it holds live cookies.
 3. Context B: `storageState` + `recordVideo: { dir, size: viewport }`.
 4. Play beats in **narrative** order. Per beat: go to the route, do 0–2 allowed actions, hold until VO+breath+slack elapses.
 5. Close page/context so Playwright flushes the webm. Rename to `clips/continuous.webm`.

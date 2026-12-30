@@ -292,9 +292,9 @@ async function main() {
   const bootPage = await boot.newPage()
   console.log("signing in…")
   await signIn(bootPage)
+  // The signed-in session stays in memory: a state file holds live cookies and must not land in the project.
   const storageState = await boot.storageState()
   await boot.close()
-  writeFileSync(join(OUT_DIR, "storage-state.json"), JSON.stringify(storageState, null, 2))
 
   const videoDir = join(OUT_DIR, "raw", "continuous")
   mkdirSync(videoDir, { recursive: true })
