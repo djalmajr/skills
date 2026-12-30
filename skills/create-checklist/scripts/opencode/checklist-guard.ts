@@ -449,6 +449,22 @@ export function setupHooks(ctx: ChecklistCtx): ChecklistState {
 		}),
 	);
 
+	// The summary request runs "compaction" instead of "context". Without the same system part there,
+	// its prompt stops matching the conversation and the model server's prefix cache is lost.
+	register(
+		ctx.session.hook("compaction", (event: unknown) => {
+			const off = hooksOff(HOOK_NAME);
+			if (off) {
+				logHooksOff(HOOK_NAME, off);
+				return;
+			}
+			const e = event as { system?: Array<Record<string, unknown>> };
+			if (Array.isArray(e?.system)) {
+				e.system.push({ type: "text", text: RULE_TEXT });
+			}
+		}),
+	);
+
 	register(
 		ctx.permission.hook("evaluate", (event: unknown) => {
 			const off = hooksOff(HOOK_NAME);
