@@ -212,7 +212,7 @@ describe("Closing table extension", () => {
 		const injected = result.entries.at(-1);
 		expect(injected?.type).toBe("custom_message");
 		expect(injected?.customType).toBe("checklist-table");
-		expect(injected?.display).toBe(false);
+		expect(injected?.display).toBe(true);
 		expect(String(injected?.content)).toContain("Issue");
 		expect(String(injected?.content)).toContain("Situação");
 		expect(String(injected?.content)).toBe(TABLE_REASON);

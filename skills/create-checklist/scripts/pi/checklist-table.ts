@@ -237,7 +237,7 @@ export default function (pi: ExtensionAPI) {
 						type: "custom_message",
 						customType: "checklist-table",
 						content: TABLE_REASON,
-						display: false,
+						display: true, // the user sees why the turn continued
 					},
 				],
 				continue: true,

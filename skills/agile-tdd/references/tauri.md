@@ -57,7 +57,7 @@ Per-project in-tree fixes (e.g. `wiki/technical/tauri-gotchas.md` under the LLM 
 
 - **Modal libraries coupling `open` to data** (e.g. Base UI Dialog, some Radix patterns) — data prop `null` in the same render `open` flips false unmounts before close animation; pointer-events stay trapped on `document.body`, page unclickable. Decouple `open` (boolean) from data; defer data clear via `setTimeout(..., 200)` (or library `onCloseComplete`).
 
-- **`CREATE TABLE IF NOT EXISTS` no-op on existing tables** — reused workspaces/DBs miss new schema columns; symptom `no such column` after upgrade. Fix: explicit `ALTER TABLE … ADD COLUMN IF NOT EXISTS` per drift, or (no production data) drop + re-bootstrap.
+- **`CREATE TABLE IF NOT EXISTS` no-op on existing tables** — reused workspaces/DBs miss new schema columns; symptom `no such column` after upgrade. Fix: explicit `ALTER TABLE … ADD COLUMN IF NOT EXISTS` per drift, or, only for a disposable test database, recreate it. Never drop a workspace database on your own: show the user which file it is, back it up and wait for their yes.
 
 - **`hound::WavReader` decodes WAV only** — `.mp3`/`.mp4`/`.m4a`/`.webm`: pipe through ffmpeg to `f32le @ 16 kHz mono` before Whisper:
 
